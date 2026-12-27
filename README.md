@@ -88,6 +88,24 @@ The standard library supplies `average` and `gcd` when the bundled startup confi
 
 Use `--script` to pass command-line arguments. The standard library's `args` returns a list of arguments excluding the script name.
 
+### Executable scripts
+
+Put this on the first line of `example.fs`.
+
+~~~forth
+#!/usr/bin/env -S pyforth.py --script
+5 sq . cr
+~~~
+
+Make it executable and run it.
+
+~~~sh
+chmod +x example.fs
+./example.fs
+~~~
+
+This prints `25`. The `pyforth.py` executable must be on your `PATH`, and the bundled startup configuration must load `stdlib.fs` for `sq`. PyForth skips the first-line shebang when reading the script.
+
 ## Startup configuration
 
 At startup, PyForth loads `pyforth.conf` beside the interpreter, followed by `~/.config/pyforth.conf` if present. Both files are optional and contain Forth source.
