@@ -1,3 +1,5 @@
 # Auto detect text files and perform LF normalization
 * text=auto
 docs/cheat-sheet.qdf whitespace=-blank-at-eol
+
+*.pdf binary

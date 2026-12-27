@@ -7,6 +7,11 @@ An interactive Forth-inspired interpreter written in Python. PyForth combines a 
 - Python 3.9 or newer
 - A Unix-like environment with `readline`, `termios`, and `tty` available
 
+PyForth targets macOS, Linux and Unix-like systems with the terminal modules
+listed above. Native Windows Python lacks `termios` and `tty`. On Windows,
+use a Linux environment such as WSL. Shell shortcuts such as `ls` and `pwd`
+also expect Unix commands.
+
 The interpreter uses the Python standard library. No third-party packages are required.
 
 ## Quick start
@@ -142,7 +147,92 @@ PyForth also provides `setenv` and `unsetenv`. When porting code, review stack e
 
 Gforth references [command-line arguments](https://gforth.org/manual/OS-command-line-arguments.html), [environment lookup](https://gforth.org/manual/Passing-Commands-to-the-OS.html), [environment variables](https://gforth.org/manual/Environment-variables.html), and [invocation](https://gforth.org/manual/1.0/Invoking-Gforth.html).
 
+## Escaped strings
+
+Ordinary `"text"`, `s" text"` and `." text"` preserve backslashes literally. Use
+`s\" text"` to push a string with escapes, or `.\" text"` to print one.
+A single space after the opening word is skipped, as with `s"`. Escaped
+strings must end on the same source line.
+
+~~~forth
+s\" Hello\nWorld" type cr
+.\" Name:\t\"Doug\"\n"
+: greeting s\" Hi\u0021" ;
+greeting type
+~~~
+
+| Escape | Meaning |
+| --- | --- |
+| `\\` | Backslash |
+| `\"` | Double quote |
+| `\'` | Single quote |
+| `\a` | Bell |
+| `\b` | Backspace |
+| `\f` | Form feed |
+| `\n` | Newline |
+| `\r` | Carriage return |
+| `\t` | Horizontal tab |
+| `\v` | Vertical tab |
+| `\ooo` | One to three octal digits, value 000–377. `\0` is NUL. |
+| `\xHH` | Exactly two hexadecimal digits |
+| `\uHHHH` | Exactly four hexadecimal digits |
+| `\UHHHHHHHH` | Exactly eight hexadecimal digits |
+| `\N{name}` | Unicode character by name, such as `\N{SNOWMAN}` |
+
+Numeric escapes produce Unicode characters. Surrogates and values above
+U+10FFFF are rejected. Unknown, incomplete and out-of-range escapes raise a
+syntax error, including in definitions. Use `\\` for a literal backslash.
+Python-style line continuation is not supported.
+
+## Local date and time
+
+The bundled standard library provides two words that return Python strings.
+
+~~~forth
+time type cr   \ Local time, e.g. 04:05:06
+date type cr   \ Local date, e.g. 2024-02-03
+~~~
+
+Both use the host's local time zone. TIME uses 24-hour time with seconds.
+DATE uses YYYY-MM-DD. Each word reads the clock independently. Use
+TIME&DATE when you need all six components from one instant.
+
+EPOCH returns integer milliseconds since 1970-01-01 00:00:00 UTC.
+It uses the wall clock, which can be adjusted while a program runs.
+
+~~~forth
+epoch                  \ Save start time on the stack
+100 ms
+epoch swap - . cr      \ Elapsed milliseconds
+~~~
+
+For monotonic nanosecond readings, use `"__import__('time').monotonic_ns()" py-eval`.
+
+## Timing, paths and strings
+
+~~~forth
+mono-ms 100 ms mono-ms swap - . cr
+"." "notes.txt" path-join type cr
+"notes.fs" ".fs" ends-with? . cr
+[] 1 append 2 append 0 ' + reduce . cr
+~~~
+
+`mono-ms` returns monotonic milliseconds for elapsed timing. Its origin is
+unspecified, so compare readings from the same clock. `epoch` returns
+wall-clock Unix milliseconds.
+
+`starts-with?` and `ends-with?` are case-sensitive. `path-join` follows
+the host operating system's path rules. `file-exists?` tests for a regular
+file and `dir-exists?` tests for a directory. `reduce` folds left using
+an initial value and an execution token, returning the initial value for an
+empty list. `lines` recognizes Python's Unicode line boundaries, including
+LF, CRLF and CR.
+
 ## Language examples
+
+Parenthesized comments end at the first closing parenthesis and do not nest.
+A backslash starts a comment through the end of the source line. Spaces and
+tabs are accepted after the opening parenthesis.
 
 ### Definitions and control flow
 
@@ -156,6 +246,14 @@ Gforth references [command-line arguments](https://gforth.org/manual/OS-command-
   0 swap 0 ?do i + loop ;
 
 5 sum-to . cr
+~~~
+
+Use `endif` anywhere `then` closes an `if` or `if ... else` block.
+Both spellings can be used in definitions and at the prompt.
+
+~~~forth
+: sign-name ( n -- s ) 0 < if "negative" else "other" endif ;
+-2 sign-name type cr
 ~~~
 
 ### Python objects and math
@@ -248,12 +346,14 @@ This prints `5`. On an error, `catch` restores the stack entries. Changes to mut
 | [pyforth.conf](pyforth.conf) | Bundled startup configuration |
 | [examples.fs](examples.fs) | Runnable examples and assertions |
 | [test_pyforth.py](test_pyforth.py) | Unit and example tests |
-| [pyforth-cheat-sheet.pdf](pyforth-cheat-sheet.pdf) | Detailed PyForth quick reference with linked contents and an alphabetical word index |
+| [pyforth-cheat-sheet.pdf](pyforth-cheat-sheet.pdf) | PyForth title page, four-page beginner primer, linked contents and alphabetical word index |
 | `pyforth-examples.pdf` | Generated PDF examples, created on demand |
 | `pyforth-examples.html` | Generated HTML examples, created on demand |
 | [generate_examples.py](generate_examples.py) | Regenerates the example references |
 | [docs/cheat-sheet.qdf](docs/cheat-sheet.qdf) | Editable cheat-sheet PDF source in QDF format |
 | [docs/build_cheat_sheet.py](docs/build_cheat_sheet.py) | Builds the cheat sheet, bookmarks and contents links |
+| [docs/update_word_index.py](docs/update_word_index.py) | Regenerates and checks the word index |
+| [docs/word-index.json](docs/word-index.json) | Word-to-page references for the index |
 
 ## Testing and development
 
@@ -275,6 +375,13 @@ python3 -m unittest
 ~~~
 
 
+## Cheat sheet guide
+
+The PDF begins with a title page and linked contents. The four-page primer
+on pages 3–6 introduces the stack, definitions and control flow, strings and
+collections, and everyday scripting. Getting started begins on page 7.
+The alphabetical word index appears on pages 27–29.
+
 ## Rebuilding the cheat sheet
 
 The interpreter and tests need only Python. Rebuilding the PDF additionally requires `qpdf` and its `fix-qdf` utility on your `PATH`.
@@ -285,4 +392,11 @@ Edit `docs/cheat-sheet.qdf` in a text editor, then run
 python3 docs/build_cheat_sheet.py
 ```
 
-The QDF file contains PDF drawing commands. Text appears in `(text) Tj` expressions, and coordinates use points measured from the bottom-left of the page. Escape literal parentheses and backslashes inside PDF strings. The build script repairs offsets and adds the bookmarks listed in `BOOKMARKS` and the contents links listed in `CONTENTS_PAGES`. Update the contents, word index and page references in the QDF source when changing the page layout. To preview without replacing the checked-in PDF, pass `--output /path/to/preview.pdf`.
+The word index is generated from the bundled vocabulary and
+`docs/word-index.json`. After adding a word, assign its reference page with
+`python3 docs/update_word_index.py --set 'word=21'`. Edit the JSON to remove
+obsolete names or change references. Run `python3 docs/update_word_index.py
+--check` to check for drift, then rebuild the PDF. The index currently fits
+three pages and reports when it is full.
+
+The QDF file contains PDF drawing commands. Text appears in `(text) Tj` expressions, and coordinates use points measured from the bottom-left of the page. Escape literal parentheses and backslashes inside PDF strings. The build script repairs offsets and adds the bookmarks listed in `BOOKMARKS` and the contents links listed in `CONTENTS_PAGES`. Update the contents and page references when changing the layout, then regenerate the word index. To preview without replacing the checked-in PDF, pass `--output /path/to/preview.pdf`.

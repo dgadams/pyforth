@@ -57,8 +57,8 @@
 
 \ --- String & Shell Shortcuts ---
 : lines ( str -- list )
-  \ Split into lines; a final newline adds no empty item
-  nl split  dup -1 get "" = if 0 -1 slice then ;
+  \ Split on Unicode line boundaries, including LF, CRLF and CR.
+  1 "str.splitlines" py-call ;
 
 : unlines ( list -- str )
   \ Join list of strings with newlines
@@ -92,3 +92,14 @@
 : die ( message -- )
   \ Print to standard error and exit with status 1
   etype ecr 1 (bye) ;
+
+\ --- Local Date and Time ---
+: time ( -- s )
+  \ Current local time in 24-hour HH:MM:SS format.
+  time&date {: sec minute hour day month year :}
+  [] hour append minute append sec append "{:02d}:{:02d}:{:02d}" format ;
+
+: date ( -- s )
+  \ Current local date in ISO YYYY-MM-DD format.
+  time&date {: sec minute hour day month year :}
+  [] year append month append day append "{:04d}-{:02d}-{:02d}" format ;

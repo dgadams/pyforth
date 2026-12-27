@@ -11,8 +11,13 @@ import subprocess
 import tempfile
 
 BOOKMARKS = [
-    'Getting started',
+    'Title page',
     'Contents',
+    'Primer: The data stack',
+    'Primer: Words and control flow',
+    'Primer: Strings and collections',
+    'Primer: Everyday scripts',
+    'Getting started',
     'Values and bases',
     'Arithmetic and logic',
     'Comparison and stacks',
@@ -27,7 +32,7 @@ BOOKMARKS = [
     'Scripting and locals',
     'Stack and memory additions',
     'Strings and word discovery',
-    'Text files and local time',
+    'Text files, date and time',
     'Script arguments',
     'Environment variables',
     'Differences from Gforth',
@@ -37,9 +42,8 @@ BOOKMARKS = [
     'Word index (3 of 3)',
 ]
 
-
-# Contents rows, in the same order and spacing as the QDF contents page.
-CONTENTS_PAGES = [1, *range(3, 23)]
+# Contents rows in the same order and spacing as page 2.
+CONTENTS_PAGES = [1, 3, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27]
 
 
 def add_bookmarks(source):
@@ -75,7 +79,7 @@ def add_bookmarks(source):
     page_header = f'{page_ids[1]} 0 obj\n<<'.encode()
     source = source.replace(page_header, page_header + f' /Annots [{links}]'.encode(), 1)
     for i, destination in enumerate(CONTENTS_PAGES):
-        y = 656 - 27 * i
+        y = 656 - 25 * i
         objects.append(
             f'{first_link+i} 0 obj\n<< /Type /Annot /Subtype /Link '
             f'/Rect [36 {y-9} 576 {y+15}] /Border [0 0 0] '

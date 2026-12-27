@@ -24,6 +24,43 @@ class TestForth(unittest.TestCase):
         self.f.feed_tokens(self.f.tokenize(code_str))
         return self.f.stack
 
+    def test_escaped_strings(self):
+        self.eval_line(r's\" A\nB\tC\rD\a\b\f\v\\\"\'"')
+        self.assertEqual(self.f.stack, ['A\nB\tC\rD\a\b\f\v\\"\''])
+
+    def test_escaped_string_numeric_and_unicode(self):
+        self.eval_line(r's\" \0\101\x42\u03b1\U0001f642\N{SNOWMAN}"')
+        self.assertEqual(self.f.stack, ['\0ABα🙂☃'])
+
+    def test_escaped_strings_compile_and_print(self):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.eval_line(r': greet s\" Hi\nthere" ; greet .\" done\t!"')
+        self.assertEqual(self.f.stack, ['Hi\nthere'])
+        self.assertEqual(out.getvalue(), 'done\t!')
+
+    def test_escaped_strings_preserve_ordinary_literals(self):
+        self.eval_line(r'"C:\new\test" s" C:\new\test" s\" C:\\new\\test"')
+        self.assertEqual(self.f.stack, [r'C:\new\test'] * 3)
+        self.eval_line(r'S\" \"quoted\""')
+        self.assertEqual(self.f.stack[-1], '"quoted"')
+
+    def test_escaped_string_word_help_and_discovery(self):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.eval_line(r'help s\" help .\"')
+        self.assertIn('Push a string with escapes', out.getvalue())
+        self.assertIn('Print a string with escapes', out.getvalue())
+        self.assertEqual(self.eval_line(r'[defined] s\" [undefined] .\"'), [True, False])
+
+    def test_invalid_escaped_strings(self):
+        for source in (r's\" \z"', r's\" \x1"', r's\" \uD800"',
+                       r's\" \U00110000"', r's\" \400"',
+                       r's\" \N{NOT A UNICODE NAME}"', r's\" missing',
+                       r': bad s\" \q" ;'):
+            with self.subTest(source=source), self.assertRaises(SyntaxError):
+                self.eval_line(source)
+
     def test_arithmetic_and_mixed_types(self):
         self.assertEqual(self.eval_line('2 3 + 4 *'), [20])
         self.f.stack.clear()
@@ -68,6 +105,27 @@ class TestForth(unittest.TestCase):
         self.eval_line('loop')
         self.assertFalse(bool(self.f.pending_tokens))
         self.assertEqual(self.f.stack, [6])
+
+    def test_endif_alias(self):
+        self.assertEqual(self.eval_line('true if 1 else 2 endif false if 3 else 4 endif'),
+                         [1, 4])
+        self.f.stack.clear()
+        self.assertEqual(
+            self.eval_line(': choose if 1 if 2 else 3 endif else 4 then ; true choose'),
+            [2],
+        )
+
+    def test_endif_multiline_and_help(self):
+        self.eval_line('true if')
+        self.assertTrue(self.f.pending_tokens)
+        self.eval_line('  7')
+        self.eval_line('endif')
+        self.assertFalse(self.f.pending_tokens)
+        self.assertEqual(self.f.stack, [7])
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.eval_line('help endif')
+        self.assertIn('equivalent to THEN', out.getvalue())
 
     def test_conditionals_case_and_loops(self):
         src = ': fact dup 1 > if dup 1 - recurse * then ; 5 fact'
@@ -151,7 +209,17 @@ class TestForth(unittest.TestCase):
         self.eval_line(': adder create , does> @ + ; 5 adder add5 10 add5')
         self.assertEqual(self.f.stack, [15])
 
-    def test_comments_nesting_and_unloop(self):
+    def test_comment_whitespace(self):
+        self.assertEqual(self.eval_line('1 (\tcomment) 2 \\ rest'), [1, 2])
+
+    def test_unclosed_plain_strings(self):
+        for source in ('"missing', 's" missing', '." missing', 'abort" missing',
+                       ': bad s" missing', ': bad ." missing'):
+            with self.subTest(source=source), self.assertRaisesRegex(
+                    SyntaxError, 'Unclosed string literal'):
+                self.eval_line(source)
+
+    def test_comments_and_unloop(self):
         self.assertEqual(self.eval_line('1 ( if ) 2 \\ then'), [1, 2])
         self.f.stack.clear()
         self.eval_line(': find 10 0 do i 3 = if i unloop exit then loop -1 ;')
@@ -516,6 +584,74 @@ class TestNewWords(unittest.TestCase):
             with open(path, encoding='utf-8') as handle:
                 self.assertEqual(handle.read(), 'abc')
 
+    def test_monotonic_milliseconds(self):
+        forth = Forth()
+        with unittest.mock.patch('pyforth.time.monotonic_ns',
+                                 side_effect=[1_234_999_999, 1_238_000_000]):
+            forth.feed_line('mono-ms mono-ms')
+        self.assertEqual(forth.stack, [1234, 1238])
+
+    def test_string_prefix_and_suffix(self):
+        forth = Forth()
+        forth.feed_line('"hello.fs" "hello" starts-with? "hello.fs" ".fs" ends-with?')
+        forth.feed_line('"Hello" "hello" starts-with? "" "" ends-with?')
+        self.assertEqual(forth.stack, [True, True, False, True])
+
+    def test_path_helpers(self):
+        forth = Forth()
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, 'example.txt')
+            with open(path, 'w', encoding='utf-8') as handle:
+                handle.write('hello')
+            forth.push(directory)
+            forth.push('example.txt')
+            forth.feed_line('path-join')
+            self.assertEqual(forth.pop(), path)
+            forth.push(path)
+            forth.feed_line('file-exists?')
+            forth.push(directory)
+            forth.feed_line('dir-exists?')
+            forth.push(directory)
+            forth.feed_line('file-exists?')
+            forth.push(os.path.join(directory, 'missing'))
+            forth.feed_line('dir-exists?')
+        self.assertEqual(forth.stack, [True, True, False, False])
+
+    def test_reduce_left_to_right(self):
+        forth = Forth()
+        forth.feed_line("[] 10 append 3 append 2 ' - reduce [] 42 ' + reduce")
+        self.assertEqual(forth.stack, [-11, 42])
+        with self.assertRaises(TypeError):
+            forth.feed_line('[] 0 123 reduce')
+
+    def test_lines_universal_boundaries(self):
+        forth = Forth()
+        forth.load_file(os.path.join(os.path.dirname(pyforth.__file__), 'stdlib.fs'))
+        for source, expected in [
+            ('', []), ('a\r\nb\rc\n', ['a', 'b', 'c']),
+            ('a\n\n', ['a', '']), ('a\u2028b', ['a', 'b']),
+        ]:
+            with self.subTest(source=source):
+                forth.push(source)
+                forth.feed_line('lines')
+                self.assertEqual(forth.pop(), expected)
+
+    def test_numeric_and_loop_boundaries(self):
+        forth = Forth()
+        forth.feed_line('hex FF decimal 0x10 + 0b11 +')
+        self.assertEqual(forth.pop(), 274)
+        forth.feed_line('0 0 5 do 1 + -1 +loop')
+        self.assertEqual(forth.pop(), 5)
+        forth.feed_line('0 5 5 ?do 1 + loop')
+        self.assertEqual(forth.pop(), 0)
+
+    def test_epoch_milliseconds(self):
+        forth = Forth()
+        with unittest.mock.patch('pyforth.time.time_ns', return_value=1_700_000_000_123_999_999):
+            forth.feed_line('epoch')
+        self.assertEqual(forth.stack, [1_700_000_000_123])
+        self.assertIs(type(forth.stack[0]), int)
+
     def test_time_date(self):
         forth = Forth()
         forth.feed_line('time&date')
@@ -525,6 +661,14 @@ class TestNewWords(unittest.TestCase):
 
 
 class TestLibraryAndRuntime(unittest.TestCase):
+    def test_formatted_local_date_and_time(self):
+        forth = Forth()
+        forth.load_file(os.path.join(os.path.dirname(pyforth.__file__), 'stdlib.fs'))
+        fixed = pyforth.time.struct_time((2024, 2, 3, 4, 5, 6, 5, 34, -1))
+        with unittest.mock.patch('pyforth.time.localtime', return_value=fixed):
+            forth.feed_line('hex time date decimal')
+        self.assertEqual(forth.stack, ['04:05:06', '2024-02-03'])
+
     def test_catch_restores_both_stacks(self):
         forth = Forth()
         stack, rstack = forth.stack, forth.rstack

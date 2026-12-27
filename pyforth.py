@@ -19,15 +19,16 @@ import textwrap
 import time
 import tty
 import unittest
+import unicodedata
 from pathlib import Path
 
-VERSION = "0.5.0"
+VERSION = "0.11.1"
 
 
 # Words that only have meaning inside the parser, for WORDS and completion.
 SYNTAX = (
     ':', ';', '(', '\\', '."', 'py:', ';py', "[']", ':noname', 's"',
-    'abort"', '.(', 'char', '[char]', 'recurse', 'does>', 'else', 'then',
+    'abort"', r's\"', r'.\"', '.(', 'char', '[char]', 'recurse', 'does>', 'else', 'then', 'endif',
     'loop', '+loop', 'while', 'repeat', 'until', 'again', 'of', 'endof',
     'endcase', '{:', ':}', '[defined]', '[undefined]',
 )
@@ -35,7 +36,7 @@ SYNTAX = (
 
 # Block openers and closers for multi-line interactive REPL buffering.
 BLOCK_OPENERS = {
-    'if': ('then',),
+    'if': ('then', 'endif'),
     'do': ('loop', '+loop'),
     '?do': ('loop', '+loop'),
     'begin': ('until', 'again', 'repeat'),
@@ -48,10 +49,64 @@ BLOCK_CLOSERS = {c for closers in BLOCK_OPENERS.values() for c in closers}
 
 # Match quoted text and comments before ordinary words.
 TOKEN_PATTERN = re.compile(
-    r'(?<!\S)(?i:\.|s|abort)"[^"]*"'
+    r'(?<!\S)(?i:s|\.)\\"(?:\\[^\r\n]|[^"\\\r\n])*"'
+    r'|(?<!\S)(?i:\.|s|abort)"[^"]*"'
     r'|(?<!\S)\.\([^)]*\)|"[^"]*"'
     r'|(?<!\S)\(\s[^)]*\)|(?<!\S)\\.*|\S+'
 )
+
+
+def decode_escaped_string(raw):
+    """Decode a single S\" or .\" literal using Python-style escapes."""
+    text = raw[3:-1].removeprefix(' ')
+    escapes = {'\\': '\\', '"': '"', "'": "'", 'a': '\a', 'b': '\b',
+               'f': '\f', 'n': '\n', 'r': '\r', 't': '\t', 'v': '\v'}
+    result = []
+    i = 0
+    while i < len(text):
+        char = text[i]
+        i += 1
+        if char != '\\':
+            result.append(char)
+            continue
+        if i == len(text):
+            raise SyntaxError('Incomplete string escape')
+        code = text[i]
+        i += 1
+        if code in escapes:
+            result.append(escapes[code])
+        elif code in '01234567':
+            digits = code
+            while i < len(text) and len(digits) < 3 and text[i] in '01234567':
+                digits += text[i]
+                i += 1
+            value = int(digits, 8)
+            if value > 0o377:
+                raise SyntaxError('Octal string escape exceeds 377')
+            result.append(chr(value))
+        elif code in 'xuU':
+            size = {'x': 2, 'u': 4, 'U': 8}[code]
+            digits = text[i:i + size]
+            if len(digits) != size or any(c not in '0123456789abcdefABCDEF' for c in digits):
+                raise SyntaxError(f'Expected {size} hex digits after \\{code}')
+            value = int(digits, 16)
+            if value > 0x10ffff or 0xd800 <= value <= 0xdfff:
+                raise SyntaxError('Invalid Unicode scalar value in string escape')
+            result.append(chr(value))
+            i += size
+        elif code == 'N':
+            end = text.find('}', i + 1)
+            if i >= len(text) or text[i] != '{' or end < 0:
+                raise SyntaxError('Expected {name} after \\N')
+            name = text[i + 1:end]
+            try:
+                result.append(unicodedata.lookup(name))
+            except KeyError:
+                raise SyntaxError(f'Unknown Unicode character name: {name}') from None
+            i = end + 1
+        else:
+            raise SyntaxError(f'Unknown string escape: \\{code}')
+    return ''.join(result)
 
 
 # name: (items taken, order they are pushed back; 0 is the deepest)
@@ -120,6 +175,9 @@ BINARY_OPERATORS = {
     'split': lambda x, sep: str(x).split(sep),
     'join': lambda xs, sep: str(sep).join(map(str, xs)),
     'format': _format,
+    'starts-with?': lambda s, prefix: str(s).startswith(str(prefix)),
+    'ends-with?': lambda s, suffix: str(s).endswith(str(suffix)),
+    'path-join': os.path.join,
 }
 
 TERNARY_OPERATORS = {
@@ -261,6 +319,11 @@ WORD_INFO = {
     'shift-args': ('( -- ) Remove argument 1', ('system',)),
     'slurp-file': ('( path -- text ) Read a whole file', ('system',)),
     'system': ('( cmd -- code ) Run shell command and push exit code', ('system',)),
+    'mono-ms': ('( -- ms ) Monotonic milliseconds for elapsed timing', ('system',)),
+    'path-join': ('( dir name -- path ) Join filesystem path components', ('system',)),
+    'file-exists?': ('( path -- flag ) True if path is a regular file', ('system',)),
+    'dir-exists?': ('( path -- flag ) True if path is a directory', ('system',)),
+    'epoch': ('( -- ms ) Current Unix time in integer milliseconds', ('system',)),
     'time&date': ('( -- sec min hour day month year ) Current local time and date', ('system',)),
     'unsetenv': ('( name -- ) Remove an environment variable', ('system',)),
     'write-file': ('( text path -- ) Replace a file', ('system',)),
@@ -381,11 +444,16 @@ WORD_INFO = {
     'range': ('( end start -- list ) Push list(range(start, end))', ()),
     'recurse': ('( -- ) Call the word being defined', ()),
     'repeat': ('( -- ) End of BEGIN ... WHILE', ()),
+    'reduce': ('( list initial xt -- result ) Fold left using xt', ()),
+    'starts-with?': ('( s prefix -- flag ) Check string prefix', ('string',)),
+    'ends-with?': ('( s suffix -- flag ) Check string suffix', ('string',)),
     'replace': ('( s old new -- s2 ) Replace occurrences of old with new', ()),
     'reverse': ('( seq -- seq2 ) Reversed copy of a list or string', ()),
     'round': ('( x -- n ) Round, ties to even', ()),
     'rshift': ('( n u -- n2 ) Shift n right by u bits', ()),
     's"': ('( -- s ) String literal: s" text"', ()),
+    r's\"': ('( -- s ) Push a string with escapes', ('string',)),
+    r'.\"': ('( -- ) Print a string with escapes', ('output',)),
     'see': ('( -- ) Decompile word definition: see <word>', ()),
     'set': ('( seq val key -- seq ) Set key/index on dict or list', ()),
     'sin': ('( rad -- r ) Sine', ()),
@@ -401,6 +469,7 @@ WORD_INFO = {
     'synonym': ('( -- ) Alias an existing word: synonym <new> <old>', ()),
     'tan': ('( rad -- r ) Tangent', ()),
     'then': ('( -- ) End of IF', ()),
+    'endif': ('( -- ) End of IF, equivalent to THEN', ()),
     'throw': ('( n -- ) Raise error n unless n is 0', ()),
     'to': ('( x -- ) Update value: <new> to <name>', ()),
     'unloop': ('( -- ) Drop loop index before EXIT', ()),
@@ -817,6 +886,10 @@ class Forth(Terminal):
             'close-file': self._close_file,
             'read-line': self._read_line,
             'write-line': self._write_line,
+            'epoch': lambda: self.push(time.time_ns() // 1_000_000),
+            'mono-ms': lambda: self.push(time.monotonic_ns() // 1_000_000),
+            'file-exists?': lambda: self.push(os.path.isfile(self.pop())),
+            'dir-exists?': lambda: self.push(os.path.isdir(self.pop())),
             'time&date': self._time_date,
 
             # Execution tokens
@@ -824,6 +897,7 @@ class Forth(Terminal):
             'map': self._map,
             'filter': self._filter,
             'each': self._each,
+            'reduce': self._reduce,
 
             # Arguments and environment
             'argc': lambda: self.push(len(self.args)),
@@ -1352,6 +1426,17 @@ class Forth(Terminal):
                 out.append(item)
         self.push(out)
 
+    def _reduce(self):
+        """Fold items left to right, calling xt with accumulator and item."""
+        xt = self._pop_xt()
+        items, result = self._take(2)
+        for item in items:
+            self.push(result)
+            self.push(item)
+            xt()
+            result = self.pop()
+        self.push(result)
+
     def _each(self):
         xt = self._pop_xt()
         for item in self.pop():
@@ -1565,9 +1650,32 @@ class Forth(Terminal):
 
     def tokenize(self, line):
         """Split a line into tokens, keeping strings and dropping comments."""
-        # Match quoted text and comments before ordinary words.
-        tokens = [t for t in TOKEN_PATTERN.findall(line)
-                  if not t.startswith(('\\', '( '))]
+        name_words = {'help', 'see', 'words-like', '[defined]', '[undefined]', "'", "[']"}
+        tokens = []
+        pos = 0
+        while (match := TOKEN_PATTERN.search(line, pos)) is not None:
+            token = match.group()
+            start, pos = match.span()
+            if token.startswith('\\') or (len(token) > 1 and token[0] == '('
+                                              and token[1].isspace()):
+                continue
+
+            # A syntax name after HELP, etc. is not a string literal.
+            is_name = bool(tokens and tokens[-1].lower() in name_words)
+            prefix = line[start:start + 3]
+            if (is_name and prefix.lower() in (r's\"', r'.\"')
+                    and (start + 3 == len(line) or line[start + 3].isspace())):
+                token = prefix
+                pos = start + 3
+            elif not is_name and token[:3].lower() in (r's\"', r'.\"'):
+                if len(token) < 4 or token[-1] != '"':
+                    raise SyntaxError('Unclosed escaped string')
+                decode_escaped_string(token)  # Validate during compilation too.
+            elif not is_name and token.lower().startswith(('s"', '."', 'abort"', '"')):
+                if not re.fullmatch(r'(?i:(?:s|\.|abort)"[^"]*"|"[^"]*")', token):
+                    raise SyntaxError('Unclosed string literal')
+            tokens.append(token)
+
         if '(' in tokens:
             raise SyntaxError("Unclosed '(' comment")
         return tokens
@@ -1858,6 +1966,12 @@ class Forth(Terminal):
                 self.compiling = True
                 self.current_word = None
                 self.current_def = []
+            elif tok[:3] in (r's\"', r'.\"'):
+                value = decode_escaped_string(raw)
+                if tok[:3] == r'.\"':
+                    self._out(value)
+                else:
+                    self.push(value)
             elif tok.startswith(('."', 's"', 'abort"')) and tok[-1] == '"':
                 word, text = raw[:-1].split('"', 1)
                 text = text.removeprefix(' ')
@@ -1917,7 +2031,7 @@ class Forth(Terminal):
         raise SyntaxError(f"Unmatched {opener.upper()}")
 
     def _exec_if(self, tokens, i):
-        other, end = self._scan(tokens, i, 'if', ('then',), 'else')
+        other, end = self._scan(tokens, i, 'if', ('then', 'endif'), 'else')
         if self.pop():
             self.run_tokens(tokens[i:end if other is None else other])
         elif other is not None:
