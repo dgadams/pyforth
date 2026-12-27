@@ -357,6 +357,8 @@ This prints `5`. On an error, `catch` restores the stack entries. Changes to mut
 
 ## Testing and development
 
+GitHub Actions runs the unit tests on Linux and macOS across supported Python versions. See [CHANGELOG.md](CHANGELOG.md) for release notes.
+
 Run the test suite from the project directory.
 
 ~~~sh
