@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
 """Generate printable HTML and PDF references from tested Forth examples.
 
-Run python3 generate_examples.py after editing the example cases, then run
-python3 -m unittest to verify the examples and generated files.
+Run python3 test/generate_examples.py from the project directory after editing
+the example cases. Run python3 pyforth.py --test to verify the examples and generated files.
 """
 from html import escape
 from pathlib import Path
 import textwrap
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from test_pyforth import PRINTED_EXAMPLES, STACK_EXAMPLES
 

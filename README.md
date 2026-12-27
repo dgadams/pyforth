@@ -77,7 +77,7 @@ Run an expression or a script directly.
 
 ~~~sh
 python3 pyforth.py -e '2 3 + . cr' --no-repl
-python3 pyforth.py --script examples.fs
+python3 pyforth.py --script test/examples.fs
 python3 pyforth.py --help
 ~~~
 
@@ -382,19 +382,22 @@ This prints `5`. On an error, `catch` restores the stack entries. Changes to mut
 
 | File | Purpose |
 | --- | --- |
-| [preface.txt](preface.txt) | Author preface, also included in the README and cheat sheets |
+| [docs/preface.txt](docs/preface.txt) | Author preface, also included in the README and PyForth cheat sheet |
 | [pyforth.py](pyforth.py) | Interpreter, REPL, and command-line interface |
 | [stdlib.fs](stdlib.fs) | Forth utility library |
 | [pyforth.conf](pyforth.conf) | Bundled startup configuration |
-| [examples.fs](examples.fs) | Runnable examples and assertions |
-| [test_pyforth.py](test_pyforth.py) | Unit and example tests |
+| [test/examples.fs](test/examples.fs) | Runnable examples and assertions |
+| [test/test_pyforth.py](test/test_pyforth.py) | Unit and example tests |
 | [pyforth-cheat-sheet.pdf](pyforth-cheat-sheet.pdf) | PyForth title page, four-page beginner primer, linked contents, alphabetical word index and glossary |
-| `pyforth-examples.pdf` | Generated PDF examples, created on demand |
-| `pyforth-examples.html` | Generated HTML examples, created on demand |
-| [generate_examples.py](generate_examples.py) | Regenerates the example references |
+| `test/pyforth-examples.pdf` | Generated PDF examples, created on demand |
+| `test/pyforth-examples.html` | Generated HTML examples, created on demand |
+| [test/generate_examples.py](test/generate_examples.py) | Regenerates the example references |
+| [docs/forth-syntax-cheat-sheet.pdf](docs/forth-syntax-cheat-sheet.pdf) | General Forth syntax reference |
+| [docs/word-examples.txt](docs/word-examples.txt) | Examples used in the PyForth glossary |
+| [docs/build_word_glossary.py](docs/build_word_glossary.py) | Generates glossary pages |
 | [docs/cheat-sheet.qdf](docs/cheat-sheet.qdf) | Editable cheat-sheet PDF source in QDF format |
 | [docs/build_cheat_sheet.py](docs/build_cheat_sheet.py) | Builds the cheat sheet, bookmarks and contents links |
-| [docs/build_preface.py](docs/build_preface.py) | Renders the author preface for the final PDF page |
+| [docs/build_preface.py](docs/build_preface.py) | Renders the author preface for page 2 |
 | [docs/update_word_index.py](docs/update_word_index.py) | Regenerates and checks the word index |
 | [docs/word-index.json](docs/word-index.json) | Word-to-page references for the index |
 
@@ -407,22 +410,22 @@ Run the test suite from the project directory.
 ~~~sh
 python3 pyforth.py --test
 # or
-python3 -m unittest
+python3 -m unittest discover -s test
 ~~~
 
-The tests generate example references in a temporary directory, so a fresh checkout needs no generated files. If reference copies exist beside the interpreter, the tests also check that they are current.
+The tests generate example references in a temporary directory, so a fresh checkout needs no generated files. If reference copies exist in `test/`, the tests also check that they are current.
 
-To create or refresh the HTML and PDF after editing the example cases in `test_pyforth.py`, run the following commands.
+To create or refresh the HTML and PDF after editing the example cases in `test/test_pyforth.py`, run the following commands.
 
 ~~~sh
-python3 generate_examples.py
-python3 -m unittest
+python3 test/generate_examples.py
+python3 -m unittest discover -s test
 ~~~
 
 
 ## Cheat sheet guide
 
-The PDF begins with the title page, the author preface from [preface.txt](preface.txt),
+The PDF begins with the title page, the author preface from [docs/preface.txt](docs/preface.txt),
 and linked contents on pages 1, 2, and 3 respectively. The four-page primer
 on pages 4–7 introduces the stack, definitions and control flow, strings and
 collections, and everyday scripting. Getting started begins on page 8.
@@ -450,7 +453,7 @@ The glossary is generated during the build from the interpreter help in
 source. Use `~NL~` for a line break in an example. Run examples from the
 project directory. File examples may create or replace `pyforth-example.tmp`,
 and exit examples end the interpreter. For argument examples, run a script
-with arguments such as `python3 pyforth.py --script example.fs hello world`.
+with arguments such as `python3 pyforth.py --script test/examples.fs hello world`.
 
 The word index is generated from the bundled vocabulary and
 `docs/word-index.json`. After adding a word, assign its reference page with

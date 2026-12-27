@@ -2181,12 +2181,13 @@ def main():
     """Run scripts, expressions or stdin, and enter the REPL on a terminal."""
     if sys.argv[1:2] == ['--test']:
         del sys.argv[1]
+        sys.path.insert(0, str(Path(__file__).resolve().parent / "test"))
         try:
             import test_pyforth
         except ModuleNotFoundError as err:
             if err.name != 'test_pyforth':
                 raise
-            sys.exit("Error: --test needs test_pyforth.py beside pyforth.py")
+            sys.exit("Error: --test needs test/test_pyforth.py")
         unittest.main(module=test_pyforth)
 
     actions = []

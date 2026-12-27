@@ -1,4 +1,4 @@
-\ Run with ./pyforth.py --no-repl examples.fs
+\ Run from the project directory with ./pyforth.py --script test/examples.fs
 \ Assertions stop execution when a condition is false.
 
 : square dup * ;

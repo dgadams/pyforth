@@ -4,7 +4,7 @@ import textwrap
 
 
 def preface_stream(total):
-    source = (Path(__file__).resolve().parent.parent / "preface.txt").read_text()
+    source = (Path(__file__).resolve().parent / "preface.txt").read_text()
     title, body = source.strip().split("\n\n", 1)
     commands = ["0.1 0.2 0.33 rg 36 735 540 2 re f"]
 

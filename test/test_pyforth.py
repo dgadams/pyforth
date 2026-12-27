@@ -782,7 +782,7 @@ class TestLibraryAndRuntime(unittest.TestCase):
         self.assertIn(b'%%EOF', pdf)
 
         # If generated copies are present in the project, check for drift too.
-        root = os.path.dirname(pyforth.__file__)
+        root = os.path.dirname(__file__)
         for name, expected in (('pyforth-examples.html', html.encode('utf-8')),
                                ('pyforth-examples.pdf', pdf)):
             path = os.path.join(root, name)
