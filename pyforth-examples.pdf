@@ -1,0 +1,852 @@
+%PDF-1.4
+%‚„œ”
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Count 8 /Kids [4 0 R 6 0 R 8 0 R 10 0 R 12 0 R 14 0 R 16 0 R 18 0 R] >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>
+endobj
+4 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 5 0 R >>
+endobj
+5 0 obj
+<< /Length 1935 >>
+stream
+BT
+42 750 Td
+/F1 16 Tf (PyForth executable examples) Tj
+0 -13 Td
+/F1 13 Tf (Stack results) Tj
+0 -13 Td
+/F1 9 Tf (Fresh interpreter per example. Stack shown bottom to top.) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> 1 2 3 4 5 6 2rot) Tj
+0 -13 Td
+/F1 10 Tf (= [3, 4, 5, 6, 1, 2]) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> "abc" "b" search) Tj
+0 -13 Td
+/F1 10 Tf (= ['bc', True]) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> [defined] dup [undefined] missing) Tj
+0 -13 Td
+/F1 10 Tf (= [True, True]) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> 3 4 hypot 81 isqrt 0 1 atan2) Tj
+0 -13 Td
+/F1 10 Tf (= [5.0, 9, 0.0]) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> 42 -7 2.5) Tj
+0 -13 Td
+/F1 10 Tf (= [42, -7, 2.5]) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> "hello world") Tj
+0 -13 Td
+/F1 10 Tf (= ['hello world']) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> true false none) Tj
+0 -13 Td
+/F1 10 Tf (= [True, False, None]) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> [] {}) Tj
+0 -13 Td
+/F1 10 Tf (= [[], {}]) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> 1 \( skipped \) 2 \\ rest) Tj
+0 -13 Td
+/F1 10 Tf (= [1, 2]) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> base @) Tj
+0 -13 Td
+/F1 10 Tf (= [10]) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> 255 16 to-base) Tj
+0 -13 Td
+/F1 10 Tf (= ['FF']) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> s" FF" 16 base-to) Tj
+0 -13 Td
+/F1 10 Tf (= [255]) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> %101 #25 $FF) Tj
+0 -13 Td
+/F1 10 Tf (= [5, 25, 255]) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> 0xFF 0b101 0o10) Tj
+0 -13 Td
+/F1 10 Tf (= [255, 5, 8]) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> 2 3 + 4 * 7 2 / 10 4 -) Tj
+0 -13 Td
+/F1 10 Tf (= [20, 3.5, 6]) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> 17 5 // 17 5 mod) Tj
+0 -13 Td
+/F1 10 Tf (= [3, 2]) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+ET
+BT /F1 9 Tf 42 24 Td (1 / 8) Tj ET
+endstream
+endobj
+6 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 7 0 R >>
+endobj
+7 0 obj
+<< /Length 1859 >>
+stream
+BT
+42 750 Td
+/F1 13 Tf (PyForth / Stack results) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> 2 10 ** 3 2 **) Tj
+0 -13 Td
+/F1 10 Tf (= [1024, 9]) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> 5 negate -3 abs) Tj
+0 -13 Td
+/F1 10 Tf (= [-5, 3]) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> 5 1+ 5 1- 5 2* 5 2/) Tj
+0 -13 Td
+/F1 10 Tf (= [6, 4, 10, 2]) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> 3 9 min 3 9 max) Tj
+0 -13 Td
+/F1 10 Tf (= [3, 9]) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> 17 5 /mod) Tj
+0 -13 Td
+/F1 10 Tf (= [2, 3]) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> 10 3 4 */ 10 3 4 */mod) Tj
+0 -13 Td
+/F1 10 Tf (= [7, 2, 7]) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> 6 3 xor 1 4 lshift 32 2 rshift) Tj
+0 -13 Td
+/F1 10 Tf (= [5, 16, 8]) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> 16 sqrt 0 exp 1 ln 1000 log10) Tj
+0 -13 Td
+/F1 10 Tf (= [4.0, 1.0, 0.0, 3.0]) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> 0 sin 0 cos 0 tan) Tj
+0 -13 Td
+/F1 10 Tf (= [0.0, 1.0, 0.0]) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> 0 asin 1 acos 0 atan) Tj
+0 -13 Td
+/F1 10 Tf (= [0.0, 0.0, 0.0]) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> 2.7 floor 2.2 ceil 2.5 round) Tj
+0 -13 Td
+/F1 10 Tf (= [2, 3, 2]) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> 4 cell+) Tj
+0 -13 Td
+/F1 10 Tf (= [5]) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> 2 2 = 2 3 <>) Tj
+0 -13 Td
+/F1 10 Tf (= [True, True]) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> true false and true false or true invert) Tj
+0 -13 Td
+/F1 10 Tf (= [False, True, False]) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> 1 dup 2 drop) Tj
+0 -13 Td
+/F1 10 Tf (= [1, 1]) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> 1 2 swap 3 4 over) Tj
+0 -13 Td
+/F1 10 Tf (= [2, 1, 3, 4, 3]) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+ET
+BT /F1 9 Tf 42 24 Td (2 / 8) Tj ET
+endstream
+endobj
+8 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 9 0 R >>
+endobj
+9 0 obj
+<< /Length 1794 >>
+stream
+BT
+42 750 Td
+/F1 13 Tf (PyForth / Stack results) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> 1 2 3 rot) Tj
+0 -13 Td
+/F1 10 Tf (= [2, 3, 1]) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> 1 2 nip 3 4 tuck) Tj
+0 -13 Td
+/F1 10 Tf (= [2, 4, 3, 4]) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> 1 2 2dup 3 4 2drop) Tj
+0 -13 Td
+/F1 10 Tf (= [1, 2, 1, 2]) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> 1 2 3 4 2swap 2over) Tj
+0 -13 Td
+/F1 10 Tf (= [3, 4, 1, 2, 3, 4]) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> 0 ?dup 5 ?dup) Tj
+0 -13 Td
+/F1 10 Tf (= [0, 5, 5]) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> 10 20 30 2 pick 2 roll) Tj
+0 -13 Td
+/F1 10 Tf (= [10, 30, 10, 20]) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> 1 2 3 clear 7 8 depth) Tj
+0 -13 Td
+/F1 10 Tf (= [7, 8, 2]) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> 1 2 >r r@ r> +) Tj
+0 -13 Td
+/F1 10 Tf (= [1, 4]) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> 1 2 2>r 2r@ 2r>) Tj
+0 -13 Td
+/F1 10 Tf (= [1, 2, 1, 2]) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> 10 >r rdepth r>) Tj
+0 -13 Td
+/F1 10 Tf (= [1, 10]) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> 42 <# # #>) Tj
+0 -13 Td
+/F1 10 Tf (= ['2']) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> 42 <# #s #>) Tj
+0 -13 Td
+/F1 10 Tf (= ['42']) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> 0 <# 65 hold #>) Tj
+0 -13 Td
+/F1 10 Tf (= ['A']) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> -42 dup >r abs <# #s r> sign #>) Tj
+0 -13 Td
+/F1 10 Tf (= ['-42']) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> 0 s" 123x" >number) Tj
+0 -13 Td
+/F1 10 Tf (= [123, 'x']) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> s" 42" s>number?) Tj
+0 -13 Td
+/F1 10 Tf (= [42, True]) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+ET
+BT /F1 9 Tf 42 24 Td (3 / 8) Tj ET
+endstream
+endobj
+10 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 11 0 R >>
+endobj
+11 0 obj
+<< /Length 1808 >>
+stream
+BT
+42 750 Td
+/F1 13 Tf (PyForth / Stack results) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> s" nope" s>number?) Tj
+0 -13 Td
+/F1 10 Tf (= [0, False]) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> : sq dup * ; 7 sq) Tj
+0 -13 Td
+/F1 10 Tf (= [49]) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> : fact dup 1 > if dup 1 - recurse * then ;) Tj
+0 -13 Td
+/F1 10 Tf (  5 fact) Tj
+0 -13 Td
+/F1 10 Tf (= [120]) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> : f dup 0< if drop 0 exit then 2 * ;) Tj
+0 -13 Td
+/F1 10 Tf (  -4 f 4 f) Tj
+0 -13 Td
+/F1 10 Tf (= [0, 8]) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> 100 constant max max) Tj
+0 -13 Td
+/F1 10 Tf (= [100]) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> 10 value n n 25 to n n) Tj
+0 -13 Td
+/F1 10 Tf (= [10, 25]) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> : sq dup * ; marker m : sq 0 ; m) Tj
+0 -13 Td
+/F1 10 Tf (  3 sq) Tj
+0 -13 Td
+/F1 10 Tf (= [9]) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> : enum dup constant 1+ ;) Tj
+0 -13 Td
+/F1 10 Tf (  0 enum a enum b drop a b) Tj
+0 -13 Td
+/F1 10 Tf (= [0, 1]) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> synonym plus + 2 3 plus) Tj
+0 -13 Td
+/F1 10 Tf (= [5]) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> :noname 6 7 * ; execute) Tj
+0 -13 Td
+/F1 10 Tf (= [42]) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> 2 3 ' + execute) Tj
+0 -13 Td
+/F1 10 Tf (= [5]) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> : run 2 3 ['] * execute ; run) Tj
+0 -13 Td
+/F1 10 Tf (= [6]) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> : sq dup * ; defer op ' sq is op 4 op) Tj
+0 -13 Td
+/F1 10 Tf (= [16]) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> 3 0> if "pos" else "neg" then) Tj
+0 -13 Td
+/F1 10 Tf (= ['pos']) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+ET
+BT /F1 9 Tf 42 24 Td (4 / 8) Tj ET
+endstream
+endobj
+12 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 13 0 R >>
+endobj
+13 0 obj
+<< /Length 2047 >>
+stream
+BT
+42 750 Td
+/F1 13 Tf (PyForth / Stack results) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> : kind case) Tj
+0 -13 Td
+/F1 10 Tf (  1 of "one" endof) Tj
+0 -13 Td
+/F1 10 Tf (  2 of "two" endof) Tj
+0 -13 Td
+/F1 10 Tf (  "many" endcase ;) Tj
+0 -13 Td
+/F1 10 Tf (  2 kind 9 kind) Tj
+0 -13 Td
+/F1 10 Tf (= ['two', 'many']) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> 3 3 ?do i . loop depth) Tj
+0 -13 Td
+/F1 10 Tf (= [0]) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> : find 10 0 do i 3 = if i unloop exit) Tj
+0 -13 Td
+/F1 10 Tf (  then loop -1 ; find) Tj
+0 -13 Td
+/F1 10 Tf (= [3]) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> 0 begin 1 + dup 5 = until) Tj
+0 -13 Td
+/F1 10 Tf (= [5]) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> 1 begin dup 100 < while 2 * repeat) Tj
+0 -13 Td
+/F1 10 Tf (= [128]) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> : c 0 begin 1 + dup 3 = if exit then) Tj
+0 -13 Td
+/F1 10 Tf (  again ; c) Tj
+0 -13 Td
+/F1 10 Tf (= [3]) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> create t 10 , 20 , 30 , t 1 + @ here) Tj
+0 -13 Td
+/F1 10 Tf (= [20, 3]) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> create buf 3 cells allot 9 buf 2 + !) Tj
+0 -13 Td
+/F1 10 Tf (  buf 2 + @) Tj
+0 -13 Td
+/F1 10 Tf (= [9]) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> : adder create , does> @ + ;) Tj
+0 -13 Td
+/F1 10 Tf (  5 adder add5 10 add5) Tj
+0 -13 Td
+/F1 10 Tf (= [15]) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> create p 0 , 0 , 12 34 p 2! p 2@) Tj
+0 -13 Td
+/F1 10 Tf (= [12, 34]) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> cell align 3 aligned) Tj
+0 -13 Td
+/F1 10 Tf (= [1, 3]) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> [] 5 append 6 append 1 get) Tj
+0 -13 Td
+/F1 10 Tf (= [6]) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> {} 42 "answer" set) Tj
+0 -13 Td
+/F1 10 Tf (= [{'answer': 42}]) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> [] 3 append 1 append sort dup reverse) Tj
+0 -13 Td
+/F1 10 Tf (= [[1, 3], [3, 1]]) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+ET
+BT /F1 9 Tf 42 24 Td (5 / 8) Tj ET
+endstream
+endobj
+14 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 15 0 R >>
+endobj
+15 0 obj
+<< /Length 1984 >>
+stream
+BT
+42 750 Td
+/F1 13 Tf (PyForth / Stack results) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> "abc" 1 get "abcdef" 1 4 slice "abc" "b" in?) Tj
+0 -13 Td
+/F1 10 Tf (= ['b', 'bcd', True]) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> 5 1 range) Tj
+0 -13 Td
+/F1 10 Tf (= [[1, 2, 3, 4]]) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> {} 1 "a" set keys "xy" len) Tj
+0 -13 Td
+/F1 10 Tf (= [['a'], 2]) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> "ab" "cd" + "-" 5 *) Tj
+0 -13 Td
+/F1 10 Tf (= ['abcd', '-----']) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> "abc" len 42 str "7" int "2.5" float) Tj
+0 -13 Td
+/F1 10 Tf (= [3, '42', 7, 2.5]) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> "Ab" upper "Ab" lower "  x  " strip) Tj
+0 -13 Td
+/F1 10 Tf (= ['AB', 'ab', 'x']) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> "a,b,c" "," split "-" join) Tj
+0 -13 Td
+/F1 10 Tf (= ['a-b-c']) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> "a-b" "-" "+" replace) Tj
+0 -13 Td
+/F1 10 Tf (= ['a+b']) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> "a" nl + "b" + nl split) Tj
+0 -13 Td
+/F1 10 Tf (= [['a', 'b']]) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> "abcdef" 2 3 substr) Tj
+0 -13 Td
+/F1 10 Tf (= ['cde']) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> 42 "val={}" format) Tj
+0 -13 Td
+/F1 10 Tf (= ['val=42']) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> char A : a [char] z ; a) Tj
+0 -13 Td
+/F1 10 Tf (= [65, 122]) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> bl s" 2 3 +" evaluate) Tj
+0 -13 Td
+/F1 10 Tf (= [32, 5]) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> : sq dup * ; [] 1 append 2 append ' sq map) Tj
+0 -13 Td
+/F1 10 Tf (= [[1, 4]]) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> : big 1 > ; [] 1 append 2 append ' big filter) Tj
+0 -13 Td
+/F1 10 Tf (= [[2]]) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> : boom 5 throw ; ' boom catch) Tj
+0 -13 Td
+/F1 10 Tf (= [5]) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+ET
+BT /F1 9 Tf 42 24 Td (6 / 8) Tj ET
+endstream
+endobj
+16 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 17 0 R >>
+endobj
+17 0 obj
+<< /Length 1057 >>
+stream
+BT
+42 750 Td
+/F1 13 Tf (PyForth / Stack results) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> : chk dup 0< abort" negative" ; -1 ' chk catch) Tj
+0 -13 Td
+/F1 10 Tf (= [-1, -2]) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> ' abort catch) Tj
+0 -13 Td
+/F1 10 Tf (= [-1]) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> : bad 0 assert ; ' bad catch) Tj
+0 -13 Td
+/F1 10 Tf (= [-256]) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> ' drop catch) Tj
+0 -13 Td
+/F1 10 Tf (= ['Stack underflow']) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> "sum\(range\(10\)\)" py-eval) Tj
+0 -13 Td
+/F1 10 Tf (= [45]) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> 2 8 2 "math.pow" py-call) Tj
+0 -13 Td
+/F1 10 Tf (= [256.0]) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> py:) Tj
+0 -13 Td
+/F1 10 Tf (      def hyp\(a, b\):) Tj
+0 -13 Td
+/F1 10 Tf (          return math.hypot\(a, b\)) Tj
+0 -13 Td
+/F1 10 Tf (  ;py) Tj
+0 -13 Td
+/F1 10 Tf (  3 4 2 "hyp" py-call) Tj
+0 -13 Td
+/F1 10 Tf (= [5.0]) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+ET
+BT /F1 9 Tf 42 24 Td (7 / 8) Tj ET
+endstream
+endobj
+18 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 19 0 R >>
+endobj
+19 0 obj
+<< /Length 1269 >>
+stream
+BT
+42 750 Td
+/F1 16 Tf (PyForth executable examples) Tj
+0 -13 Td
+/F1 13 Tf (Printed results) Tj
+0 -13 Td
+/F1 9 Tf (Fresh interpreter per example. Stack shown bottom to top.) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> decimal 255 hex .) Tj
+0 -13 Td
+/F1 10 Tf (= FF) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> decimal 8 octal .) Tj
+0 -13 Td
+/F1 10 Tf (= 10) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> decimal 5 binary .) Tj
+0 -13 Td
+/F1 10 Tf (= 101) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> 16 base ! A . decimal) Tj
+0 -13 Td
+/F1 10 Tf (= A) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> 1 2 3 . .s) Tj
+0 -13 Td
+/F1 10 Tf (= 3 <2> 1 2) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> 2.5 typeof) Tj
+0 -13 Td
+/F1 10 Tf (= float) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> 5 0 do i . loop) Tj
+0 -13 Td
+/F1 10 Tf (= 0 1 2 3 4) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> 0 10 do i . -3 +loop) Tj
+0 -13 Td
+/F1 10 Tf (= 10 7 4 1) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> 10 0 do i 3 = if leave then i . loop) Tj
+0 -13 Td
+/F1 10 Tf (= 0 1 2) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+0 -13 Td
+/F1 10 Tf (> [] 1 append 2 append ' . each) Tj
+0 -13 Td
+/F1 10 Tf (= 1 2) Tj
+0 -13 Td
+/F1 10 Tf () Tj
+ET
+BT /F1 9 Tf 42 24 Td (8 / 8) Tj ET
+endstream
+endobj
+xref
+0 20
+0000000000 65535 f 
+0000000015 00000 n 
+0000000064 00000 n 
+0000000168 00000 n 
+0000000263 00000 n 
+0000000389 00000 n 
+0000002376 00000 n 
+0000002502 00000 n 
+0000004413 00000 n 
+0000004539 00000 n 
+0000006385 00000 n 
+0000006513 00000 n 
+0000008374 00000 n 
+0000008502 00000 n 
+0000010602 00000 n 
+0000010730 00000 n 
+0000012767 00000 n 
+0000012895 00000 n 
+0000014005 00000 n 
+0000014133 00000 n 
+trailer
+<< /Size 20 /Root 1 0 R >>
+startxref
+15455
+%%EOF

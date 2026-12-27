@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>PyForth executable examples</title>
+<style>
+body { font: 15px/1.45 system-ui, sans-serif; max-width: 960px; margin: 2rem auto; color: #182536; }
+h1, h2 { color: #174c78; }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; vertical-align: top; padding: .45rem; border-bottom: 1px solid #ccd6df; }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; font: 13px/1.4 monospace; }
+tr { break-inside: avoid; }
+@media print { body { margin: 0; font-size: 10pt; } thead { display: table-header-group; } }
+</style>
+<h1>PyForth executable examples</h1>
+<p>Generated from test_pyforth.py. Each example starts with a fresh interpreter in decimal. Stack values are shown from bottom to top.</p>
+<h2>Stack results</h2><table><thead><tr><th>Example</th><th>Result</th></tr></thead><tbody>
+<tr><td><pre>1 2 3 4 5 6 2rot</pre></td><td><pre>[3, 4, 5, 6, 1, 2]</pre></td></tr>
+<tr><td><pre>&quot;abc&quot; &quot;b&quot; search</pre></td><td><pre>[&#x27;bc&#x27;, True]</pre></td></tr>
+<tr><td><pre>[defined] dup [undefined] missing</pre></td><td><pre>[True, True]</pre></td></tr>
+<tr><td><pre>3 4 hypot 81 isqrt 0 1 atan2</pre></td><td><pre>[5.0, 9, 0.0]</pre></td></tr>
+<tr><td><pre>42 -7 2.5</pre></td><td><pre>[42, -7, 2.5]</pre></td></tr>
+<tr><td><pre>&quot;hello world&quot;</pre></td><td><pre>[&#x27;hello world&#x27;]</pre></td></tr>
+<tr><td><pre>true false none</pre></td><td><pre>[True, False, None]</pre></td></tr>
+<tr><td><pre>[] {}</pre></td><td><pre>[[], {}]</pre></td></tr>
+<tr><td><pre>1 ( skipped ) 2 \ rest</pre></td><td><pre>[1, 2]</pre></td></tr>
+<tr><td><pre>base @</pre></td><td><pre>[10]</pre></td></tr>
+<tr><td><pre>255 16 to-base</pre></td><td><pre>[&#x27;FF&#x27;]</pre></td></tr>
+<tr><td><pre>s&quot; FF&quot; 16 base-to</pre></td><td><pre>[255]</pre></td></tr>
+<tr><td><pre>%101 #25 $FF</pre></td><td><pre>[5, 25, 255]</pre></td></tr>
+<tr><td><pre>0xFF 0b101 0o10</pre></td><td><pre>[255, 5, 8]</pre></td></tr>
+<tr><td><pre>2 3 + 4 * 7 2 / 10 4 -</pre></td><td><pre>[20, 3.5, 6]</pre></td></tr>
+<tr><td><pre>17 5 // 17 5 mod</pre></td><td><pre>[3, 2]</pre></td></tr>
+<tr><td><pre>2 10 ** 3 2 **</pre></td><td><pre>[1024, 9]</pre></td></tr>
+<tr><td><pre>5 negate -3 abs</pre></td><td><pre>[-5, 3]</pre></td></tr>
+<tr><td><pre>5 1+ 5 1- 5 2* 5 2/</pre></td><td><pre>[6, 4, 10, 2]</pre></td></tr>
+<tr><td><pre>3 9 min 3 9 max</pre></td><td><pre>[3, 9]</pre></td></tr>
+<tr><td><pre>17 5 /mod</pre></td><td><pre>[2, 3]</pre></td></tr>
+<tr><td><pre>10 3 4 */ 10 3 4 */mod</pre></td><td><pre>[7, 2, 7]</pre></td></tr>
+<tr><td><pre>6 3 xor 1 4 lshift 32 2 rshift</pre></td><td><pre>[5, 16, 8]</pre></td></tr>
+<tr><td><pre>16 sqrt 0 exp 1 ln 1000 log10</pre></td><td><pre>[4.0, 1.0, 0.0, 3.0]</pre></td></tr>
+<tr><td><pre>0 sin 0 cos 0 tan</pre></td><td><pre>[0.0, 1.0, 0.0]</pre></td></tr>
+<tr><td><pre>0 asin 1 acos 0 atan</pre></td><td><pre>[0.0, 0.0, 0.0]</pre></td></tr>
+<tr><td><pre>2.7 floor 2.2 ceil 2.5 round</pre></td><td><pre>[2, 3, 2]</pre></td></tr>
+<tr><td><pre>4 cell+</pre></td><td><pre>[5]</pre></td></tr>
+<tr><td><pre>2 2 = 2 3 &lt;&gt;</pre></td><td><pre>[True, True]</pre></td></tr>
+<tr><td><pre>true false and true false or true invert</pre></td><td><pre>[False, True, False]</pre></td></tr>
+<tr><td><pre>1 dup 2 drop</pre></td><td><pre>[1, 1]</pre></td></tr>
+<tr><td><pre>1 2 swap 3 4 over</pre></td><td><pre>[2, 1, 3, 4, 3]</pre></td></tr>
+<tr><td><pre>1 2 3 rot</pre></td><td><pre>[2, 3, 1]</pre></td></tr>
+<tr><td><pre>1 2 nip 3 4 tuck</pre></td><td><pre>[2, 4, 3, 4]</pre></td></tr>
+<tr><td><pre>1 2 2dup 3 4 2drop</pre></td><td><pre>[1, 2, 1, 2]</pre></td></tr>
+<tr><td><pre>1 2 3 4 2swap 2over</pre></td><td><pre>[3, 4, 1, 2, 3, 4]</pre></td></tr>
+<tr><td><pre>0 ?dup 5 ?dup</pre></td><td><pre>[0, 5, 5]</pre></td></tr>
+<tr><td><pre>10 20 30 2 pick 2 roll</pre></td><td><pre>[10, 30, 10, 20]</pre></td></tr>
+<tr><td><pre>1 2 3 clear 7 8 depth</pre></td><td><pre>[7, 8, 2]</pre></td></tr>
+<tr><td><pre>1 2 &gt;r r@ r&gt; +</pre></td><td><pre>[1, 4]</pre></td></tr>
+<tr><td><pre>1 2 2&gt;r 2r@ 2r&gt;</pre></td><td><pre>[1, 2, 1, 2]</pre></td></tr>
+<tr><td><pre>10 &gt;r rdepth r&gt;</pre></td><td><pre>[1, 10]</pre></td></tr>
+<tr><td><pre>42 &lt;# # #&gt;</pre></td><td><pre>[&#x27;2&#x27;]</pre></td></tr>
+<tr><td><pre>42 &lt;# #s #&gt;</pre></td><td><pre>[&#x27;42&#x27;]</pre></td></tr>
+<tr><td><pre>0 &lt;# 65 hold #&gt;</pre></td><td><pre>[&#x27;A&#x27;]</pre></td></tr>
+<tr><td><pre>-42 dup &gt;r abs &lt;# #s r&gt; sign #&gt;</pre></td><td><pre>[&#x27;-42&#x27;]</pre></td></tr>
+<tr><td><pre>0 s&quot; 123x&quot; &gt;number</pre></td><td><pre>[123, &#x27;x&#x27;]</pre></td></tr>
+<tr><td><pre>s&quot; 42&quot; s&gt;number?</pre></td><td><pre>[42, True]</pre></td></tr>
+<tr><td><pre>s&quot; nope&quot; s&gt;number?</pre></td><td><pre>[0, False]</pre></td></tr>
+<tr><td><pre>: sq dup * ; 7 sq</pre></td><td><pre>[49]</pre></td></tr>
+<tr><td><pre>: fact dup 1 &gt; if dup 1 - recurse * then ;
+5 fact</pre></td><td><pre>[120]</pre></td></tr>
+<tr><td><pre>: f dup 0&lt; if drop 0 exit then 2 * ;
+-4 f 4 f</pre></td><td><pre>[0, 8]</pre></td></tr>
+<tr><td><pre>100 constant max max</pre></td><td><pre>[100]</pre></td></tr>
+<tr><td><pre>10 value n n 25 to n n</pre></td><td><pre>[10, 25]</pre></td></tr>
+<tr><td><pre>: sq dup * ; marker m : sq 0 ; m
+3 sq</pre></td><td><pre>[9]</pre></td></tr>
+<tr><td><pre>: enum dup constant 1+ ;
+0 enum a enum b drop a b</pre></td><td><pre>[0, 1]</pre></td></tr>
+<tr><td><pre>synonym plus + 2 3 plus</pre></td><td><pre>[5]</pre></td></tr>
+<tr><td><pre>:noname 6 7 * ; execute</pre></td><td><pre>[42]</pre></td></tr>
+<tr><td><pre>2 3 &#x27; + execute</pre></td><td><pre>[5]</pre></td></tr>
+<tr><td><pre>: run 2 3 [&#x27;] * execute ; run</pre></td><td><pre>[6]</pre></td></tr>
+<tr><td><pre>: sq dup * ; defer op &#x27; sq is op 4 op</pre></td><td><pre>[16]</pre></td></tr>
+<tr><td><pre>3 0&gt; if &quot;pos&quot; else &quot;neg&quot; then</pre></td><td><pre>[&#x27;pos&#x27;]</pre></td></tr>
+<tr><td><pre>: kind case
+1 of &quot;one&quot; endof
+2 of &quot;two&quot; endof
+&quot;many&quot; endcase ;
+2 kind 9 kind</pre></td><td><pre>[&#x27;two&#x27;, &#x27;many&#x27;]</pre></td></tr>
+<tr><td><pre>3 3 ?do i . loop depth</pre></td><td><pre>[0]</pre></td></tr>
+<tr><td><pre>: find 10 0 do i 3 = if i unloop exit
+then loop -1 ; find</pre></td><td><pre>[3]</pre></td></tr>
+<tr><td><pre>0 begin 1 + dup 5 = until</pre></td><td><pre>[5]</pre></td></tr>
+<tr><td><pre>1 begin dup 100 &lt; while 2 * repeat</pre></td><td><pre>[128]</pre></td></tr>
+<tr><td><pre>: c 0 begin 1 + dup 3 = if exit then
+again ; c</pre></td><td><pre>[3]</pre></td></tr>
+<tr><td><pre>create t 10 , 20 , 30 , t 1 + @ here</pre></td><td><pre>[20, 3]</pre></td></tr>
+<tr><td><pre>create buf 3 cells allot 9 buf 2 + !
+buf 2 + @</pre></td><td><pre>[9]</pre></td></tr>
+<tr><td><pre>: adder create , does&gt; @ + ;
+5 adder add5 10 add5</pre></td><td><pre>[15]</pre></td></tr>
+<tr><td><pre>create p 0 , 0 , 12 34 p 2! p 2@</pre></td><td><pre>[12, 34]</pre></td></tr>
+<tr><td><pre>cell align 3 aligned</pre></td><td><pre>[1, 3]</pre></td></tr>
+<tr><td><pre>[] 5 append 6 append 1 get</pre></td><td><pre>[6]</pre></td></tr>
+<tr><td><pre>{} 42 &quot;answer&quot; set</pre></td><td><pre>[{&#x27;answer&#x27;: 42}]</pre></td></tr>
+<tr><td><pre>[] 3 append 1 append sort dup reverse</pre></td><td><pre>[[1, 3], [3, 1]]</pre></td></tr>
+<tr><td><pre>&quot;abc&quot; 1 get &quot;abcdef&quot; 1 4 slice &quot;abc&quot; &quot;b&quot; in?</pre></td><td><pre>[&#x27;b&#x27;, &#x27;bcd&#x27;, True]</pre></td></tr>
+<tr><td><pre>5 1 range</pre></td><td><pre>[[1, 2, 3, 4]]</pre></td></tr>
+<tr><td><pre>{} 1 &quot;a&quot; set keys &quot;xy&quot; len</pre></td><td><pre>[[&#x27;a&#x27;], 2]</pre></td></tr>
+<tr><td><pre>&quot;ab&quot; &quot;cd&quot; + &quot;-&quot; 5 *</pre></td><td><pre>[&#x27;abcd&#x27;, &#x27;-----&#x27;]</pre></td></tr>
+<tr><td><pre>&quot;abc&quot; len 42 str &quot;7&quot; int &quot;2.5&quot; float</pre></td><td><pre>[3, &#x27;42&#x27;, 7, 2.5]</pre></td></tr>
+<tr><td><pre>&quot;Ab&quot; upper &quot;Ab&quot; lower &quot;  x  &quot; strip</pre></td><td><pre>[&#x27;AB&#x27;, &#x27;ab&#x27;, &#x27;x&#x27;]</pre></td></tr>
+<tr><td><pre>&quot;a,b,c&quot; &quot;,&quot; split &quot;-&quot; join</pre></td><td><pre>[&#x27;a-b-c&#x27;]</pre></td></tr>
+<tr><td><pre>&quot;a-b&quot; &quot;-&quot; &quot;+&quot; replace</pre></td><td><pre>[&#x27;a+b&#x27;]</pre></td></tr>
+<tr><td><pre>&quot;a&quot; nl + &quot;b&quot; + nl split</pre></td><td><pre>[[&#x27;a&#x27;, &#x27;b&#x27;]]</pre></td></tr>
+<tr><td><pre>&quot;abcdef&quot; 2 3 substr</pre></td><td><pre>[&#x27;cde&#x27;]</pre></td></tr>
+<tr><td><pre>42 &quot;val={}&quot; format</pre></td><td><pre>[&#x27;val=42&#x27;]</pre></td></tr>
+<tr><td><pre>char A : a [char] z ; a</pre></td><td><pre>[65, 122]</pre></td></tr>
+<tr><td><pre>bl s&quot; 2 3 +&quot; evaluate</pre></td><td><pre>[32, 5]</pre></td></tr>
+<tr><td><pre>: sq dup * ; [] 1 append 2 append &#x27; sq map</pre></td><td><pre>[[1, 4]]</pre></td></tr>
+<tr><td><pre>: big 1 &gt; ; [] 1 append 2 append &#x27; big filter</pre></td><td><pre>[[2]]</pre></td></tr>
+<tr><td><pre>: boom 5 throw ; &#x27; boom catch</pre></td><td><pre>[5]</pre></td></tr>
+<tr><td><pre>: chk dup 0&lt; abort&quot; negative&quot; ; -1 &#x27; chk catch</pre></td><td><pre>[-1, -2]</pre></td></tr>
+<tr><td><pre>&#x27; abort catch</pre></td><td><pre>[-1]</pre></td></tr>
+<tr><td><pre>: bad 0 assert ; &#x27; bad catch</pre></td><td><pre>[-256]</pre></td></tr>
+<tr><td><pre>&#x27; drop catch</pre></td><td><pre>[&#x27;Stack underflow&#x27;]</pre></td></tr>
+<tr><td><pre>&quot;sum(range(10))&quot; py-eval</pre></td><td><pre>[45]</pre></td></tr>
+<tr><td><pre>2 8 2 &quot;math.pow&quot; py-call</pre></td><td><pre>[256.0]</pre></td></tr>
+<tr><td><pre>py:
+    def hyp(a, b):
+        return math.hypot(a, b)
+;py
+3 4 2 &quot;hyp&quot; py-call</pre></td><td><pre>[5.0]</pre></td></tr>
+</tbody></table>
+<h2>Printed results</h2><table><thead><tr><th>Example</th><th>Result</th></tr></thead><tbody>
+<tr><td><pre>decimal 255 hex .</pre></td><td><pre>FF </pre></td></tr>
+<tr><td><pre>decimal 8 octal .</pre></td><td><pre>10 </pre></td></tr>
+<tr><td><pre>decimal 5 binary .</pre></td><td><pre>101 </pre></td></tr>
+<tr><td><pre>16 base ! A . decimal</pre></td><td><pre>A </pre></td></tr>
+<tr><td><pre>1 2 3 . .s</pre></td><td><pre>3 &lt;2&gt; 1 2 </pre></td></tr>
+<tr><td><pre>2.5 typeof</pre></td><td><pre>float </pre></td></tr>
+<tr><td><pre>5 0 do i . loop</pre></td><td><pre>0 1 2 3 4 </pre></td></tr>
+<tr><td><pre>0 10 do i . -3 +loop</pre></td><td><pre>10 7 4 1 </pre></td></tr>
+<tr><td><pre>10 0 do i 3 = if leave then i . loop</pre></td><td><pre>0 1 2 </pre></td></tr>
+<tr><td><pre>[] 1 append 2 append &#x27; . each</pre></td><td><pre>1 2 </pre></td></tr>
+</tbody></table>
+</html>
