@@ -61,6 +61,87 @@ A stack effect describes the values a word consumes and produces. Values are wri
 
 Running this prints `7`. The dot removes and prints the top value, and `cr` ends the line.
 
+## Arguments
+
+Forth word arguments live on the data stack. For example, `3 4 +` leaves `7`. Operating-system arguments are separate and are read with `arg`, `next-arg`, or `args`.
+
+Run a script and pass its remaining arguments after the filename.
+
+```sh
+python3 pyforth.py --script tool.fs red "two words"
+```
+
+For example, `tool.fs` can contain
+
+```forth
+." Count: " argc . cr
+." First: " 1 arg type cr
+." Arguments: " args .s cr
+```
+
+With the bundled standard library loaded, this prints `Count: 3`, `First: red`, and a stack containing `['red', 'two words']`. Argument 0 is the script path. `argc` includes it.
+
+| Word | Behavior |
+| --- | --- |
+| `argc` | Push the current argument count, including argument 0. |
+| `n arg` | Push argument `n` as a string without consuming it. An invalid index returns `""`. |
+| `next-arg` | Return and remove argument 1. Returns `""` when none remains. |
+| `shift-args` | Remove argument 1 without returning it. |
+| `args` | Return a list of the remaining arguments after argument 0. Defined in `stdlib.fs`. |
+
+After a shift, later arguments move down. Check `argc 1 >` before consuming if an empty argument is meaningful.
+
+You can also pass arguments after `--` when running a file or expression without `--script`.
+
+```sh
+python3 pyforth.py --no-repl tool.fs -- red "two words"
+```
+
+In this mode, argument 0 is the interpreter name. Unlike `--script`, a file argument alone can be followed by the interactive REPL. With `--script`, everything after the filename is passed literally, including `--`.
+
+## Environment variables
+
+Read a variable with `getenv`. An unset variable returns an empty string. The standard library's `getenv-or` uses a default when the value is unset or empty.
+
+```forth
+"HOME" getenv type cr
+"APP_MODE" "development" getenv-or type cr
+```
+
+Set a value for a single invocation in a POSIX shell.
+
+```sh
+APP_MODE=demo python3 pyforth.py --script tool.fs
+```
+
+Inside PyForth, `setenv` takes the value first and the name second. `unsetenv` removes the variable.
+
+```forth
+"debug" "APP_MODE" setenv
+"APP_MODE" getenv type cr
+"APP_MODE" unsetenv
+```
+
+Changes apply to the running PyForth process and commands it launches. They do not change the parent shell. To distinguish an unset variable from an empty one, use Python's environment mapping.
+
+```forth
+"'APP_MODE' in os.environ" py-eval . cr
+```
+
+## Differences from Gforth
+
+| Topic | PyForth | Gforth |
+| --- | --- | --- |
+| Argument count | `argc` pushes the count | `argc @` fetches the count from a variable |
+| Argument strings | `arg` and `next-arg` return Python strings | Return address/length pairs; missing arguments return `0 0` |
+| Environment lookup | `"HOME" getenv` returns a string | `getenv` takes and returns address/length pairs; missing values have length zero |
+| Script execution | `--script FILE [ARGS...]` exits after the script | Files and `-e` expressions are processed in order; `-e bye` exits |
+| Source lookup | `include` and `require` resolve relative to the including file | `GFORTHPATH` controls image and source searches |
+
+PyForth also provides `setenv` and `unsetenv`. When porting code, review stack effects and string representations as well as word names.
+
+Gforth references [command-line arguments](https://gforth.org/manual/OS-command-line-arguments.html), [environment lookup](https://gforth.org/manual/Passing-Commands-to-the-OS.html), [environment variables](https://gforth.org/manual/Environment-variables.html), and [invocation](https://gforth.org/manual/1.0/Invoking-Gforth.html).
+
 ## Language examples
 
 ### Definitions and control flow

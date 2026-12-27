@@ -27,6 +27,9 @@ BOOKMARKS = [
     'Stack and memory additions',
     'Strings and word discovery',
     'Text files and local time',
+    'Script arguments',
+    'Environment variables',
+    'Differences from Gforth',
 ]
 
 

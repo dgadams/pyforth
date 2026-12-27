@@ -13,7 +13,7 @@ endobj
 %% Original object ID: 2 0
 2 0 obj
 <<
-  /Count 16
+  /Count 19
   /Kids [
     3 0 R
     4 0 R
@@ -31,6 +31,9 @@ endobj
     16 0 R
     17 0 R
     18 0 R
+    19 0 R
+    20 0 R
+    21 0 R
   ]
   /Type /Pages
 >>
@@ -40,7 +43,7 @@ endobj
 %% Original object ID: 3 0
 3 0 obj
 <<
-  /Contents 19 0 R
+  /Contents 22 0 R
   /MediaBox [
     0
     0
@@ -50,13 +53,13 @@ endobj
   /Parent 2 0 R
   /Resources <<
     /Font <<
-      /B 21 0 R
-      /C 22 0 R
-      /F1 23 0 R
-      /F1-0 24 0 R
-      /F1-1 25 0 R
-      /F1-2 26 0 R
-      /H 27 0 R
+      /B 24 0 R
+      /C 25 0 R
+      /F1 26 0 R
+      /F1-0 27 0 R
+      /F1-1 28 0 R
+      /F1-2 29 0 R
+      /H 30 0 R
     >>
     /ProcSet [
       /ImageB
@@ -74,7 +77,7 @@ endobj
 %% Original object ID: 4 0
 4 0 obj
 <<
-  /Contents 28 0 R
+  /Contents 31 0 R
   /MediaBox [
     0
     0
@@ -84,9 +87,9 @@ endobj
   /Parent 2 0 R
   /Resources <<
     /Font <<
-      /B 21 0 R
-      /C 22 0 R
-      /H 27 0 R
+      /B 24 0 R
+      /C 25 0 R
+      /H 30 0 R
     >>
   >>
   /Type /Page
@@ -97,7 +100,7 @@ endobj
 %% Original object ID: 5 0
 5 0 obj
 <<
-  /Contents 30 0 R
+  /Contents 33 0 R
   /MediaBox [
     0
     0
@@ -107,9 +110,9 @@ endobj
   /Parent 2 0 R
   /Resources <<
     /Font <<
-      /B 21 0 R
-      /C 22 0 R
-      /H 27 0 R
+      /B 24 0 R
+      /C 25 0 R
+      /H 30 0 R
     >>
   >>
   /Type /Page
@@ -120,7 +123,7 @@ endobj
 %% Original object ID: 6 0
 6 0 obj
 <<
-  /Contents 32 0 R
+  /Contents 35 0 R
   /MediaBox [
     0
     0
@@ -130,9 +133,9 @@ endobj
   /Parent 2 0 R
   /Resources <<
     /Font <<
-      /B 21 0 R
-      /C 22 0 R
-      /H 27 0 R
+      /B 24 0 R
+      /C 25 0 R
+      /H 30 0 R
     >>
   >>
   /Type /Page
@@ -143,7 +146,7 @@ endobj
 %% Original object ID: 7 0
 7 0 obj
 <<
-  /Contents 34 0 R
+  /Contents 37 0 R
   /MediaBox [
     0
     0
@@ -153,9 +156,9 @@ endobj
   /Parent 2 0 R
   /Resources <<
     /Font <<
-      /B 21 0 R
-      /C 22 0 R
-      /H 27 0 R
+      /B 24 0 R
+      /C 25 0 R
+      /H 30 0 R
     >>
   >>
   /Type /Page
@@ -166,7 +169,7 @@ endobj
 %% Original object ID: 8 0
 8 0 obj
 <<
-  /Contents 36 0 R
+  /Contents 39 0 R
   /MediaBox [
     0
     0
@@ -176,11 +179,11 @@ endobj
   /Parent 2 0 R
   /Resources <<
     /Font <<
-      /B 21 0 R
-      /C 22 0 R
-      /F1 38 0 R
-      /F1-0 39 0 R
-      /H 27 0 R
+      /B 24 0 R
+      /C 25 0 R
+      /F1 41 0 R
+      /F1-0 42 0 R
+      /H 30 0 R
     >>
     /ProcSet [
       /ImageB
@@ -198,7 +201,7 @@ endobj
 %% Original object ID: 9 0
 9 0 obj
 <<
-  /Contents 40 0 R
+  /Contents 43 0 R
   /MediaBox [
     0
     0
@@ -208,9 +211,9 @@ endobj
   /Parent 2 0 R
   /Resources <<
     /Font <<
-      /B 21 0 R
-      /C 22 0 R
-      /H 27 0 R
+      /B 24 0 R
+      /C 25 0 R
+      /H 30 0 R
     >>
   >>
   /Type /Page
@@ -221,7 +224,7 @@ endobj
 %% Original object ID: 10 0
 10 0 obj
 <<
-  /Contents 42 0 R
+  /Contents 45 0 R
   /MediaBox [
     0
     0
@@ -231,9 +234,9 @@ endobj
   /Parent 2 0 R
   /Resources <<
     /Font <<
-      /B 21 0 R
-      /C 22 0 R
-      /H 27 0 R
+      /B 24 0 R
+      /C 25 0 R
+      /H 30 0 R
     >>
   >>
   /Type /Page
@@ -244,7 +247,7 @@ endobj
 %% Original object ID: 11 0
 11 0 obj
 <<
-  /Contents 44 0 R
+  /Contents 47 0 R
   /MediaBox [
     0
     0
@@ -254,9 +257,9 @@ endobj
   /Parent 2 0 R
   /Resources <<
     /Font <<
-      /B 21 0 R
-      /C 22 0 R
-      /H 27 0 R
+      /B 24 0 R
+      /C 25 0 R
+      /H 30 0 R
     >>
   >>
   /Type /Page
@@ -267,7 +270,7 @@ endobj
 %% Original object ID: 12 0
 12 0 obj
 <<
-  /Contents 46 0 R
+  /Contents 49 0 R
   /MediaBox [
     0
     0
@@ -277,10 +280,10 @@ endobj
   /Parent 2 0 R
   /Resources <<
     /Font <<
-      /B 21 0 R
-      /C 22 0 R
-      /F1 48 0 R
-      /H 27 0 R
+      /B 24 0 R
+      /C 25 0 R
+      /F1 51 0 R
+      /H 30 0 R
     >>
     /ProcSet [
       /ImageB
@@ -298,7 +301,7 @@ endobj
 %% Original object ID: 13 0
 13 0 obj
 <<
-  /Contents 49 0 R
+  /Contents 52 0 R
   /MediaBox [
     0
     0
@@ -308,9 +311,9 @@ endobj
   /Parent 2 0 R
   /Resources <<
     /Font <<
-      /B 21 0 R
-      /C 22 0 R
-      /H 27 0 R
+      /B 24 0 R
+      /C 25 0 R
+      /H 30 0 R
     >>
   >>
   /Type /Page
@@ -320,35 +323,6 @@ endobj
 %% Page 12
 %% Original object ID: 14 0
 14 0 obj
-<<
-  /Contents 51 0 R
-  /MediaBox [
-    0
-    0
-    612
-    792
-  ]
-  /Parent 2 0 R
-  /Resources <<
-    /Font 53 0 R
-    /ProcSet [
-      /PDF
-      /Text
-      /ImageB
-      /ImageC
-      /ImageI
-    ]
-  >>
-  /Rotate 0
-  /Trans <<
-  >>
-  /Type /Page
->>
-endobj
-
-%% Page 13
-%% Original object ID: 15 0
-15 0 obj
 <<
   /Contents 54 0 R
   /MediaBox [
@@ -375,9 +349,9 @@ endobj
 >>
 endobj
 
-%% Page 14
-%% Original object ID: 16 0
-16 0 obj
+%% Page 13
+%% Original object ID: 15 0
+15 0 obj
 <<
   /Contents 57 0 R
   /MediaBox [
@@ -388,10 +362,39 @@ endobj
   ]
   /Parent 2 0 R
   /Resources <<
+    /Font 59 0 R
+    /ProcSet [
+      /PDF
+      /Text
+      /ImageB
+      /ImageC
+      /ImageI
+    ]
+  >>
+  /Rotate 0
+  /Trans <<
+  >>
+  /Type /Page
+>>
+endobj
+
+%% Page 14
+%% Original object ID: 16 0
+16 0 obj
+<<
+  /Contents 60 0 R
+  /MediaBox [
+    0
+    0
+    612
+    792
+  ]
+  /Parent 2 0 R
+  /Resources <<
     /Font <<
-      /B 59 0 R
-      /C 60 0 R
-      /H 61 0 R
+      /B 62 0 R
+      /C 63 0 R
+      /H 64 0 R
     >>
   >>
   /Type /Page
@@ -402,7 +405,7 @@ endobj
 %% Original object ID: 17 0
 17 0 obj
 <<
-  /Contents 62 0 R
+  /Contents 65 0 R
   /MediaBox [
     0
     0
@@ -412,9 +415,9 @@ endobj
   /Parent 2 0 R
   /Resources <<
     /Font <<
-      /B 59 0 R
-      /C 60 0 R
-      /H 61 0 R
+      /B 62 0 R
+      /C 63 0 R
+      /H 64 0 R
     >>
   >>
   /Type /Page
@@ -425,7 +428,7 @@ endobj
 %% Original object ID: 18 0
 18 0 obj
 <<
-  /Contents 64 0 R
+  /Contents 67 0 R
   /MediaBox [
     0
     0
@@ -435,9 +438,78 @@ endobj
   /Parent 2 0 R
   /Resources <<
     /Font <<
-      /B 59 0 R
-      /C 60 0 R
-      /H 61 0 R
+      /B 62 0 R
+      /C 63 0 R
+      /H 64 0 R
+    >>
+  >>
+  /Type /Page
+>>
+endobj
+
+%% Page 17
+%% Original object ID: 19 0
+19 0 obj
+<<
+  /Contents 69 0 R
+  /MediaBox [
+    0
+    0
+    612
+    792
+  ]
+  /Parent 2 0 R
+  /Resources <<
+    /Font <<
+      /B 71 0 R
+      /C 72 0 R
+      /H 73 0 R
+    >>
+  >>
+  /Type /Page
+>>
+endobj
+
+%% Page 18
+%% Original object ID: 20 0
+20 0 obj
+<<
+  /Contents 74 0 R
+  /MediaBox [
+    0
+    0
+    612
+    792
+  ]
+  /Parent 2 0 R
+  /Resources <<
+    /Font <<
+      /B 71 0 R
+      /C 72 0 R
+      /H 73 0 R
+    >>
+  >>
+  /Type /Page
+>>
+endobj
+
+%% Page 19
+%% Original object ID: 21 0
+21 0 obj
+<<
+  /Contents 76 0 R
+  /MediaBox [
+    0
+    0
+    612
+    792
+  ]
+  /Parent 2 0 R
+  /Resources <<
+    /Font <<
+      /B 71 0 R
+      /C 72 0 R
+      /H 73 0 R
     >>
   >>
   /Type /Page
@@ -445,10 +517,10 @@ endobj
 endobj
 
 %% Contents for page 1
-%% Original object ID: 19 0
-19 0 obj
+%% Original object ID: 22 0
+22 0 obj
 <<
-  /Length 20 0 R
+  /Length 23 0 R
 >>
 stream
 q
@@ -555,22 +627,22 @@ BT /B 14 Tf 0.1 0.2 0.33 rg 1 0 0 1 36 150 Tm (Topic guide) Tj ET
 BT /H 10 Tf 0.13 0.18 0.24 rg 1 0 0 1 36 130 Tm (2  Values and bases     3  Arithmetic and logic) Tj ET
 BT /H 10 Tf 0.13 0.18 0.24 rg 1 0 0 1 36 114 Tm (4  Stacks     5  Numeric output     6  Definitions) Tj ET
 BT /H 10 Tf 0.13 0.18 0.24 rg 1 0 0 1 36 98 Tm (7  Control flow     8  Memory     9  Strings     10  Errors, files and Python) Tj ET
-BT /H 10 Tf 0.13 0.18 0.24 rg 1 0 0 1 36 82 Tm (11  Library     12  Arguments and environment     13  Scripting and locals     14-16  New words) Tj ET
+BT /H 10 Tf 0.13 0.18 0.24 rg 1 0 0 1 36 82 Tm (11  Library     12  Arguments and environment     13  Scripting and locals     14-19  More topics) Tj ET
 BT /H 9 Tf 0.3 0.3 0.3 rg 1 0 0 1 42 66 Tm (pyforth.py runs on its own. Only --test needs test_pyforth.py beside it.) Tj ET
 BT /H 9 Tf 0.3 0.3 0.3 rg 1 0 0 1 42 52 Tm (Startup: pyforth.conf beside pyforth.py, then ~/.config/pyforth.conf. Both optional.) Tj ET
 0.92 0.95 0.97 rg 36 33 540 0.6 re f
 BT /H 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 36 19 Tm (Blue results show stack values. Other results are printed or described.) Tj ET
-BT /B 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 544 19 Tm (1 / 16) Tj ET
+BT /B 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 544 19 Tm (1 / 19) Tj ET
 Q
 endstream
 endobj
 
-20 0 obj
-6914
+23 0 obj
+6916
 endobj
 
-%% Original object ID: 20 0
-21 0 obj
+%% Original object ID: 23 0
+24 0 obj
 <<
   /BaseFont /Helvetica-Bold
   /Encoding /WinAnsiEncoding
@@ -579,44 +651,11 @@ endobj
 >>
 endobj
 
-%% Original object ID: 21 0
-22 0 obj
-<<
-  /BaseFont /Courier
-  /Encoding /WinAnsiEncoding
-  /Subtype /Type1
-  /Type /Font
->>
-endobj
-
-%% Original object ID: 22 0
-23 0 obj
-<<
-  /BaseFont /Helvetica
-  /Encoding /WinAnsiEncoding
-  /Name /F1
-  /Subtype /Type1
-  /Type /Font
->>
-endobj
-
-%% Original object ID: 23 0
-24 0 obj
-<<
-  /BaseFont /Helvetica
-  /Encoding /WinAnsiEncoding
-  /Name /F1
-  /Subtype /Type1
-  /Type /Font
->>
-endobj
-
 %% Original object ID: 24 0
 25 0 obj
 <<
-  /BaseFont /Helvetica
+  /BaseFont /Courier
   /Encoding /WinAnsiEncoding
-  /Name /F1
   /Subtype /Type1
   /Type /Font
 >>
@@ -638,16 +677,49 @@ endobj
 <<
   /BaseFont /Helvetica
   /Encoding /WinAnsiEncoding
+  /Name /F1
+  /Subtype /Type1
+  /Type /Font
+>>
+endobj
+
+%% Original object ID: 27 0
+28 0 obj
+<<
+  /BaseFont /Helvetica
+  /Encoding /WinAnsiEncoding
+  /Name /F1
+  /Subtype /Type1
+  /Type /Font
+>>
+endobj
+
+%% Original object ID: 28 0
+29 0 obj
+<<
+  /BaseFont /Helvetica
+  /Encoding /WinAnsiEncoding
+  /Name /F1
+  /Subtype /Type1
+  /Type /Font
+>>
+endobj
+
+%% Original object ID: 29 0
+30 0 obj
+<<
+  /BaseFont /Helvetica
+  /Encoding /WinAnsiEncoding
   /Subtype /Type1
   /Type /Font
 >>
 endobj
 
 %% Contents for page 2
-%% Original object ID: 27 0
-28 0 obj
+%% Original object ID: 30 0
+31 0 obj
 <<
-  /Length 29 0 R
+  /Length 32 0 R
 >>
 stream
 0.1 0.2 0.33 rg 0 738 612 54 re f
@@ -732,20 +804,20 @@ BT /C 9.5 Tf 0.08 0.31 0.56 rg 1 0 0 1 462 265 Tm ([255 5 8]) Tj ET
 0.85 0.88 0.90 RG 0.4 w 36 257 m 576 257 l S
 0.92 0.95 0.97 rg 36 33 540 0.6 re f
 BT /H 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 36 19 Tm (Blue results show stack values. Other results are printed or described.) Tj ET
-BT /B 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 544 19 Tm (2 / 16) Tj ET
+BT /B 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 544 19 Tm (2 / 19) Tj ET
 endstream
 endobj
 
 %QDF: ignore_newline
-29 0 obj
+32 0 obj
 5094
 endobj
 
 %% Contents for page 3
-%% Original object ID: 28 0
-30 0 obj
+%% Original object ID: 31 0
+33 0 obj
 <<
-  /Length 31 0 R
+  /Length 34 0 R
 >>
 stream
 0.1 0.2 0.33 rg 0 738 612 54 re f
@@ -847,20 +919,20 @@ BT /C 9.5 Tf 0.08 0.31 0.56 rg 1 0 0 1 462 198 Tm ([0.0]) Tj ET
 BT /H 9 Tf 0.32 0.38 0.45 rg 1 0 0 1 42 172 Tm (ISQRT rounds down for nonnegative integers. ATAN2 takes y x, in radians.) Tj ET
 0.92 0.95 0.97 rg 36 33 540 0.6 re f
 BT /H 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 36 19 Tm (Blue results show stack values. Other results are printed or described.) Tj ET
-BT /B 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 544 19 Tm (3 / 16) Tj ET
+BT /B 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 544 19 Tm (3 / 19) Tj ET
 endstream
 endobj
 
 %QDF: ignore_newline
-31 0 obj
+34 0 obj
 6204
 endobj
 
 %% Contents for page 4
-%% Original object ID: 29 0
-32 0 obj
+%% Original object ID: 32 0
+35 0 obj
 <<
-  /Length 33 0 R
+  /Length 36 0 R
 >>
 stream
 0.1 0.2 0.33 rg 0 738 612 54 re f
@@ -955,20 +1027,20 @@ BT /C 9.5 Tf 0.08 0.31 0.56 rg 1 0 0 1 462 197 Tm ([1 10]) Tj ET
 0.85 0.88 0.90 RG 0.4 w 36 189 m 576 189 l S
 0.92 0.95 0.97 rg 36 33 540 0.6 re f
 BT /H 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 36 19 Tm (Blue results show stack values. Other results are printed or described.) Tj ET
-BT /B 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 544 19 Tm (4 / 16) Tj ET
+BT /B 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 544 19 Tm (4 / 19) Tj ET
 endstream
 endobj
 
 %QDF: ignore_newline
-33 0 obj
+36 0 obj
 5804
 endobj
 
 %% Contents for page 5
-%% Original object ID: 30 0
-34 0 obj
+%% Original object ID: 33 0
+37 0 obj
 <<
-  /Length 35 0 R
+  /Length 38 0 R
 >>
 stream
 0.1 0.2 0.33 rg 0 738 612 54 re f
@@ -1057,20 +1129,20 @@ BT /C 9.5 Tf 0.08 0.31 0.56 rg 1 0 0 1 462 221 Tm ([0 False]) Tj ET
 0.85 0.88 0.90 RG 0.4 w 36 213 m 576 213 l S
 0.92 0.95 0.97 rg 36 33 540 0.6 re f
 BT /H 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 36 19 Tm (Blue results show stack values. Other results are printed or described.) Tj ET
-BT /B 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 544 19 Tm (5 / 16) Tj ET
+BT /B 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 544 19 Tm (5 / 19) Tj ET
 endstream
 endobj
 
 %QDF: ignore_newline
-35 0 obj
+38 0 obj
 5507
 endobj
 
 %% Contents for page 6
-%% Original object ID: 31 0
-36 0 obj
+%% Original object ID: 34 0
+39 0 obj
 <<
-  /Length 37 0 R
+  /Length 40 0 R
 >>
 stream
 q
@@ -1161,7 +1233,7 @@ BT /C 9.5 Tf 0.08 0.31 0.56 rg 1 0 0 1 462 217 Tm ([16]) Tj ET
 0.85 0.88 0.90 RG 0.4 w 36 209 m 576 209 l S
 0.92 0.95 0.97 rg 36 33 540 0.6 re f
 BT /H 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 36 19 Tm (Blue results show stack values. Other results are printed or described.) Tj ET
-BT /B 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 544 19 Tm (6 / 16) Tj ET
+BT /B 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 544 19 Tm (6 / 19) Tj ET
 Q
 q
 0.0 0.0 612 792 re
@@ -1208,12 +1280,12 @@ Q
 endstream
 endobj
 
-37 0 obj
+40 0 obj
 5891
 endobj
 
-%% Original object ID: 32 0
-38 0 obj
+%% Original object ID: 35 0
+41 0 obj
 <<
   /BaseFont /Helvetica
   /Encoding /WinAnsiEncoding
@@ -1223,8 +1295,8 @@ endobj
 >>
 endobj
 
-%% Original object ID: 33 0
-39 0 obj
+%% Original object ID: 36 0
+42 0 obj
 <<
   /BaseFont /Helvetica
   /Encoding /WinAnsiEncoding
@@ -1235,10 +1307,10 @@ endobj
 endobj
 
 %% Contents for page 7
-%% Original object ID: 34 0
-40 0 obj
+%% Original object ID: 37 0
+43 0 obj
 <<
-  /Length 41 0 R
+  /Length 44 0 R
 >>
 stream
 0.1 0.2 0.33 rg 0 738 612 54 re f
@@ -1320,20 +1392,20 @@ BT /H 9 Tf 0.32 0.38 0.45 rg 1 0 0 1 42 216 Tm (Use EXIT to leave an endless loo
 BT /H 9 Tf 0.32 0.38 0.45 rg 1 0 0 1 42 188 Tm (Descending loops require a negative +LOOP step. Plain LOOP advances by one.) Tj ET
 0.92 0.95 0.97 rg 36 33 540 0.6 re f
 BT /H 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 36 19 Tm (Blue results show stack values. Other results are printed or described.) Tj ET
-BT /B 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 544 19 Tm (7 / 16) Tj ET
+BT /B 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 544 19 Tm (7 / 19) Tj ET
 endstream
 endobj
 
 %QDF: ignore_newline
-41 0 obj
+44 0 obj
 5305
 endobj
 
 %% Contents for page 8
-%% Original object ID: 35 0
-42 0 obj
+%% Original object ID: 38 0
+45 0 obj
 <<
-  /Length 43 0 R
+  /Length 46 0 R
 >>
 stream
 0.1 0.2 0.33 rg 0 738 612 54 re f
@@ -1410,20 +1482,20 @@ BT /C 9.5 Tf 0.08 0.31 0.56 rg 1 0 0 1 462 285 Tm ([['a'] 2]) Tj ET
 0.85 0.88 0.90 RG 0.4 w 36 277 m 576 277 l S
 0.92 0.95 0.97 rg 36 33 540 0.6 re f
 BT /H 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 36 19 Tm (Blue results show stack values. Other results are printed or described.) Tj ET
-BT /B 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 544 19 Tm (8 / 16) Tj ET
+BT /B 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 544 19 Tm (8 / 19) Tj ET
 endstream
 endobj
 
 %QDF: ignore_newline
-43 0 obj
+46 0 obj
 4843
 endobj
 
 %% Contents for page 9
-%% Original object ID: 36 0
-44 0 obj
+%% Original object ID: 39 0
+47 0 obj
 <<
-  /Length 45 0 R
+  /Length 48 0 R
 >>
 stream
 0.1 0.2 0.33 rg 0 738 612 54 re f
@@ -1507,20 +1579,20 @@ BT /C 9.5 Tf 0.32 0.38 0.45 rg 1 0 0 1 462 275 Tm (1 2) Tj ET
 0.85 0.88 0.90 RG 0.4 w 36 267 m 576 267 l S
 0.92 0.95 0.97 rg 36 33 540 0.6 re f
 BT /H 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 36 19 Tm (Blue results show stack values. Other results are printed or described.) Tj ET
-BT /B 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 544 19 Tm (9 / 16) Tj ET
+BT /B 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 544 19 Tm (9 / 19) Tj ET
 endstream
 endobj
 
 %QDF: ignore_newline
-45 0 obj
+48 0 obj
 5159
 endobj
 
 %% Contents for page 10
-%% Original object ID: 37 0
-46 0 obj
+%% Original object ID: 40 0
+49 0 obj
 <<
-  /Length 47 0 R
+  /Length 50 0 R
 >>
 stream
 q
@@ -1610,7 +1682,7 @@ BT /H 9 Tf 0.32 0.38 0.45 rg 1 0 0 1 42 163 Tm (Python blocks occupy their own l
 0.85 0.88 0.90 RG 0.4 w 36 154 m 576 154 l S
 0.92 0.95 0.97 rg 36 33 540 0.6 re f
 BT /H 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 36 19 Tm (Blue results show stack values. Other results are printed or described.) Tj ET
-BT /B 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 544 19 Tm (10 / 16) Tj ET
+BT /B 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 544 19 Tm (10 / 19) Tj ET
 Q
 q
 0.0 0.0 612 792 re
@@ -1635,12 +1707,12 @@ Q
 endstream
 endobj
 
-47 0 obj
+50 0 obj
 5825
 endobj
 
-%% Original object ID: 38 0
-48 0 obj
+%% Original object ID: 41 0
+51 0 obj
 <<
   /BaseFont /Helvetica
   /Encoding /WinAnsiEncoding
@@ -1651,10 +1723,10 @@ endobj
 endobj
 
 %% Contents for page 11
-%% Original object ID: 39 0
-49 0 obj
+%% Original object ID: 42 0
+52 0 obj
 <<
-  /Length 50 0 R
+  /Length 53 0 R
 >>
 stream
 0.1 0.2 0.33 rg 0 738 612 54 re f
@@ -1754,20 +1826,20 @@ BT /C 9.5 Tf 0.08 0.31 0.56 rg 1 0 0 1 462 187 Tm ([6 144]) Tj ET
 BT /H 9 Tf 0.32 0.38 0.45 rg 1 0 0 1 42 166 Tm (AVERAGE rejects an empty list with THROW -2. LCM returns zero if either input is zero.) Tj ET
 0.92 0.95 0.97 rg 36 33 540 0.6 re f
 BT /H 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 36 19 Tm (Blue results show stack values. Other results are printed or described.) Tj ET
-BT /B 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 544 19 Tm (11 / 16) Tj ET
+BT /B 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 544 19 Tm (11 / 19) Tj ET
 endstream
 endobj
 
 %QDF: ignore_newline
-50 0 obj
+53 0 obj
 6277
 endobj
 
 %% Contents for page 12
-%% Original object ID: 40 0
-51 0 obj
+%% Original object ID: 43 0
+54 0 obj
 <<
-  /Length 52 0 R
+  /Length 55 0 R
 >>
 stream
 1 0 0 1 0 0 cm  BT /F1 12 Tf 14.4 TL ET
@@ -1997,29 +2069,29 @@ BT /F1 8 Tf 9.6 TL ET
 BT 1 0 0 1 36 19 Tm (Blue results show stack values. Other results are printed or described.) Tj T* ET
 .32 .38 .45 rg
 BT /F2 8 Tf 9.6 TL ET
-BT 1 0 0 1 544 19 Tm (12 / 16) Tj T* ET
+BT 1 0 0 1 544 19 Tm (12 / 19) Tj T* ET
  
 endstream
 endobj
 
-52 0 obj
+55 0 obj
 6432
 endobj
 
-%% Original object ID: 41 0
-53 0 obj
+%% Original object ID: 44 0
+56 0 obj
 <<
-  /F1 66 0 R
-  /F2 67 0 R
-  /F3 68 0 R
+  /F1 78 0 R
+  /F2 79 0 R
+  /F3 80 0 R
 >>
 endobj
 
 %% Contents for page 13
-%% Original object ID: 42 0
-54 0 obj
+%% Original object ID: 45 0
+57 0 obj
 <<
-  /Length 55 0 R
+  /Length 58 0 R
 >>
 stream
 1 0 0 1 0 0 cm  BT /F1 12 Tf 14.4 TL ET
@@ -2243,29 +2315,29 @@ BT /F1 8 Tf 9.6 TL ET
 BT 1 0 0 1 36 19 Tm (Blue results show stack values. Other results are printed or described.) Tj T* ET
 .32 .38 .45 rg
 BT /F2 8 Tf 9.6 TL ET
-BT 1 0 0 1 544 19 Tm (13 / 16) Tj T* ET
+BT 1 0 0 1 544 19 Tm (13 / 19) Tj T* ET
  
 endstream
 endobj
 
-55 0 obj
+58 0 obj
 6160
 endobj
 
-%% Original object ID: 43 0
-56 0 obj
+%% Original object ID: 46 0
+59 0 obj
 <<
-  /F1 69 0 R
-  /F2 70 0 R
-  /F3 71 0 R
+  /F1 81 0 R
+  /F2 82 0 R
+  /F3 83 0 R
 >>
 endobj
 
 %% Contents for page 14
-%% Original object ID: 44 0
-57 0 obj
+%% Original object ID: 47 0
+60 0 obj
 <<
-  /Length 58 0 R
+  /Length 61 0 R
 >>
 stream
 0.1 0.2 0.33 rg 0 738 612 54 re f
@@ -2334,16 +2406,16 @@ BT /C 10 Tf 0.08 0.31 0.56 rg 1 0 0 1 462 218 Tm (Copies two cells) Tj ET
 BT /H 9 Tf 0.32 0.38 0.45 rg 1 0 0 1 42 181 Tm (Addresses and counts refer to data-space cells. MOVE handles overlap.) Tj ET
 0.92 0.95 0.97 rg 36 33 540 0.6 re f
 BT /H 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 36 19 Tm (Blue results show stack values. Other results are printed or described.) Tj ET
-BT /B 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 538 19 Tm (14 / 16) Tj ET
+BT /B 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 538 19 Tm (14 / 19) Tj ET
 endstream
 endobj
 
-58 0 obj
+61 0 obj
 4385
 endobj
 
-%% Original object ID: 45 0
-59 0 obj
+%% Original object ID: 48 0
+62 0 obj
 <<
   /BaseFont /Helvetica-Bold
   /Subtype /Type1
@@ -2351,8 +2423,8 @@ endobj
 >>
 endobj
 
-%% Original object ID: 46 0
-60 0 obj
+%% Original object ID: 49 0
+63 0 obj
 <<
   /BaseFont /Courier
   /Subtype /Type1
@@ -2360,8 +2432,8 @@ endobj
 >>
 endobj
 
-%% Original object ID: 47 0
-61 0 obj
+%% Original object ID: 50 0
+64 0 obj
 <<
   /BaseFont /Helvetica
   /Subtype /Type1
@@ -2370,10 +2442,10 @@ endobj
 endobj
 
 %% Contents for page 15
-%% Original object ID: 48 0
-62 0 obj
+%% Original object ID: 51 0
+65 0 obj
 <<
-  /Length 63 0 R
+  /Length 66 0 R
 >>
 stream
 0.1 0.2 0.33 rg 0 738 612 54 re f
@@ -2427,19 +2499,19 @@ BT /H 9 Tf 0.32 0.38 0.45 rg 1 0 0 1 42 322 Tm (String words use Python strings 
 BT /H 9 Tf 0.32 0.38 0.45 rg 1 0 0 1 42 309 Tm ([DEFINED] and [UNDEFINED] test the dictionary when compiled.) Tj ET
 0.92 0.95 0.97 rg 36 33 540 0.6 re f
 BT /H 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 36 19 Tm (Blue results show stack values. Other results are printed or described.) Tj ET
-BT /B 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 538 19 Tm (15 / 16) Tj ET
+BT /B 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 538 19 Tm (15 / 19) Tj ET
 endstream
 endobj
 
-63 0 obj
+66 0 obj
 3424
 endobj
 
 %% Contents for page 16
-%% Original object ID: 49 0
-64 0 obj
+%% Original object ID: 52 0
+67 0 obj
 <<
-  /Length 65 0 R
+  /Length 68 0 R
 >>
 stream
 0.1 0.2 0.33 rg 0 738 612 54 re f
@@ -2493,16 +2565,195 @@ BT /H 9 Tf 0.32 0.38 0.45 rg 1 0 0 1 42 322 Tm (File handles are Python UTF-8 te
 BT /H 9 Tf 0.32 0.38 0.45 rg 1 0 0 1 42 309 Tm (READ-LINE returns an empty string and false at EOF. A blank line returns true.) Tj ET
 0.92 0.95 0.97 rg 36 33 540 0.6 re f
 BT /H 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 36 19 Tm (Blue results show stack values. Other results are printed or described.) Tj ET
-BT /B 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 538 19 Tm (16 / 16) Tj ET
+BT /B 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 538 19 Tm (16 / 19) Tj ET
 endstream
 endobj
 
-65 0 obj
+68 0 obj
 3508
 endobj
 
-%% Original object ID: 50 0
-66 0 obj
+%% Contents for page 17
+%% Original object ID: 53 0
+69 0 obj
+<<
+  /Length 70 0 R
+>>
+stream
+0.1 0.2 0.33 rg 0 738 612 54 re f
+BT /B 10 Tf 0.8 0.88 0.96 rg 1 0 0 1 36 767 Tm (PYFORTH  /  QUICK REFERENCE) Tj ET
+BT /B 22 Tf 0.1 0.2 0.33 rg 1 0 0 1 36 716 Tm (Script arguments) Tj ET
+BT /B 14 Tf 0.1 0.2 0.33 rg 1 0 0 1 36 687 Tm (Pass arguments) Tj ET
+BT /H 11 Tf 0.17 0.22 0.28 rg 1 0 0 1 42 664 Tm (Run a script with --script. Everything after the filename becomes a script argument.) Tj ET
+0.97 0.98 0.99 rg 36 628 540 22 re f
+BT /C 10 Tf 0.12 0.17 0.22 rg 1 0 0 1 42 637 Tm (python3 pyforth.py --script tool.fs red "two words") Tj ET
+BT /H 11 Tf 0.17 0.22 0.28 rg 1 0 0 1 42 615 Tm (Use -- after a normal file or -e expression to pass arguments without --script. Argument 0) Tj ET
+BT /H 11 Tf 0.17 0.22 0.28 rg 1 0 0 1 42 600 Tm (is the interpreter name in this mode.) Tj ET
+0.97 0.98 0.99 rg 36 564 540 22 re f
+BT /C 10 Tf 0.12 0.17 0.22 rg 1 0 0 1 42 573 Tm (python3 pyforth.py --no-repl tool.fs -- red "two words") Tj ET
+BT /H 11 Tf 0.17 0.22 0.28 rg 1 0 0 1 42 551 Tm (With --script, argument 0 is the script path and the interpreter exits after the script. A) Tj ET
+BT /H 11 Tf 0.17 0.22 0.28 rg 1 0 0 1 42 536 Tm (literal -- after the script name is passed to the script.) Tj ET
+BT /B 14 Tf 0.1 0.2 0.33 rg 1 0 0 1 36 512 Tm (Read and consume arguments) Tj ET
+0.97 0.98 0.99 rg 36 417 540 82 re f
+BT /C 10 Tf 0.12 0.17 0.22 rg 1 0 0 1 42 486 Tm (argc . cr) Tj ET
+BT /C 10 Tf 0.12 0.17 0.22 rg 1 0 0 1 42 471 Tm (0 arg type cr) Tj ET
+BT /C 10 Tf 0.12 0.17 0.22 rg 1 0 0 1 42 456 Tm (1 arg type cr) Tj ET
+BT /C 10 Tf 0.12 0.17 0.22 rg 1 0 0 1 42 441 Tm (next-arg type cr) Tj ET
+BT /C 10 Tf 0.12 0.17 0.22 rg 1 0 0 1 42 426 Tm (shift-args) Tj ET
+BT /H 11 Tf 0.17 0.22 0.28 rg 1 0 0 1 42 404 Tm (ARGC pushes the count including argument 0. ARG reads an index without removing it; an) Tj ET
+BT /H 11 Tf 0.17 0.22 0.28 rg 1 0 0 1 42 389 Tm (invalid index returns an empty string. NEXT-ARG returns and removes argument 1. SHIFT-ARGS) Tj ET
+BT /H 11 Tf 0.17 0.22 0.28 rg 1 0 0 1 42 374 Tm (removes argument 1 without returning it.) Tj ET
+BT /H 11 Tf 0.17 0.22 0.28 rg 1 0 0 1 42 350 Tm (After NEXT-ARG or SHIFT-ARGS, later arguments move down. Check ARGC 1 > before consuming if) Tj ET
+BT /H 11 Tf 0.17 0.22 0.28 rg 1 0 0 1 42 335 Tm (an empty argument is meaningful.) Tj ET
+BT /B 14 Tf 0.1 0.2 0.33 rg 1 0 0 1 36 311 Tm (Collect a list) Tj ET
+0.97 0.98 0.99 rg 36 276 540 22 re f
+BT /C 10 Tf 0.12 0.17 0.22 rg 1 0 0 1 42 285 Tm (args .s cr) Tj ET
+BT /H 11 Tf 0.17 0.22 0.28 rg 1 0 0 1 42 263 Tm (The bundled stdlib.fs defines ARGS, which returns a Python list of arguments after argument) Tj ET
+BT /H 11 Tf 0.17 0.22 0.28 rg 1 0 0 1 42 248 Tm (0. It reflects any arguments already shifted.) Tj ET
+BT /B 14 Tf 0.1 0.2 0.33 rg 1 0 0 1 36 224 Tm (Word arguments and script arguments) Tj ET
+BT /H 11 Tf 0.17 0.22 0.28 rg 1 0 0 1 42 201 Tm (A word receives values on the data stack. Script arguments come from the operating system) Tj ET
+BT /H 11 Tf 0.17 0.22 0.28 rg 1 0 0 1 42 186 Tm (and enter the stack only when a word such as ARG or ARGS reads them.) Tj ET
+0.97 0.98 0.99 rg 36 135 540 37 re f
+BT /C 10 Tf 0.12 0.17 0.22 rg 1 0 0 1 42 159 Tm (: add-pair \( a b -- sum \) + ;) Tj ET
+BT /C 10 Tf 0.12 0.17 0.22 rg 1 0 0 1 42 144 Tm (3 4 add-pair . cr) Tj ET
+0.92 0.95 0.97 rg 36 33 540 0.6 re f
+BT /H 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 36 19 Tm (PyForth quick reference) Tj ET
+BT /B 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 544 19 Tm (17 / 19) Tj ET
+endstream
+endobj
+
+70 0 obj
+3443
+endobj
+
+%% Original object ID: 54 0
+71 0 obj
+<<
+  /BaseFont /Helvetica-Bold
+  /Subtype /Type1
+  /Type /Font
+>>
+endobj
+
+%% Original object ID: 55 0
+72 0 obj
+<<
+  /BaseFont /Courier
+  /Subtype /Type1
+  /Type /Font
+>>
+endobj
+
+%% Original object ID: 56 0
+73 0 obj
+<<
+  /BaseFont /Helvetica
+  /Subtype /Type1
+  /Type /Font
+>>
+endobj
+
+%% Contents for page 18
+%% Original object ID: 57 0
+74 0 obj
+<<
+  /Length 75 0 R
+>>
+stream
+0.1 0.2 0.33 rg 0 738 612 54 re f
+BT /B 10 Tf 0.8 0.88 0.96 rg 1 0 0 1 36 767 Tm (PYFORTH  /  QUICK REFERENCE) Tj ET
+BT /B 22 Tf 0.1 0.2 0.33 rg 1 0 0 1 36 716 Tm (Environment variables) Tj ET
+BT /B 14 Tf 0.1 0.2 0.33 rg 1 0 0 1 36 687 Tm (Read a value) Tj ET
+0.97 0.98 0.99 rg 36 637 540 37 re f
+BT /C 10 Tf 0.12 0.17 0.22 rg 1 0 0 1 42 661 Tm ("HOME" getenv type cr) Tj ET
+BT /C 10 Tf 0.12 0.17 0.22 rg 1 0 0 1 42 646 Tm ("APP_MODE" "development" getenv-or type cr) Tj ET
+BT /H 11 Tf 0.17 0.22 0.28 rg 1 0 0 1 42 624 Tm (GETENV takes a name string and returns its value as a string. An unset variable returns an) Tj ET
+BT /H 11 Tf 0.17 0.22 0.28 rg 1 0 0 1 42 609 Tm (empty string. GETENV-OR is a stdlib.fs helper that uses the default for both unset and) Tj ET
+BT /H 11 Tf 0.17 0.22 0.28 rg 1 0 0 1 42 594 Tm (empty values.) Tj ET
+BT /B 14 Tf 0.1 0.2 0.33 rg 1 0 0 1 36 570 Tm (Pass a value to a script) Tj ET
+0.97 0.98 0.99 rg 36 535 540 22 re f
+BT /C 10 Tf 0.12 0.17 0.22 rg 1 0 0 1 42 544 Tm (APP_MODE=demo python3 pyforth.py --script tool.fs) Tj ET
+BT /H 11 Tf 0.17 0.22 0.28 rg 1 0 0 1 42 522 Tm (The shell supplies APP_MODE to this process. Read it with "APP_MODE" getenv in the script.) Tj ET
+BT /H 11 Tf 0.17 0.22 0.28 rg 1 0 0 1 42 507 Tm (Quote shell values containing spaces.) Tj ET
+BT /B 14 Tf 0.1 0.2 0.33 rg 1 0 0 1 36 483 Tm (Change the process environment) Tj ET
+0.97 0.98 0.99 rg 36 418 540 52 re f
+BT /C 10 Tf 0.12 0.17 0.22 rg 1 0 0 1 42 457 Tm ("debug" "APP_MODE" setenv) Tj ET
+BT /C 10 Tf 0.12 0.17 0.22 rg 1 0 0 1 42 442 Tm ("APP_MODE" getenv type cr) Tj ET
+BT /C 10 Tf 0.12 0.17 0.22 rg 1 0 0 1 42 427 Tm ("APP_MODE" unsetenv) Tj ET
+BT /H 11 Tf 0.17 0.22 0.28 rg 1 0 0 1 42 405 Tm (SETENV takes the value first, then the name. UNSETENV removes the named variable. These) Tj ET
+BT /H 11 Tf 0.17 0.22 0.28 rg 1 0 0 1 42 390 Tm (changes affect PyForth and commands it starts, not the parent shell.) Tj ET
+BT /B 14 Tf 0.1 0.2 0.33 rg 1 0 0 1 36 366 Tm (Distinguish missing from empty) Tj ET
+0.97 0.98 0.99 rg 36 316 540 37 re f
+BT /C 10 Tf 0.12 0.17 0.22 rg 1 0 0 1 42 340 Tm ("APP_MODE" getenv "" = . cr) Tj ET
+BT /C 10 Tf 0.12 0.17 0.22 rg 1 0 0 1 42 325 Tm ("'APP_MODE' in os.environ" py-eval . cr) Tj ET
+BT /H 11 Tf 0.17 0.22 0.28 rg 1 0 0 1 42 303 Tm (The first check is true for either case. The Python expression checks whether the name) Tj ET
+BT /H 11 Tf 0.17 0.22 0.28 rg 1 0 0 1 42 288 Tm (exists in the environment. Python evaluation is available through PY-EVAL.) Tj ET
+BT /B 14 Tf 0.1 0.2 0.33 rg 1 0 0 1 36 264 Tm (Startup files) Tj ET
+BT /H 11 Tf 0.17 0.22 0.28 rg 1 0 0 1 42 241 Tm (PyForth reads pyforth.conf beside the interpreter, then ~/.config/pyforth.conf if present.) Tj ET
+BT /H 11 Tf 0.17 0.22 0.28 rg 1 0 0 1 42 226 Tm (These are Forth source files. They are separate from operating-system environment) Tj ET
+BT /H 11 Tf 0.17 0.22 0.28 rg 1 0 0 1 42 211 Tm (variables.) Tj ET
+0.92 0.95 0.97 rg 36 33 540 0.6 re f
+BT /H 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 36 19 Tm (PyForth quick reference) Tj ET
+BT /B 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 544 19 Tm (18 / 19) Tj ET
+endstream
+endobj
+
+75 0 obj
+3102
+endobj
+
+%% Contents for page 19
+%% Original object ID: 58 0
+76 0 obj
+<<
+  /Length 77 0 R
+>>
+stream
+0.1 0.2 0.33 rg 0 738 612 54 re f
+BT /B 10 Tf 0.8 0.88 0.96 rg 1 0 0 1 36 767 Tm (PYFORTH  /  QUICK REFERENCE) Tj ET
+BT /B 22 Tf 0.1 0.2 0.33 rg 1 0 0 1 36 716 Tm (Differences from Gforth) Tj ET
+BT /B 14 Tf 0.1 0.2 0.33 rg 1 0 0 1 36 687 Tm (Arguments and strings) Tj ET
+BT /H 11 Tf 0.17 0.22 0.28 rg 1 0 0 1 42 664 Tm (PyForth uses Python strings and integers on one data stack. Gforth commonly represents a) Tj ET
+BT /H 11 Tf 0.17 0.22 0.28 rg 1 0 0 1 42 649 Tm (string as an address and length \(addr u\). Port code that consumes strings accordingly.) Tj ET
+0.97 0.98 0.99 rg 36 568 540 67 re f
+BT /C 10 Tf 0.12 0.17 0.22 rg 1 0 0 1 42 622 Tm (\\ PyForth) Tj ET
+BT /C 10 Tf 0.12 0.17 0.22 rg 1 0 0 1 42 607 Tm (argc . cr) Tj ET
+BT /C 10 Tf 0.12 0.17 0.22 rg 1 0 0 1 42 592 Tm (1 arg type cr) Tj ET
+BT /C 10 Tf 0.12 0.17 0.22 rg 1 0 0 1 42 577 Tm ("HOME" getenv type cr) Tj ET
+BT /H 11 Tf 0.17 0.22 0.28 rg 1 0 0 1 42 555 Tm (PyForth ARGC pushes the count directly. Gforth ARGC returns the address of a variable, so) Tj ET
+BT /H 11 Tf 0.17 0.22 0.28 rg 1 0 0 1 42 540 Tm (use argc @. Gforth ARG and NEXT-ARG return address/length pairs; PyForth returns one) Tj ET
+BT /H 11 Tf 0.17 0.22 0.28 rg 1 0 0 1 42 525 Tm (string.) Tj ET
+BT /H 11 Tf 0.17 0.22 0.28 rg 1 0 0 1 42 501 Tm (Both systems shift argument 1 with SHIFT-ARGS. Gforth returns 0 0 for an out-of-range ARG) Tj ET
+BT /H 11 Tf 0.17 0.22 0.28 rg 1 0 0 1 42 486 Tm (or exhausted NEXT-ARG. PyForth returns an empty string.) Tj ET
+BT /B 14 Tf 0.1 0.2 0.33 rg 1 0 0 1 36 462 Tm (Environment lookup) Tj ET
+BT /H 11 Tf 0.17 0.22 0.28 rg 1 0 0 1 42 439 Tm (Gforth GETENV takes a name as addr u and returns addr u. A missing value has length zero.) Tj ET
+BT /H 11 Tf 0.17 0.22 0.28 rg 1 0 0 1 42 424 Tm (PyForth GETENV takes a string and returns a string. PyForth also provides SETENV and) Tj ET
+BT /H 11 Tf 0.17 0.22 0.28 rg 1 0 0 1 42 409 Tm (UNSETENV.) Tj ET
+BT /B 14 Tf 0.1 0.2 0.33 rg 1 0 0 1 36 385 Tm (Starting a script) Tj ET
+BT /H 11 Tf 0.17 0.22 0.28 rg 1 0 0 1 42 362 Tm (PyForth --script FILE passes the remaining arguments to the script and exits afterward.) Tj ET
+BT /H 11 Tf 0.17 0.22 0.28 rg 1 0 0 1 42 347 Tm (Gforth normally processes files and -e expressions in order. Its manual describes appending) Tj ET
+BT /H 11 Tf 0.17 0.22 0.28 rg 1 0 0 1 42 332 Tm (-e bye to exit after processing.) Tj ET
+0.97 0.98 0.99 rg 36 296 540 22 re f
+BT /C 10 Tf 0.12 0.17 0.22 rg 1 0 0 1 42 305 Tm (gforth tool.fs -e bye) Tj ET
+BT /H 11 Tf 0.17 0.22 0.28 rg 1 0 0 1 42 283 Tm (Gforth uses GFORTHPATH for image and source searches. PyForth resolves INCLUDE and REQUIRE) Tj ET
+BT /H 11 Tf 0.17 0.22 0.28 rg 1 0 0 1 42 268 Tm (paths relative to the including file when one is active.) Tj ET
+BT /B 14 Tf 0.1 0.2 0.33 rg 1 0 0 1 36 244 Tm (Gforth documentation) Tj ET
+BT /H 9 Tf 0.12 0.17 0.22 rg 1 0 0 1 42 218 Tm (gforth.org/manual/OS-command-line-arguments.html) Tj ET
+BT /H 9 Tf 0.12 0.17 0.22 rg 1 0 0 1 42 203 Tm (gforth.org/manual/Passing-Commands-to-the-OS.html) Tj ET
+BT /H 9 Tf 0.12 0.17 0.22 rg 1 0 0 1 42 188 Tm (gforth.org/manual/Environment-variables.html) Tj ET
+BT /H 9 Tf 0.12 0.17 0.22 rg 1 0 0 1 42 173 Tm (gforth.org/manual/Invoking-Gforth.html) Tj ET
+0.92 0.95 0.97 rg 36 33 540 0.6 re f
+BT /H 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 36 19 Tm (PyForth quick reference) Tj ET
+BT /B 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 544 19 Tm (19 / 19) Tj ET
+endstream
+endobj
+
+77 0 obj
+3398
+endobj
+
+%% Original object ID: 59 0
+78 0 obj
 <<
   /BaseFont /Helvetica
   /Encoding /WinAnsiEncoding
@@ -2512,8 +2763,8 @@ endobj
 >>
 endobj
 
-%% Original object ID: 51 0
-67 0 obj
+%% Original object ID: 60 0
+79 0 obj
 <<
   /BaseFont /Helvetica-Bold
   /Encoding /WinAnsiEncoding
@@ -2523,8 +2774,8 @@ endobj
 >>
 endobj
 
-%% Original object ID: 52 0
-68 0 obj
+%% Original object ID: 61 0
+80 0 obj
 <<
   /BaseFont /Courier
   /Encoding /WinAnsiEncoding
@@ -2534,8 +2785,8 @@ endobj
 >>
 endobj
 
-%% Original object ID: 53 0
-69 0 obj
+%% Original object ID: 62 0
+81 0 obj
 <<
   /BaseFont /Helvetica
   /Encoding /WinAnsiEncoding
@@ -2545,8 +2796,8 @@ endobj
 >>
 endobj
 
-%% Original object ID: 54 0
-70 0 obj
+%% Original object ID: 63 0
+82 0 obj
 <<
   /BaseFont /Helvetica-Bold
   /Encoding /WinAnsiEncoding
@@ -2556,8 +2807,8 @@ endobj
 >>
 endobj
 
-%% Original object ID: 55 0
-71 0 obj
+%% Original object ID: 64 0
+83 0 obj
 <<
   /BaseFont /Courier
   /Encoding /WinAnsiEncoding
@@ -2568,84 +2819,96 @@ endobj
 endobj
 
 xref
-0 72
+0 84
 0000000000 65535 f 
 0000000052 00000 n 
 0000000133 00000 n 
-0000000402 00000 n 
-0000000805 00000 n 
-0000001048 00000 n 
-0000001291 00000 n 
-0000001534 00000 n 
-0000001777 00000 n 
-0000002142 00000 n 
-0000002386 00000 n 
-0000002631 00000 n 
-0000002877 00000 n 
-0000003226 00000 n 
-0000003472 00000 n 
-0000003782 00000 n 
-0000004092 00000 n 
-0000004338 00000 n 
-0000004584 00000 n 
-0000004842 00000 n 
-0000011813 00000 n 
-0000011863 00000 n 
-0000012003 00000 n 
-0000012136 00000 n 
-0000012283 00000 n 
-0000012430 00000 n 
-0000012577 00000 n 
-0000012724 00000 n 
-0000012882 00000 n 
-0000018055 00000 n 
-0000018128 00000 n 
-0000024411 00000 n 
-0000024484 00000 n 
-0000030367 00000 n 
-0000030440 00000 n 
-0000036026 00000 n 
-0000036099 00000 n 
-0000042047 00000 n 
-0000042097 00000 n 
-0000042244 00000 n 
-0000042414 00000 n 
-0000047798 00000 n 
-0000047871 00000 n 
-0000052793 00000 n 
-0000052866 00000 n 
-0000058104 00000 n 
-0000058178 00000 n 
-0000064060 00000 n 
-0000064110 00000 n 
-0000064281 00000 n 
-0000070637 00000 n 
-0000070711 00000 n 
-0000077200 00000 n 
-0000077250 00000 n 
-0000077364 00000 n 
-0000083581 00000 n 
-0000083631 00000 n 
-0000083745 00000 n 
-0000088187 00000 n 
-0000088237 00000 n 
-0000088348 00000 n 
-0000088452 00000 n 
-0000088582 00000 n 
-0000092063 00000 n 
-0000092137 00000 n 
-0000095702 00000 n 
-0000095752 00000 n 
-0000095899 00000 n 
-0000096051 00000 n 
-0000096196 00000 n 
-0000096343 00000 n 
-0000096495 00000 n 
+0000000435 00000 n 
+0000000838 00000 n 
+0000001081 00000 n 
+0000001324 00000 n 
+0000001567 00000 n 
+0000001810 00000 n 
+0000002175 00000 n 
+0000002419 00000 n 
+0000002664 00000 n 
+0000002910 00000 n 
+0000003259 00000 n 
+0000003505 00000 n 
+0000003815 00000 n 
+0000004125 00000 n 
+0000004371 00000 n 
+0000004617 00000 n 
+0000004863 00000 n 
+0000005109 00000 n 
+0000005355 00000 n 
+0000005613 00000 n 
+0000012586 00000 n 
+0000012636 00000 n 
+0000012776 00000 n 
+0000012909 00000 n 
+0000013056 00000 n 
+0000013203 00000 n 
+0000013350 00000 n 
+0000013497 00000 n 
+0000013655 00000 n 
+0000018828 00000 n 
+0000018901 00000 n 
+0000025184 00000 n 
+0000025257 00000 n 
+0000031140 00000 n 
+0000031213 00000 n 
+0000036799 00000 n 
+0000036872 00000 n 
+0000042820 00000 n 
+0000042870 00000 n 
+0000043017 00000 n 
+0000043187 00000 n 
+0000048571 00000 n 
+0000048644 00000 n 
+0000053566 00000 n 
+0000053639 00000 n 
+0000058877 00000 n 
+0000058951 00000 n 
+0000064833 00000 n 
+0000064883 00000 n 
+0000065054 00000 n 
+0000071410 00000 n 
+0000071484 00000 n 
+0000077973 00000 n 
+0000078023 00000 n 
+0000078137 00000 n 
+0000084354 00000 n 
+0000084404 00000 n 
+0000084518 00000 n 
+0000088960 00000 n 
+0000089010 00000 n 
+0000089121 00000 n 
+0000089225 00000 n 
+0000089355 00000 n 
+0000092836 00000 n 
+0000092910 00000 n 
+0000096475 00000 n 
+0000096549 00000 n 
+0000100049 00000 n 
+0000100099 00000 n 
+0000100210 00000 n 
+0000100314 00000 n 
+0000100444 00000 n 
+0000103603 00000 n 
+0000103677 00000 n 
+0000107132 00000 n 
+0000107182 00000 n 
+0000107329 00000 n 
+0000107481 00000 n 
+0000107626 00000 n 
+0000107773 00000 n 
+0000107925 00000 n 
 trailer <<
   /Root 1 0 R
-  /Size 72
-  /ID [<51ee6297eea11ec0681be469eec9bbed><09c252014f8dbf906b55b2a345c4eac9>]
+  /Size 84
+  /ID [<55dd93278f3969fabd3c59eeb88de26c><3f245d27fe895a61138d33de0727ae51>]
 >>
 startxref
-96612
+108042
 %%EOF
