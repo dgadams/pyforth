@@ -346,7 +346,7 @@ This prints `5`. On an error, `catch` restores the stack entries. Changes to mut
 | [pyforth.conf](pyforth.conf) | Bundled startup configuration |
 | [examples.fs](examples.fs) | Runnable examples and assertions |
 | [test_pyforth.py](test_pyforth.py) | Unit and example tests |
-| [pyforth-cheat-sheet.pdf](pyforth-cheat-sheet.pdf) | PyForth title page, four-page beginner primer, linked contents and alphabetical word index |
+| [pyforth-cheat-sheet.pdf](pyforth-cheat-sheet.pdf) | PyForth title page, four-page beginner primer, linked contents, alphabetical word index and glossary |
 | `pyforth-examples.pdf` | Generated PDF examples, created on demand |
 | `pyforth-examples.html` | Generated HTML examples, created on demand |
 | [generate_examples.py](generate_examples.py) | Regenerates the example references |
@@ -382,7 +382,12 @@ python3 -m unittest
 The PDF begins with a title page and linked contents. The four-page primer
 on pages 3–6 introduces the stack, definitions and control flow, strings and
 collections, and everyday scripting. Getting started begins on page 7.
-The alphabetical word index appears on pages 27–29.
+The alphabetical word index appears on pages 27–29. The word glossary starts on
+page 30 and gives a short description of every built-in word, syntax form,
+bundled library word and startup alias. Each entry includes a stack diagram.
+The boxes show items from bottom to top, and the arrow shows the stack before
+and after the word runs. D labels the data stack and R labels the return stack.
+Ex introduces a short example for each word.
 
 ## Rebuilding the cheat sheet
 
@@ -393,6 +398,15 @@ Edit `docs/cheat-sheet.qdf` in a text editor, then run
 ```sh
 python3 docs/build_cheat_sheet.py
 ```
+
+The glossary is generated during the build from the interpreter help in
+`WORD_INFO` and the library descriptions and stack effects in
+`docs/build_word_glossary.py`. Update both when adding bundled words. Examples for every word live in
+`docs/word-examples.txt`. Each line contains the word, a pipe, and the example
+source. Use `~NL~` for a line break in an example. Run examples from the
+project directory. File examples may create or replace `pyforth-example.tmp`,
+and exit examples end the interpreter. For argument examples, run a script
+with arguments such as `python3 pyforth.py --script example.fs hello world`.
 
 The word index is generated from the bundled vocabulary and
 `docs/word-index.json`. After adding a word, assign its reference page with

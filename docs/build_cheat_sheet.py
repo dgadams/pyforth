@@ -10,6 +10,8 @@ import re
 import subprocess
 import tempfile
 
+from build_word_glossary import glossary_pages
+
 BOOKMARKS = [
     'Title page',
     'Contents',
@@ -43,13 +45,53 @@ BOOKMARKS = [
 ]
 
 # Contents rows in the same order and spacing as page 2.
-CONTENTS_PAGES = [1, 3, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27]
+CONTENTS_PAGES = [1, 3, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 30]
 
 
-def add_bookmarks(source):
+def add_glossary(source, pages):
+    """Append glossary pages using the fonts already embedded in the QDF."""
+    first = max(map(int, re.findall(rb'(?m)^(\d+) 0 obj$', source))) + 1
+    page_ids = [first + 3 * i for i in range(len(pages))]
+    source = source.replace(b'/Count 29', f'/Count {29 + len(pages)}'.encode(), 1)
+    kids = b' '.join(f'{number} 0 R'.encode() for number in page_ids)
+    source = re.sub(rb'(/Kids \[)(.*?)(\])',
+                    lambda m: m[1] + m[2] + b' ' + kids + b'\n  ' + m[3],
+                    source, count=1, flags=re.S)
+    total = 29 + len(pages)
+    source = re.sub(rb'\((\d+) / 29\) Tj', 
+                    lambda m: b'(' + m[1] + f' / {total}) Tj'.encode(), source)
+    source = source.replace(b'Page numbers point to a primary reference or example.',
+                            b'Page numbers point to examples. Word descriptions start on page 30.')
+    contents_row = (
+        b'BT /H 12 Tf 0.17 0.22 0.28 rg 1 0 0 1 42 81 Tm (Word glossary) Tj ET\n'
+        b'BT /B 11 Tf 0.1 0.2 0.33 rg 1 0 0 1 540 81 Tm (30) Tj ET\n'
+        b'0.85 0.88 0.90 RG 0.4 w 36 72 m 576 72 l S\n'
+    )
+    marker = b'0.85 0.88 0.90 RG 0.4 w 36 97 m 576 97 l S\n'
+    if marker not in source:
+        raise ValueError('Missing contents row marker')
+    source = source.replace(marker, marker + contents_row, 1)
+    objects = []
+    for part, (page_id, stream) in enumerate(zip(page_ids, pages), 30):
+        objects.append(
+            f'%% Page {part}\n%% Original object ID: {page_id} 0\n'
+            f'{page_id} 0 obj\n<< /Contents {page_id+1} 0 R '
+            f'/MediaBox [0 0 612 792] /Parent 2 0 R '
+            f'/Resources << /Font << /B 39 0 R /C 40 0 R /H 41 0 R >> >> '
+            f'/Type /Page >>\nendobj\n\n'
+            f'%% Contents for page {part}\n%% Original object ID: {page_id+1} 0\n'
+            f'{page_id+1} 0 obj\n<< /Length {page_id+2} 0 R >>\nstream\n'
+            f'{stream}endstream\nendobj\n\n'
+            f'{page_id+2} 0 obj\n{len(stream.encode("ascii"))}\nendobj\n\n'
+        )
+    xref = source.index(b'\nxref\n')
+    return source[:xref] + b'\n' + ''.join(objects).encode('ascii') + source[xref:]
+
+
+def add_bookmarks(source, bookmarks):
     """Attach one outline entry to each page in the QDF source."""
     page_ids = []
-    for number in range(1, len(BOOKMARKS) + 1):
+    for number in range(1, len(bookmarks) + 1):
         pattern = (rb'%% Page ' + str(number).encode() +
                    rb'\n%% Original object ID: \d+ \d+\n(\d+) 0 obj')
         match = re.search(pattern, source)
@@ -64,7 +106,7 @@ def add_bookmarks(source):
         f'{root} 0 obj\n<< /Type /Outlines /First {root+1} 0 R '
         f'/Last {root+len(page_ids)} 0 R /Count {len(page_ids)} >>\nendobj\n'
     ]
-    for index, (title, page) in enumerate(zip(BOOKMARKS, page_ids), 1):
+    for index, (title, page) in enumerate(zip(bookmarks, page_ids), 1):
         number = root + index
         links = f'/Prev {number-1} 0 R ' if index > 1 else ''
         if index < len(page_ids):
@@ -92,7 +134,11 @@ def add_bookmarks(source):
 
 def build(output):
     source = Path(__file__).with_name('cheat-sheet.qdf').read_bytes()
-    source = add_bookmarks(source)
+    pages = glossary_pages()
+    source = add_glossary(source, pages)
+    bookmarks = BOOKMARKS + [f'Word glossary ({i} of {len(pages)})'
+                             for i in range(1, len(pages) + 1)]
+    source = add_bookmarks(source, bookmarks)
     repaired = subprocess.run(['fix-qdf'], input=source, stdout=subprocess.PIPE,
                               check=True).stdout
     with tempfile.TemporaryDirectory() as directory:

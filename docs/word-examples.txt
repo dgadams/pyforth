@@ -1,0 +1,305 @@
+!|variable v 42 v ! v @
+#|42 <# # #>
+#>|42 <# #s #> type
+#s|42 <# #s #> type
+$?|"true" system $?
+'|' dup 7 swap execute
+(|1 ( a comment ) 2 +
+(bye)|0 (bye)
+*|6 7 *
+**|2 8 **
+*/|10 3 4 */
+*/mod|10 3 4 */mod
++|3 4 + .
++!|variable n 3 n ! 2 n +! n @
++loop|10 0 do i . 2 +loop
+,|create pair 10 , 20 , pair @
+-|9 4 -
+-leading|"  hi" -leading
+-rot|1 2 3 -rot
+-trailing|"hi  " -trailing
+.|42 .
+."|." Hello"
+.(|.( Hello)
+.\"|.\" Hello\n"
+.r|42 5 .r
+.s|1 2 .s
+/|7 2 /
+//|17 5 //
+/mod|17 5 /mod
+/string|"abcdef" 2 /string
+0<|-3 0<
+0<>|4 0<>
+0=|0 0=
+0>|3 0>
+1+|5 1+
+1-|5 1-
+2!|create p 0 , 0 , 12 34 p 2! p 2@
+2*|7 2*
+2/|9 2/
+2>r|1 2 2>r 2r>
+2@|create p 12 , 34 , p 2@
+2constant|12 34 2constant pair pair
+2drop|1 2 2drop
+2dup|1 2 2dup
+2nip|1 2 3 4 2nip
+2over|1 2 3 4 2over
+2r>|1 2 2>r 2r>
+2r@|1 2 2>r 2r@ 2r>
+2rot|1 2 3 4 5 6 2rot
+2swap|1 2 3 4 2swap
+2tuck|1 2 3 4 2tuck
+2variable|2variable pair 12 34 pair 2! pair 2@
+:|: twice 2 * ; 5 twice
+:noname|:noname 6 7 * ; execute
+:}|: add {: a b :} a b + ; 2 3 add
+;|: twice 2 * ; 5 twice
+;py|py:~NL~answer = 42~NL~;py
+<|2 3 <
+<#|42 <# #s #> type
+<=|3 3 <=
+<>|2 3 <>
+=|3 3 =
+>|4 3 >
+>=|3 3 >=
+>number|0 s" 123x" >number
+>r|10 20 >r r> +
+?|variable v 42 v ! v ?
+??|1 2 ??
+?do|0 4 0 ?do i + loop
+?dup|0 ?dup 5 ?dup
+@|variable v 42 v ! v @
+[']|: add3 1 2 3 ['] + execute + ; add3
+[]|[] 1 append 2 append
+[char]|: letter [char] A ; letter
+[defined]|[defined] dup
+[undefined]|[undefined] no-such-word
+\|1 \ comment
+abort|' abort catch
+abort"|: check 0= abort" zero" ; 1 check
+abs|-7 abs
+accept|accept
+acos|1 acos
+again|: count 0 begin 1 + dup 3 = if exit then again ; count
+align|align here
+aligned|3 aligned
+allot|create buf 3 cells allot buf @
+and|true false and
+append|[] 42 append
+append-file|"hello" "pyforth-example.tmp" append-file
+append-line|"hello" "pyforth-example.tmp" append-line
+arg|0 arg
+argc|argc
+args|args
+array|3 array nums 42 1 nums ! 1 nums @
+asin|0 asin
+assert|2 3 + 5 = assert
+atan|0 atan
+atan2|1 1 atan2
+average|[] 2 append 4 append average
+base|base @
+base-to|s" FF" 16 base-to
+begin|0 begin 1 + dup 3 = until
+binary|binary 101 . decimal
+bl|bl emit
+bounds|10 3 bounds
+bye|bye
+case|: kind case 1 of "one" endof "other" swap endcase ; 1 kind
+catch|: fail 5 throw ; ' fail catch
+ceil|2.2 ceil
+cell|cell
+cell+|4 cell+
+cells|3 cells
+char|char A
+clamp|15 0 10 clamp
+clear|1 2 3 clear
+close-file|"stdlib.fs" r/o open-file drop close-file
+compare|"abc" "abd" compare
+constant|100 constant limit limit
+cos|0 cos
+counter|0 counter next-id next-id next-id
+cr|42 . cr
+create|create item 42 , item @
+create-file|"pyforth-example.tmp" w/o create-file drop close-file
+cube|3 cube
+date|date type
+decimal|hex decimal
+defer|defer op ' dup is op 4 op
+deg>rad|180 deg>rad
+depth|1 2 depth
+die|s" Example message" die
+dir-exists?|"." dir-exists?
+do|0 4 0 do i + loop
+does>|: adder create , does> @ + ; 5 adder add5 10 add5
+drop|1 2 drop
+dump|create p 10 , 20 , p 2 dump
+dup|7 dup
+e|e
+each|[] 1 append 2 append ' . each
+ecr|ecr
+else|false if 1 else 2 then
+emit|65 emit
+endcase|: kind case 1 of 10 endof 20 swap endcase ; 1 kind
+endif|true if 7 endif
+endof|: kind case 1 of 10 endof 20 swap endcase ; 1 kind
+ends-with?|"hello" "lo" ends-with?
+enum|0 enum RED enum GREEN drop RED GREEN
+environment?|"floored" environment?
+epoch|epoch
+erase|create buf 3 cells allot buf 3 erase
+etype|"hello" etype
+evaluate|s" 2 3 +" evaluate
+even?|4 even?
+execute|2 3 ' + execute
+exit|: positive dup 0< if drop 0 exit then ; -3 positive
+exp|0 exp
+file-exists?|"stdlib.fs" file-exists?
+fill|create buf 3 cells allot buf 3 7 fill buf @
+filter|: big 2 > ; [] 1 append 3 append ' big filter
+float|"2.5" float
+floor|2.7 floor
+format|42 "value={}" format
+gcd|12 18 gcd
+get|[] 10 append 20 append 1 get
+getenv|"PATH" getenv
+getenv-or|"PYFORTH_EXAMPLE" "default" getenv-or
+help|help dup
+here|here
+hex|hex 255 decimal
+hold|0 <# 65 hold #> type
+hypot|3 4 hypot
+i|3 0 do i . loop
+if|true if 7 else 8 then
+in?|"abc" "b" in?
+include|"stdlib.fs" include
+int|"42" int
+invert|true invert
+is|defer op ' dup is op 4 op
+isqrt|81 isqrt
+j|2 0 do 3 0 do j . loop loop
+join|[] "a" append "b" append "-" join
+key|key
+keys|{} 42 "a" set keys
+lcm|6 8 lcm
+leave|5 0 do i 3 = if leave then i . loop
+len|"abc" len
+lines|s\" one\ntwo" lines
+ln|1 ln
+log10|100 log10
+loop|3 0 do i . loop
+lower|"HELLO" lower
+ls|ls
+lshift|1 3 lshift
+map|[] 2 append 3 append ' sq map
+marker|marker checkpoint : temp 9 ; temp checkpoint
+max|3 7 max
+min|3 7 min
+mod|17 5 mod
+mono-ms|mono-ms
+move|create p 10 , 20 , 30 , p p 1 + 2 move p @
+ms|100 ms
+negate|5 negate
+next-arg|next-arg
+nip|1 2 nip
+nl|"a" nl + "b" +
+octal|octal 10 . decimal
+odd?|5 odd?
+of|: kind case 1 of "one" endof "other" swap endcase ; 1 kind
+off|variable flag true flag ! flag off flag @
+on|variable flag flag on flag @
+open-file|"stdlib.fs" r/o open-file drop close-file
+or|true false or
+over|1 2 over
+page|page
+path-join|"/tmp" "notes.txt" path-join
+phi|phi
+pi|pi
+pick|10 20 30 2 pick
+println|42 println
+prod|[] 2 append 3 append prod
+pwd|pwd
+py-call|3 4 2 "math.hypot" py-call
+py-eval|"2 + 3" py-eval
+py:|py:~NL~answer = 42~NL~;py
+q|q
+quit|quit
+r/o|"stdlib.fs" r/o open-file drop close-file
+r/w|"stdlib.fs" r/w open-file drop close-file
+r>|10 >r r>
+r@|10 >r r@ r>
+rad>deg|pi rad>deg
+range|5 1 range
+rdepth|10 >r rdepth r>
+read-line|"stdlib.fs" r/o open-file drop dup >r read-line r> close-file drop
+read-lines|"stdlib.fs" read-lines
+recurse|: fact dup 1 > if dup 1 - recurse * then ; 5 fact
+reduce|[] 2 append 3 append 0 ' + reduce
+repeat|0 begin dup 3 < while 1 + repeat
+replace|"a-b" "-" "+" replace
+require|"stdlib.fs" require
+reverse|"abc" reverse
+roll|10 20 30 2 roll
+rot|1 2 3 rot
+round|2.6 round
+rshift|32 2 rshift
+s"|s" hello"
+s>number?|s" 42" s>number?
+s\"|s\" one\ntwo"
+search|"abc" "b" search
+see|: twice 2 * ; see twice
+set|{} 42 "answer" set
+setenv|"hello" "PYFORTH_EXAMPLE" setenv
+sh|"echo hello" sh
+sh>|"echo hello" sh>
+sh?|"true" sh?
+shift-args|shift-args
+sign|-42 dup >r abs <# #s r> sign #> type
+sin|0 sin
+slice|"abcdef" 1 4 slice
+slurp-file|"stdlib.fs" slurp-file
+sort|[] 3 append 1 append sort
+space|space
+spaces|3 spaces
+split|"a,b" "," split
+sq|7 sq
+sqrt|16 sqrt
+starts-with?|"hello" "he" starts-with?
+status-off|status-off
+status-on|status-on
+str|42 str
+strip|"  hi  " strip
+substr|"abcdef" 2 3 substr
+sum|[] 2 append 3 append sum
+swap|1 2 swap
+synonym|synonym plus + 2 3 plus
+system|"echo hello" system
+tan|0 tan
+then|true if 7 then
+throw|: fail 5 throw ; ' fail catch
+time|time type
+time&date|time&date
+to|10 value n 25 to n n
+to-base|255 16 to-base
+tuck|1 2 tuck
+type|s" hello" type
+typeof|2.5 typeof
+u.|42 u.
+u.r|42 5 u.r
+unlines|[] "a" append "b" append unlines
+unloop|: find-one 5 0 do i 2 = if i unloop exit then loop -1 ; find-one
+unsetenv|"PYFORTH_EXAMPLE" unsetenv
+until|0 begin 1 + dup 3 = until
+upper|"hello" upper
+value|10 value n n
+variable|variable n 42 n ! n @
+w/o|"pyforth-example.tmp" w/o create-file drop close-file
+while|0 begin dup 3 < while 1 + repeat
+within|5 0 10 within
+words|words
+words-in|words-in stack
+words-like|words-like sqrt
+write-file|"hello" "pyforth-example.tmp" write-file
+write-line|"pyforth-example.tmp" w/o create-file drop dup "hello" swap write-line
+xor|6 3 xor
+{:|: add {: a b :} a b + ; 2 3 add
+{}|{} 42 "answer" set
