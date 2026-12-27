@@ -88,8 +88,8 @@ def main():
     missing, obsolete = names - refs.keys(), refs.keys() - names
     if missing or obsolete:
         parser.error(f'Missing references: {sorted(missing)}; obsolete references: {sorted(obsolete)}')
-    if any(type(page) is not int or not 1 <= page <= 29 for page in refs.values()):
-        parser.error('Page references must be integers from 1 to 29')
+    if any(type(page) is not int or not 1 <= page <= 30 for page in refs.values()):
+        parser.error('Page references must be integers from 1 to 30')
     words = sorted(names, key=lambda word: (word.lower(), word))
     if len(words) > PER_PAGE * len(INDEX_PAGES):
         parser.error('Index is full. Add an index page or adjust the layout.')

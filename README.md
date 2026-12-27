@@ -1,5 +1,46 @@
 # PyForth
 
+## Author Preface
+
+PyForth began as a small question: what would it be like to build a Forth-like language in Python? It is a deliberately playful project, with roots in a language I wrote for a computer I built as part of my master's thesis in 1983.
+
+Python made the experiment a natural fit. Lists can hold objects on a stack, dictionaries can store words, and regular expressions make a useful starting point for tokenizing source. I was particularly interested in using one data stack for different kinds of Python values.
+
+The project also gave me a way to explore AI vibe coding. I could have the AI build on snippets I had already written, experiment with code, and ask AI to create the documentation. It was fun directing the AI to write and then adjust code when I found issues; having help with the less enjoyable documentation work was welcome.
+
+I wanted a Forth-like language to play with on my Mac mini and Linux machines. I have used Gforth and SwiftForth and appreciate both. PyForth takes some inspiration from Gforth, but it is an experiment, not a replacement or a standards-compliant Forth. It uses a universal data stack and does not offer compiler extensions.
+
+I hope you enjoy exploring it.
+
+## Table of Contents
+
+- [Author Preface](#author-preface)
+- [Overview](#overview)
+- [Requirements](#requirements)
+- [Quick start](#quick-start)
+- [Command-line usage](#command-line-usage)
+- [Stack notation](#stack-notation)
+- [Arguments](#arguments)
+- [Environment variables](#environment-variables)
+- [Differences from Gforth](#differences-from-gforth)
+- [Escaped strings](#escaped-strings)
+- [Local date and time](#local-date-and-time)
+- [Timing, paths and strings](#timing-paths-and-strings)
+- [Language examples](#language-examples)
+  - [Definitions and control flow](#definitions-and-control-flow)
+  - [Python objects and math](#python-objects-and-math)
+  - [Scripting](#scripting)
+  - [Executable scripts](#executable-scripts)
+- [Startup configuration](#startup-configuration)
+- [Exploring the vocabulary](#exploring-the-vocabulary)
+  - [Inspecting words and errors](#inspecting-words-and-errors)
+- [Project files](#project-files)
+- [Testing and development](#testing-and-development)
+- [Cheat sheet guide](#cheat-sheet-guide)
+- [Rebuilding the cheat sheet](#rebuilding-the-cheat-sheet)
+
+## Overview
+
 An interactive Forth-inspired interpreter written in Python. PyForth combines a stack-based language with Python objects, math functions, file handling, and shell commands. It runs interactively or executes `.fs` scripts from the command line.
 
 ## Requirements
@@ -341,6 +382,7 @@ This prints `5`. On an error, `catch` restores the stack entries. Changes to mut
 
 | File | Purpose |
 | --- | --- |
+| [preface.txt](preface.txt) | Author preface, also included in the README and cheat sheets |
 | [pyforth.py](pyforth.py) | Interpreter, REPL, and command-line interface |
 | [stdlib.fs](stdlib.fs) | Forth utility library |
 | [pyforth.conf](pyforth.conf) | Bundled startup configuration |
@@ -352,6 +394,7 @@ This prints `5`. On an error, `catch` restores the stack entries. Changes to mut
 | [generate_examples.py](generate_examples.py) | Regenerates the example references |
 | [docs/cheat-sheet.qdf](docs/cheat-sheet.qdf) | Editable cheat-sheet PDF source in QDF format |
 | [docs/build_cheat_sheet.py](docs/build_cheat_sheet.py) | Builds the cheat sheet, bookmarks and contents links |
+| [docs/build_preface.py](docs/build_preface.py) | Renders the author preface for the final PDF page |
 | [docs/update_word_index.py](docs/update_word_index.py) | Regenerates and checks the word index |
 | [docs/word-index.json](docs/word-index.json) | Word-to-page references for the index |
 
@@ -379,11 +422,12 @@ python3 -m unittest
 
 ## Cheat sheet guide
 
-The PDF begins with a title page and linked contents. The four-page primer
-on pages 3–6 introduces the stack, definitions and control flow, strings and
-collections, and everyday scripting. Getting started begins on page 7.
-The alphabetical word index appears on pages 27–29. The word glossary starts on
-page 30 and gives a short description of every built-in word, syntax form,
+The PDF begins with the title page, the author preface from [preface.txt](preface.txt),
+and linked contents on pages 1, 2, and 3 respectively. The four-page primer
+on pages 4–7 introduces the stack, definitions and control flow, strings and
+collections, and everyday scripting. Getting started begins on page 8.
+The alphabetical word index appears on pages 28–30. The word glossary starts on
+page 31 and gives a short description of every built-in word, syntax form,
 bundled library word and startup alias. Each entry includes a stack diagram.
 The boxes show items from bottom to top, and the arrow shows the stack before
 and after the word runs. D labels the data stack and R labels the return stack.
@@ -410,9 +454,11 @@ with arguments such as `python3 pyforth.py --script example.fs hello world`.
 
 The word index is generated from the bundled vocabulary and
 `docs/word-index.json`. After adding a word, assign its reference page with
-`python3 docs/update_word_index.py --set 'word=21'`. Edit the JSON to remove
+`python3 docs/update_word_index.py --set 'word=22'`. Edit the JSON to remove
 obsolete names or change references. Run `python3 docs/update_word_index.py
 --check` to check for drift, then rebuild the PDF. The index currently fits
 three pages and reports when it is full.
 
-The QDF file contains PDF drawing commands. Text appears in `(text) Tj` expressions, and coordinates use points measured from the bottom-left of the page. Escape literal parentheses and backslashes inside PDF strings. The build script repairs offsets and adds the bookmarks listed in `BOOKMARKS` and the contents links listed in `CONTENTS_PAGES`. Update the contents and page references when changing the layout, then regenerate the word index. To preview without replacing the checked-in PDF, pass `--output /path/to/preview.pdf`.
+The build inserts the preface after the title page and adjusts printed page numbers.
+The word index references the page numbers in the finished PDF. The QDF file
+contains PDF drawing commands for the reference pages. Text appears in `(text) Tj` expressions, and coordinates use points measured from the bottom-left of the page. Escape literal parentheses and backslashes inside PDF strings. The build script repairs offsets and adds the bookmarks listed in `BOOKMARKS` and the contents links listed in `CONTENTS_PAGES`. Update the contents and page references when changing the layout, then regenerate the word index. To preview without replacing the checked-in PDF, pass `--output /path/to/preview.pdf`.

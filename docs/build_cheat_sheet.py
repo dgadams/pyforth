@@ -11,9 +11,11 @@ import subprocess
 import tempfile
 
 from build_word_glossary import glossary_pages
+from build_preface import preface_stream
 
 BOOKMARKS = [
     'Title page',
+    'Author Preface',
     'Contents',
     'Primer: The data stack',
     'Primer: Words and control flow',
@@ -44,8 +46,8 @@ BOOKMARKS = [
     'Word index (3 of 3)',
 ]
 
-# Contents rows in the same order and spacing as page 2.
-CONTENTS_PAGES = [1, 3, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 30]
+# Contents destinations in the finished PDF, whose contents are on page 3.
+CONTENTS_PAGES = [1, 2, 4, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 31]
 
 
 def add_glossary(source, pages):
@@ -88,16 +90,71 @@ def add_glossary(source, pages):
     return source[:xref] + b'\n' + ''.join(objects).encode('ascii') + source[xref:]
 
 
-def add_bookmarks(source, bookmarks):
+
+def insert_preface(source, total):
+    """Insert the preface after the title and update printed page numbers."""
+    source = re.sub(rb'\((\d+) / ' + str(total).encode() + rb'\) Tj',
+                    lambda m: f'({int(m[1]) + (int(m[1]) > 1)} / {total+1}) Tj'.encode(),
+                    source)
+    source = source.replace(b'Word descriptions start on page 30.',
+                            b'Word descriptions start on page 31.')
+    page = max(map(int, re.findall(rb'(?m)^(\d+) 0 obj$', source))) + 1
+    stream = preface_stream(total + 1).encode('ascii')
+    source = source.replace(f'/Count {total}'.encode(), f'/Count {total+1}'.encode(), 1)
+    source = source.replace(b'    3 0 R\n', f'    3 0 R\n    {page} 0 R\n'.encode(), 1)
+    objects = (
+        f'{page} 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] '
+        f'/Resources << /Font << /B 39 0 R /H 41 0 R >> >> /Contents {page+1} 0 R >>\nendobj\n'
+        f'{page+1} 0 obj\n<< /Length {page+2} 0 R >>\nstream\n'
+    ).encode() + stream + f'endstream\nendobj\n{page+2} 0 obj\n{len(stream)}\nendobj\n'.encode()
+    xref = source.index(b'\nxref\n')
+    source = source[:xref] + b'\n' + objects + source[xref:]
+
+    titles = [
+        'Title page', 'Author Preface', 'Beginner primer', 'Getting started',
+        'Values and bases', 'Arithmetic and logic', 'Comparison and stacks',
+        'Output and number conversion', 'Definitions and names', 'Control flow',
+        'Memory and collections', 'Strings and higher-order words', 'Errors, files and Python',
+        'Reference and library', 'Arguments and environment', 'Scripting and locals',
+        'Stack and memory additions', 'Strings and word discovery', 'Text files, date and time',
+        'Script arguments', 'Environment variables', 'Differences from Gforth',
+        'Additional library and REPL words', 'Alphabetical word index', 'Word glossary',
+    ]
+    rows = [
+        '0.1 0.2 0.33 rg 0 738 612 54 re f\n',
+        'BT /B 10 Tf 0.8 0.88 0.96 rg 1 0 0 1 36 767 Tm (PYFORTH  /  QUICK REFERENCE) Tj ET\n',
+        'BT /B 22 Tf 0.1 0.2 0.33 rg 1 0 0 1 36 716 Tm (Contents) Tj ET\n',
+        'BT /H 11 Tf 0.17 0.22 0.28 rg 1 0 0 1 36 687 Tm (Topics and reference pages) Tj ET\n',
+    ]
+    for i, (title, destination) in enumerate(zip(titles, CONTENTS_PAGES)):
+        y = 656 - 24 * i
+        number = '4-7' if destination == 4 else '28-30' if destination == 28 else str(destination)
+        rows.append(f'BT /H 12 Tf 0.17 0.22 0.28 rg 1 0 0 1 42 {y} Tm ({title}) Tj ET\n')
+        rows.append(f'BT /B 11 Tf 0.1 0.2 0.33 rg 1 0 0 1 540 {y} Tm ({number}) Tj ET\n')
+        rows.append(f'0.85 0.88 0.90 RG 0.4 w 36 {y-9} m 576 {y-9} l S\n')
+    rows.extend([
+        '0.92 0.95 0.97 rg 36 33 540 0.6 re f\n',
+        'BT /H 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 36 19 Tm (PyForth quick reference) Tj ET\n',
+        f'BT /B 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 540 19 Tm (3 / {total+1}) Tj ET\n',
+    ])
+    pattern = rb'(%% Contents for page 2\n.*?\nstream\n)(.*?)(endstream)'
+    match = re.search(pattern, source, re.S)
+    if not match:
+        raise ValueError('Missing contents stream')
+    source = source[:match.start(2)] + ''.join(rows).encode() + source[match.end(2):]
+    return source, page
+
+def add_bookmarks(source, bookmarks, preface_id):
     """Attach one outline entry to each page in the QDF source."""
     page_ids = []
-    for number in range(1, len(bookmarks) + 1):
+    for number in range(1, len(bookmarks)):
         pattern = (rb'%% Page ' + str(number).encode() +
                    rb'\n%% Original object ID: \d+ \d+\n(\d+) 0 obj')
         match = re.search(pattern, source)
         if not match:
             raise ValueError(f'Missing QDF page {number}')
         page_ids.append(int(match.group(1)))
+    page_ids.insert(1, preface_id)
 
     root = max(map(int, re.findall(rb'(?m)^(\d+) 0 obj$', source))) + 1
     source = source.replace(b'/Type /Catalog',
@@ -118,10 +175,10 @@ def add_bookmarks(source, bookmarks):
         )
     first_link = root + len(page_ids) + 1
     links = ' '.join(f'{first_link+i} 0 R' for i in range(len(CONTENTS_PAGES)))
-    page_header = f'{page_ids[1]} 0 obj\n<<'.encode()
+    page_header = f'{page_ids[2]} 0 obj\n<<'.encode()
     source = source.replace(page_header, page_header + f' /Annots [{links}]'.encode(), 1)
     for i, destination in enumerate(CONTENTS_PAGES):
-        y = 656 - 25 * i
+        y = 656 - 24 * i
         objects.append(
             f'{first_link+i} 0 obj\n<< /Type /Annot /Subtype /Link '
             f'/Rect [36 {y-9} 576 {y+15}] /Border [0 0 0] '
@@ -138,7 +195,8 @@ def build(output):
     source = add_glossary(source, pages)
     bookmarks = BOOKMARKS + [f'Word glossary ({i} of {len(pages)})'
                              for i in range(1, len(pages) + 1)]
-    source = add_bookmarks(source, bookmarks)
+    source, preface_id = insert_preface(source, 29 + len(pages))
+    source = add_bookmarks(source, bookmarks, preface_id)
     repaired = subprocess.run(['fix-qdf'], input=source, stdout=subprocess.PIPE,
                               check=True).stdout
     with tempfile.TemporaryDirectory() as directory:
