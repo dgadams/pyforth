@@ -50,6 +50,17 @@ python3 pyforth.py --help
 
 Files and expressions are processed in order. Piped input is also read as source unless a script or explicit `-` is used.
 
+## Stack notation
+
+A stack effect describes the values a word consumes and produces. Values are written from the bottom of the stack to the top. For example, `( a b -- sum )` means that a word takes two values and leaves their sum.
+
+```forth
+: add-pair ( a b -- sum ) + ;
+3 4 add-pair . cr
+```
+
+Running this prints `7`. The dot removes and prints the top value, and `cr` ends the line.
+
 ## Language examples
 
 ### Definitions and control flow
@@ -90,7 +101,7 @@ Use `--script` to pass command-line arguments. The standard library's `args` ret
 
 ### Executable scripts
 
-Put this on the first line of `example.fs`.
+Create `example.fs` with these contents.
 
 ~~~forth
 #!/usr/bin/env -S pyforth.py --script
@@ -127,9 +138,25 @@ Use `see square` after defining `square` to inspect its definition.
 
 PyForth supports colon definitions, locals, recursion, conditionals, loops, defining words, execution tokens, and exception handling. Python strings, lists, dictionaries, booleans, and numbers share the data stack. Cells in the data space hold Python objects, and integer arithmetic has arbitrary precision.
 
+The compiled tick, `[']`, captures the word's execution token when the definition is compiled. The word must already be defined; later redefinitions do not change that token.
+
 PyForth does not aim for full Gforth or ANS Forth compatibility. For example, `DO` and `?DO` both skip equal bounds, and descending loops require a negative `+LOOP` step. String and file words operate on Python strings and text streams.
 
 Python evaluation and shell words execute with the permissions of the running process. Use scripts and startup files you trust.
+
+### Inspecting words and errors
+
+- `.s` displays the data stack without changing it.
+- `help dup` shows a word's stack effect and description.
+- `see square` displays the definition of a previously defined word.
+- `catch` executes an execution token and returns zero on success or an error value on failure.
+
+```forth
+: fail 5 throw ;
+' fail catch . cr
+```
+
+This prints `5`. On an error, `catch` restores the stack entries. Changes to mutable objects or external files are not rolled back.
 
 ## Project files
 
@@ -141,9 +168,11 @@ Python evaluation and shell words execute with the permissions of the running pr
 | [examples.fs](examples.fs) | Runnable examples and assertions |
 | [test_pyforth.py](test_pyforth.py) | Unit and example tests |
 | [pyforth-cheat-sheet.pdf](pyforth-cheat-sheet.pdf) | Detailed PyForth quick reference |
-| [pyforth-examples.pdf](pyforth-examples.pdf) | Generated examples and expected results |
-| [pyforth-examples.html](pyforth-examples.html) | HTML version of the generated examples |
+| `pyforth-examples.pdf` | Generated PDF examples, created on demand |
+| `pyforth-examples.html` | Generated HTML examples, created on demand |
 | [generate_examples.py](generate_examples.py) | Regenerates the example references |
+| [docs/cheat-sheet.qdf](docs/cheat-sheet.qdf) | Editable cheat-sheet PDF source in QDF format |
+| [docs/build_cheat_sheet.py](docs/build_cheat_sheet.py) | Builds the cheat sheet and its bookmarks |
 
 ## Testing and development
 
@@ -155,9 +184,24 @@ python3 pyforth.py --test
 python3 -m unittest
 ~~~
 
-After changing the example cases in `test_pyforth.py`, regenerate the example references and run the tests.
+The tests generate example references in a temporary directory, so a fresh checkout needs no generated files. If reference copies exist beside the interpreter, the tests also check that they are current.
+
+To create or refresh the HTML and PDF after editing the example cases in `test_pyforth.py`, run the following commands.
 
 ~~~sh
 python3 generate_examples.py
 python3 -m unittest
 ~~~
+
+
+## Rebuilding the cheat sheet
+
+The interpreter and tests need only Python. Rebuilding the PDF additionally requires `qpdf` and its `fix-qdf` utility on your `PATH`.
+
+Edit `docs/cheat-sheet.qdf` in a text editor, then run
+
+```sh
+python3 docs/build_cheat_sheet.py
+```
+
+The QDF file contains PDF drawing commands. Text appears in `(text) Tj` expressions, and coordinates use points measured from the bottom-left of the page. Escape literal parentheses and backslashes inside PDF strings. The build script repairs offsets and adds the bookmarks listed in `BOOKMARKS`. To preview without replacing the checked-in PDF, pass `--output /path/to/preview.pdf`.

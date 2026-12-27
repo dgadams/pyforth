@@ -611,17 +611,40 @@ class TestLibraryAndRuntime(unittest.TestCase):
         self.assertEqual(forth.stack, [])
         self.assertEqual(forth.loops, [])
 
-    def test_generated_pdf_is_current(self):
-        from generate_examples import render_pdf
-        path = os.path.join(os.path.dirname(pyforth.__file__), 'pyforth-examples.pdf')
-        with open(path, 'rb') as handle:
-            self.assertEqual(handle.read(), render_pdf())
+    def test_compiled_tick_binds_original_word(self):
+        forth = Forth()
+        forth.feed_line(": a 1 ; : get-a ['] a ; : a 2 ; get-a execute a")
+        self.assertEqual(forth.stack, [1, 2])
 
-    def test_generated_reference_is_current(self):
-        from generate_examples import render_reference
-        path = os.path.join(os.path.dirname(pyforth.__file__), 'pyforth-examples.html')
-        with open(path, encoding='utf-8') as handle:
-            self.assertEqual(handle.read(), render_reference())
+    def test_compiled_tick_requires_defined_word(self):
+        forth = Forth()
+        with self.assertRaisesRegex(NameError, 'Undefined word: missing'):
+            forth.feed_line(": get-missing ['] missing ;")
+
+    def test_generated_references(self):
+        from generate_examples import render_pdf, render_reference, write_references
+        with tempfile.TemporaryDirectory() as directory:
+            write_references(directory)
+            html_path = os.path.join(directory, 'pyforth-examples.html')
+            pdf_path = os.path.join(directory, 'pyforth-examples.pdf')
+            with open(html_path, encoding='utf-8') as handle:
+                html = handle.read()
+            with open(pdf_path, 'rb') as handle:
+                pdf = handle.read()
+        self.assertEqual(html, render_reference())
+        self.assertEqual(pdf, render_pdf())
+        self.assertIn('<h1>PyForth executable examples</h1>', html)
+        self.assertTrue(pdf.startswith(b'%PDF-1.4'))
+        self.assertIn(b'%%EOF', pdf)
+
+        # If generated copies are present in the project, check for drift too.
+        root = os.path.dirname(pyforth.__file__)
+        for name, expected in (('pyforth-examples.html', html.encode('utf-8')),
+                               ('pyforth-examples.pdf', pdf)):
+            path = os.path.join(root, name)
+            if os.path.isfile(path):
+                with open(path, 'rb') as handle:
+                    self.assertEqual(handle.read(), expected, name)
 
 
 # Executable examples used by generate_examples.py to build the reference.

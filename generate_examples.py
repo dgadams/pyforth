@@ -115,7 +115,13 @@ def render_pdf():
     return bytes(output)
 
 
+def write_references(directory):
+    """Write both generated references to the given directory."""
+    directory = Path(directory)
+    directory.mkdir(parents=True, exist_ok=True)
+    (directory / 'pyforth-examples.html').write_text(render_reference(), encoding='utf-8')
+    (directory / 'pyforth-examples.pdf').write_bytes(render_pdf())
+
+
 if __name__ == '__main__':
-    root = Path(__file__).resolve().parent
-    (root / 'pyforth-examples.html').write_text(render_reference(), encoding='utf-8')
-    (root / 'pyforth-examples.pdf').write_bytes(render_pdf())
+    write_references(Path(__file__).resolve().parent)

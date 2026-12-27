@@ -3,11 +3,10 @@
 
 import atexit
 import contextlib
-import io
 import errno
+import io
 import math
 import operator
-from pathlib import Path
 import os
 import re
 import readline
@@ -20,8 +19,9 @@ import textwrap
 import time
 import tty
 import unittest
+from pathlib import Path
 
-VERSION = "0.4.0"
+VERSION = "0.5.0"
 
 
 # Words that only have meaning inside the parser, for WORDS and completion.
@@ -44,6 +44,14 @@ BLOCK_OPENERS = {
 
 
 BLOCK_CLOSERS = {c for closers in BLOCK_OPENERS.values() for c in closers}
+
+
+# Match quoted text and comments before ordinary words.
+TOKEN_PATTERN = re.compile(
+    r'(?<!\S)(?i:\.|s|abort)"[^"]*"'
+    r'|(?<!\S)\.\([^)]*\)|"[^"]*"'
+    r'|(?<!\S)\(\s[^)]*\)|(?<!\S)\\.*|\S+'
+)
 
 
 # name: (items taken, order they are pushed back; 0 is the deepest)
@@ -74,320 +82,339 @@ def _format(args, tmpl):
 
 
 # name: (items taken, function whose result is pushed)
-OPERATORS = {
-    name: (count, fn)
-    for count, table in (
-        (1, {
-            'negate': operator.neg, 'abs': abs, 'invert': operator.not_,
-            '0=': lambda x: x == 0, '0<': lambda x: x < 0,
-            '0>': lambda x: x > 0,
-            '0<>': lambda x: x != 0,
-            '1+': lambda x: x + 1, '1-': lambda x: x - 1,
-            '2*': lambda x: x * 2, '2/': lambda x: x // 2,
-            'cell+': lambda x: x + 1,
-            'sqrt': math.sqrt, 'isqrt': math.isqrt, 'sin': math.sin, 'cos': math.cos,
-            'tan': math.tan, 'asin': math.asin, 'acos': math.acos,
-            'atan': math.atan, 'exp': math.exp, 'ln': math.log,
-            'log10': math.log10, 'floor': math.floor, 'ceil': math.ceil,
-            'round': round, 'int': int, 'float': float, 'str': str,
-            'len': len, 'keys': lambda d: list(d),
-            'sort': sorted, 'reverse': lambda x: x[::-1],
-            'strip': lambda x: str(x).strip(),
-            'upper': lambda x: str(x).upper(),
-            'lower': lambda x: str(x).lower(),
-        }),
-        (2, {
-            '+': operator.add, '-': operator.sub, '*': operator.mul,
-            '/': operator.truediv, '//': operator.floordiv,
-            'mod': operator.mod,
-            'min': min, 'max': max, 'atan2': math.atan2, 'hypot': math.hypot,
-            'xor': operator.xor,
-            'lshift': operator.lshift, 'rshift': operator.rshift,
-            '**': operator.pow,
-            '=': operator.eq, '<>': operator.ne, '<': operator.lt,
-            '>': operator.gt, '<=': operator.le, '>=': operator.ge,
-            'and': lambda a, b: bool(a and b),
-            'or': lambda a, b: bool(a or b),
-            'append': _append, 'get': operator.getitem,
-            'in?': lambda seq, item: item in seq,
-            'range': lambda end, start: list(range(int(start), int(end))),
-            'split': lambda x, sep: str(x).split(sep),
-            'join': lambda xs, sep: str(sep).join(map(str, xs)),
-            'format': _format,
-        }),
-        (3, {
-            'set': _set_item,
-            'replace': lambda x, old, new: str(x).replace(str(old), str(new)),
-            'substr': lambda x, i, n: str(x)[int(i):int(i) + int(n)],
-            'slice': lambda seq, i, j: seq[int(i):int(j)],
-        }),
-    )
-    for name, fn in table.items()
+UNARY_OPERATORS = {
+    'negate': operator.neg, 'abs': abs, 'invert': operator.not_,
+    '0=': lambda x: x == 0, '0<': lambda x: x < 0,
+    '0>': lambda x: x > 0,
+    '0<>': lambda x: x != 0,
+    '1+': lambda x: x + 1, '1-': lambda x: x - 1,
+    '2*': lambda x: x * 2, '2/': lambda x: x // 2,
+    'cell+': lambda x: x + 1,
+    'sqrt': math.sqrt, 'isqrt': math.isqrt, 'sin': math.sin, 'cos': math.cos,
+    'tan': math.tan, 'asin': math.asin, 'acos': math.acos,
+    'atan': math.atan, 'exp': math.exp, 'ln': math.log,
+    'log10': math.log10, 'floor': math.floor, 'ceil': math.ceil,
+    'round': round, 'int': int, 'float': float, 'str': str,
+    'len': len, 'keys': lambda d: list(d),
+    'sort': sorted, 'reverse': lambda x: x[::-1],
+    'strip': lambda x: str(x).strip(),
+    'upper': lambda x: str(x).upper(),
+    'lower': lambda x: str(x).lower(),
 }
 
+BINARY_OPERATORS = {
+    '+': operator.add, '-': operator.sub, '*': operator.mul,
+    '/': operator.truediv, '//': operator.floordiv,
+    'mod': operator.mod,
+    'min': min, 'max': max, 'atan2': math.atan2, 'hypot': math.hypot,
+    'xor': operator.xor,
+    'lshift': operator.lshift, 'rshift': operator.rshift,
+    '**': operator.pow,
+    '=': operator.eq, '<>': operator.ne, '<': operator.lt,
+    '>': operator.gt, '<=': operator.le, '>=': operator.ge,
+    'and': lambda a, b: bool(a and b),
+    'or': lambda a, b: bool(a or b),
+    'append': _append, 'get': operator.getitem,
+    'in?': lambda seq, item: item in seq,
+    'range': lambda end, start: list(range(int(start), int(end))),
+    'split': lambda x, sep: str(x).split(sep),
+    'join': lambda xs, sep: str(sep).join(map(str, xs)),
+    'format': _format,
+}
+
+TERNARY_OPERATORS = {
+    'set': _set_item,
+    'replace': lambda x, old, new: str(x).replace(str(old), str(new)),
+    'substr': lambda x, i, n: str(x)[int(i):int(i) + int(n)],
+    'slice': lambda seq, i, j: seq[int(i):int(j)],
+}
+
+# All operators use the same stack convention: pop operands deepest first.
+OPERATORS = {
+    name: (arity, function)
+    for arity, table in ((1, UNARY_OPERATORS), (2, BINARY_OPERATORS),
+                         (3, TERNARY_OPERATORS))
+    for name, function in table.items()
+}
 
 # Word help and WORDS-IN categories share one registry.
 WORD_INFO = {
- '2rot': ('( a b c d e f -- c d e f a b ) Rotate three pairs', ('stack',)),
- '2nip': ('( a b c d -- c d ) Drop the lower pair', ('stack',)),
- '2tuck': ('( a b c d -- c d a b c d ) Copy the upper pair below the lower pair', ('stack',)),
- '2constant': ('( a b "name" -- ) Define a word returning two values', ('stack',)),
- '2variable': ('( "name" -- ) Allocate two zeroed cells', ('memory',)),
- 'compare': ('( s1 s2 -- n ) Lexicographic comparison: -1, 0 or 1', ('string',)),
- 'search': ('( s needle -- suffix flag ) Find needle; return matching suffix or original string', ('string',)),
- '/string': ('( s n -- suffix ) Remove n characters from the start', ('string',)),
- '-trailing': ('( s -- s2 ) Remove trailing spaces', ('string',)),
- '-leading': ('( s -- s2 ) Remove leading spaces', ('string',)),
- 'bounds': ('( addr n -- limit addr ) Form a cell range for DO', ('memory',)),
- 'on': ('( addr -- ) Store True at an address or variable', ('memory',)),
- 'off': ('( addr -- ) Store False at an address or variable', ('memory',)),
- 'fill': ('( addr n x -- ) Fill n data-space cells with x', ('memory',)),
- 'erase': ('( addr n -- ) Fill n data-space cells with zero', ('memory',)),
- 'move': ('( src dst n -- ) Copy n cells, safely handling overlap', ('memory',)),
- 'time&date': ('( -- sec min hour day month year ) Current local time and date', ('system',)),
- '[defined]': ('( "name" -- flag ) Test whether a word is defined at compile time or interpretation', ()),
- '[undefined]': ('( "name" -- flag ) Inverse of [DEFINED]', ()),
- 'r/o': ('( -- fam ) Read-only file access mode', ('input',)),
- 'w/o': ('( -- fam ) Write-only file access mode', ('input',)),
- 'r/w': ('( -- fam ) Read/write file access mode', ('input',)),
- 'open-file': ('( path fam -- file ior ) Open an existing UTF-8 text file', ('input',)),
- 'create-file': ('( path fam -- file ior ) Create or truncate a UTF-8 text file', ('input',)),
- 'close-file': ('( file -- ior ) Close a file', ('input',)),
- 'read-line': ('( file -- s flag ior ) Read a line without its terminator; flag is false at EOF', ('input',)),
- 'write-line': ('( s file -- ior ) Write a line and newline', ('output',)),
- 'isqrt': ('( n -- r ) Integer square root, rounded down; n must be nonnegative', ()),
- 'atan2': ('( y x -- rad ) Angle of the point (x, y) in radians', ()),
- 'hypot': ('( x y -- r ) Euclidean length of a two-dimensional vector', ()),
- '{:': ('( ... -- ) {: a b | c -- :} Name local values in a definition', ()),
- ':}': ('( -- ) End a list of locals', ()),
- 'require': ('( path -- ) Include a file only once', ('input',)),
- 'sh>': ('( command -- text ) Run a shell command and capture its output', ('system',)),
- '$?': ('( -- n ) Exit status of the last shell command', ('system',)),
- 'slurp-file': ('( path -- text ) Read a whole file', ('system',)),
- 'write-file': ('( text path -- ) Replace a file', ('system',)),
- 'etype': ('( x -- ) Print to standard error', ('system',)),
- 'ecr': ('( -- ) Newline on standard error', ('system',)),
- 'argc': ('( -- n ) Argument count, including the program name', ('system',)),
- 'arg': ('( n -- s ) Argument n, or an empty string; 0 is the program', ('system',)),
- 'next-arg': ('( -- s ) Remove and return argument 1, or an empty string', ('system',)),
- 'shift-args': ('( -- ) Remove argument 1', ('system',)),
- 'getenv': ('( name -- s ) Environment variable, or an empty string', ('system',)),
- 'setenv': ('( value name -- ) Set an environment variable', ('system',)),
- 'unsetenv': ('( name -- ) Remove an environment variable', ('system',)),
- '(bye)': ('( n -- ) Exit with status n', ('system',)),
- 'dup': ('( a -- a a ) Duplicate top stack item', ('stack',)),
- 'drop': ('( a -- ) Discard top stack item', ('stack',)),
- 'swap': ('( a b -- b a ) Swap top two items', ('stack',)),
- 'over': ('( a b -- a b a ) Copy second item to top', ('stack',)),
- 'rot': ('( a b c -- b c a ) Rotate top three items', ('stack',)),
- 'nip': ('( a b -- b ) Drop second item', ('stack',)),
- 'tuck': ('( a b -- b a b ) Copy top item below second item', ('stack',)),
- '2dup': ('( a b -- a b a b ) Duplicate top pair of items', ('stack',)),
- '2drop': ('( a b -- ) Discard top pair of items', ('stack',)),
- '2swap': ('( a b c d -- c d a b ) Swap top two pairs', ('stack',)),
- '2over': ('( a b c d -- a b c d a b ) Copy second pair to top', ('stack',)),
- 'pick': ('( ... n -- ... x ) Copy n-th item below top', ('stack',)),
- 'roll': ('( ... n -- ... x ) Rotate n-th item below top to top', ('stack',)),
- 'depth': ('( -- n ) Push current stack item count', ('stack',)),
- 'clear': ('( ... -- ) Empty the data stack', ('stack',)),
- '-rot': ('( a b c -- c a b ) Rotate top item to third place', ('stack',)),
- '1+': ('( n -- n+1 ) Add one', ()),
- '1-': ('( n -- n-1 ) Subtract one', ()),
- '2*': ('( n -- 2n ) Double', ()),
- '2/': ('( n -- n//2 ) Halve, rounding down', ()),
- 'min': ('( a b -- min ) Smaller of two items', ()),
- 'max': ('( a b -- max ) Larger of two items', ()),
- 'py:': ('( -- ) Start a Python block; end it with ;py on its own line', ()),
- ';py': ('( -- ) End and run a py: block (has stack, push, pop, vars)', ()),
- 'xor': ('( a b -- x ) Bitwise exclusive or', ()),
- 'bl': ('( -- 32 ) Code of a space', ()),
- '*/': ('( a b c -- a*b//c ) Scale', ()),
- '*/mod': ('( a b c -- rem quot ) Scale with remainder', ()),
- '2>r': ('( a b -- ) Move a pair to the return stack', ('stack',)),
- '2r>': ('( -- a b ) Move a pair back', ('stack',)),
- '2r@': ('( -- a b ) Copy the top return-stack pair', ('stack',)),
- '.r': ('( x width -- ) Print right-aligned in the current base', ('output',)),
- 'u.': ('( u -- ) Print a nonnegative integer and a space', ('number', 'output')),
- 'u.r': ('( u width -- ) Print a nonnegative integer right-aligned', ('number', 'output')),
- '<#': ('( -- ) Start a numeric output string', ('number',)),
- '#': ('( u -- u2 ) Append one digit and divide by BASE', ('number',)),
- '#s': ('( u -- 0 ) Append all remaining digits', ('number',)),
- 'hold': ('( char -- ) Prepend a character to the output string', ('number',)),
- 'sign': ('( n -- ) Prepend a minus sign if n is negative', ('number',)),
- '#>': ('( n -- s ) Finish and return the output string', ('number',)),
- '>number': ('( u s -- u2 rest ) Read leading digits in BASE', ('number',)),
- 's>number?': ('( s -- n flag ) Parse an integer in BASE', ('number',)),
- '2@': ('( addr -- a b ) Fetch two consecutive data cells', ('memory',)),
- '2!': ('( a b addr -- ) Store two consecutive data cells', ('memory',)),
- 'rdepth': ('( -- n ) Push return stack depth', ('stack',)),
- 'assert': ('( flag -- ) Throw -256 if the flag is false', ()),
- 'environment?': ('( s -- x true | false ) Query a capability', ()),
- 'cell': ('( -- 1 ) Push the size of a cell in cells', ('memory',)),
- 'align': ('( -- ) Data cells are already aligned', ('memory',)),
- 'aligned': ('( addr -- addr ) Return an aligned cell address', ('memory',)),
- 'dump': ('( addr count -- ) Print consecutive data cells', ('memory',)),
- 'words-in': ('( -- ) List words in a category: words-in <category>', ()),
- 'base': ('( -- addr ) Address of the numeric base (2 through 36)', ('number',)),
- 'decimal': ('( -- ) Set numeric base to 10', ('number',)),
- 'hex': ('( -- ) Set numeric base to 16', ('number',)),
- 'octal': ('( -- ) Set numeric base to 8', ('number',)),
- 'binary': ('( -- ) Set numeric base to 2', ('number',)),
- 'to-base': ('( n base -- s ) Format an integer in the given base', ('number',)),
- 'base-to': ('( s base -- n ) Parse an integer in the given base', ('number',)),
- '.(': ('( -- ) Print text up to ): .( hi)', ()),
- 'ms': ('( n -- ) Wait n milliseconds', ()),
- 'key': ('( -- n ) Wait for one keypress', ('input',)),
- 'accept': ('( -- s ) Read a line of input', ('input',)),
- 'catch': ('( xt -- 0 | code ) Run xt and trap errors', ()),
- 'throw': ('( n -- ) Raise error n unless n is 0', ()),
- 'abort': ('( -- ) Throw -1', ()),
- 'abort"': ('( flag -- ) If true, throw -2 with a message: abort" msg"', ()),
- 'evaluate': ('( s -- ) Run a string as Forth', ('input',)),
- ':noname': ('( -- xt ) Start an anonymous definition', ()),
- 's"': ('( -- s ) String literal: s" text"', ()),
- 'char': ('( -- n ) Code of the next character', ()),
- '[char]': ('( -- n ) Same as char, for definitions', ()),
- '?dup': ('( x -- x x | 0 ) Duplicate only if true', ()),
- '/mod': ('( a b -- rem quot ) Floor division with remainder', ()),
- 'lshift': ('( n u -- n2 ) Shift n left by u bits', ()),
- 'rshift': ('( n u -- n2 ) Shift n right by u bits', ()),
- '0<>': ('( n -- flag ) True if n is not zero', ()),
- 'nl': ('( -- s ) Push a newline string', ()),
- 'sort': ('( list -- list2 ) Sorted copy', ()),
- 'reverse': ('( seq -- seq2 ) Reversed copy of a list or string', ()),
- '?do': ('( limit start -- ) Same as DO in this dialect', ()),
- '>r': ('( a -- ) Move top item onto return stack', ('stack',)),
- 'r>': ('( -- a ) Move top item from return stack to data stack', ('stack',)),
- 'r@': ('( -- a ) Copy top of return stack to data stack', ('stack',)),
- '.': ('( x -- ) Pop and print item followed by a space', ('output',)),
- '.s': ('( -- ) Non-destructively display stack contents', ('output',)),
- 'cr': ('( -- ) Print a newline', ('output',)),
- 'emit': ('( n -- ) Print character for Unicode code point n', ('output',)),
- 'type': ('( s -- ) Print string without trailing space', ('output',)),
- 'typeof': ('( x -- ) Print Python type name of top item', ('output',)),
- 'words': ('( -- ) List all dictionary words in columns', ()),
- 'words-like': ('( -- ) Print words matching substring: words-like <pat>', ()),
- 'help': ('( -- ) Show stack effect & docs: help <word>', ()),
- 'see': ('( -- ) Decompile word definition: see <word>', ()),
- 'status-on': ('( -- ) Enable inverted bottom stack status bar', ()),
- 'status-off': ('( -- ) Disable bottom stack status bar', ()),
- 'marker': ('( -- ) Create rollback checkpoint: marker <name>', ()),
- 'variable': ('( -- ) Declare variable initialized to 0: variable <name>', ('memory',)),
- 'constant': ('( x -- ) Define constant: <val> constant <name>', ()),
- 'value': ('( x -- ) Define mutable value: <val> value <name>', ()),
- 'to': ('( x -- ) Update value: <new> to <name>', ()),
- 'create': ('( -- ) Allocate data-space address: create <name>', ('memory',)),
- 'does>': ('( -- ) Attach runtime action in CREATE ... DOES> builder', ()),
- 'defer': ('( -- ) Declare forward pluggable word: defer <name>', ()),
- 'is': ('( xt -- ) Bind execution token to deferred word: <xt> is <name>', ()),
- 'synonym': ('( -- ) Alias an existing word: synonym <new> <old>', ()),
- "'": ('( -- xt ) Push execution token of <word>', ()),
- "[']": ('( -- xt ) Compile execution token of <word> inside : ... ;', ()),
- 'execute': ('( xt -- ) Invoke execution token on top of stack', ()),
- 'map': ('( list xt -- list2 ) Apply xt to each item in list', ()),
- 'filter': ('( list xt -- list2 ) Keep items where xt leaves truthy value', ()),
- 'each': ('( list xt -- ) Run xt for side effects on each item in list', ()),
- '@': ('( addr -- val ) Fetch from variable name or data-space index', ('memory',)),
- '!': ('( val addr -- ) Store into variable name or data-space index', ('memory',)),
- '+!': ('( n addr -- ) Increment variable or data-space cell by n', ('memory',)),
- '?': ('( addr -- ) Fetch and print variable or data-space cell', ('memory',)),
- ',': ('( x -- ) Append x to data space', ('memory',)),
- 'here': ('( -- addr ) Push next free data-space index', ('memory',)),
- 'allot': ('( n -- ) Reserve n zero-filled cells in data space', ('memory',)),
- '[]': ('( -- list ) Push a new empty Python list', ()),
- 'append': ('( list x -- list ) Append x to list and leave list on stack', ()),
- '{}': ('( -- dict ) Push a new empty Python dict', ()),
- 'get': ('( seq key -- val ) Fetch key/index from dict, list, or str', ()),
- 'set': ('( seq val key -- seq ) Set key/index on dict or list', ()),
- 'slice': ('( seq i j -- sub ) Slice seq[i:j]', ()),
- 'in?': ('( seq item -- flag ) Push True if item is in seq', ()),
- 'range': ('( end start -- list ) Push list(range(start, end))', ()),
- 'split': ('( s sep -- list ) Split string s by separator sep', ()),
- 'join': ('( list sep -- s ) Join list items into string with sep', ()),
- 'replace': ('( s old new -- s2 ) Replace occurrences of old with new', ()),
- 'substr': ('( s i n -- sub ) Slice n characters starting at index i', ()),
- 'format': ('( args tmpl -- s ) Format tmpl using Python str.format', ()),
- 'strip': ('( s -- s2 ) Strip leading and trailing whitespace', ()),
- 'upper': ('( s -- s2 ) Convert string to uppercase', ()),
- 'lower': ('( s -- s2 ) Convert string to lowercase', ()),
- 'include': ('( path -- ) Load and execute a Forth file', ('input',)),
- 'system': ('( cmd -- code ) Run shell command and push exit code', ('system',)),
- 'py-eval': ('( expr -- val ) Evaluate Python expression string', ()),
- 'py-call': ('( a1..an n fn -- [res] ) Call Python function with n args', ()),
- 'page': ('( -- ) Clear terminal screen and reset cursor to top', ()),
- 'bye': ('( -- ) Restore terminal and exit pyforth', ('system',)),
- '+': ('( a b -- a+b ) Add or concatenate', ()),
- '-': ('( a b -- a-b ) Subtract', ()),
- '*': ('( a b -- a*b ) Multiply or repeat', ()),
- '/': ('( a b -- a/b ) Divide, float result', ()),
- '//': ('( a b -- q ) Floor division', ()),
- 'mod': ('( a b -- r ) Remainder', ()),
- '**': ('( a b -- a**b ) Power', ()),
- '=': ('( a b -- f ) Equal', ()),
- '<>': ('( a b -- f ) Not equal', ()),
- '<': ('( a b -- f ) Less than', ()),
- '>': ('( a b -- f ) Greater than', ()),
- '<=': ('( a b -- f ) Less or equal', ()),
- '>=': ('( a b -- f ) Greater or equal', ()),
- '0=': ('( n -- f ) Equals zero', ()),
- '0<': ('( n -- f ) Negative', ()),
- '0>': ('( n -- f ) Positive', ()),
- 'and': ('( a b -- f ) Logical and', ()),
- 'or': ('( a b -- f ) Logical or', ()),
- 'invert': ('( a -- f ) Logical not', ()),
- 'negate': ('( n -- -n ) Change sign', ()),
- 'abs': ('( n -- |n| ) Absolute value', ()),
- 'cell+': ('( a -- a+1 ) Next cell address', ()),
- 'cells': ('( n -- n ) Cells to address units (no change)', ('memory',)),
- 'sqrt': ('( x -- r ) Square root', ()),
- 'exp': ('( x -- r ) e to the power x', ()),
- 'ln': ('( x -- r ) Natural log', ()),
- 'log10': ('( x -- r ) Base 10 log', ()),
- 'sin': ('( rad -- r ) Sine', ()),
- 'cos': ('( rad -- r ) Cosine', ()),
- 'tan': ('( rad -- r ) Tangent', ()),
- 'asin': ('( x -- rad ) Arc sine', ()),
- 'acos': ('( x -- rad ) Arc cosine', ()),
- 'atan': ('( x -- rad ) Arc tangent', ()),
- 'pi': ('( -- x ) Pi', ()),
- 'e': ("( -- x ) Euler's number", ()),
- 'floor': ('( x -- n ) Round down', ()),
- 'ceil': ('( x -- n ) Round up', ()),
- 'round': ('( x -- n ) Round, ties to even', ()),
- 'int': ('( x -- n ) Convert to integer', ()),
- 'float': ('( x -- r ) Convert to float', ()),
- 'str': ('( x -- s ) Convert to string', ()),
- 'len': ('( seq -- n ) Length', ()),
- 'keys': ('( dict -- list ) Dictionary keys', ()),
- 'space': ('( -- ) Print one space', ('output',)),
- 'spaces': ('( n -- ) Print n spaces', ('output',)),
- ':': ('( -- ) name ... ; Start a definition', ()),
- ';': ('( -- ) End a definition', ()),
- '(': ('( -- ) Comment up to )', ()),
- '\\': ('( -- ) Comment to end of line', ()),
- '."': ('( -- ) Print the text up to "', ()),
- 'if': ('( f -- ) if ... else ... then', ()),
- 'else': ('( -- ) Alternative branch of IF', ()),
- 'then': ('( -- ) End of IF', ()),
- 'do': ('( limit start -- ) Loop toward limit, excluding it; equal bounds skip', ()),
- 'loop': ('( -- ) Add 1 to the index and repeat', ()),
- '+loop': ('( step -- ) Step the index and repeat', ()),
- 'i': ('( -- n ) Current loop index', ()),
- 'j': ('( -- n ) Outer loop index', ()),
- 'leave': ('( -- ) Leave the current DO loop', ()),
- 'unloop': ('( -- ) Drop loop index before EXIT', ()),
- 'exit': ('( -- ) Return from the current word', ()),
- 'begin': ('( -- ) Start an until, again or while/repeat loop', ()),
- 'until': ('( f -- ) Repeat until true', ()),
- 'again': ('( -- ) Repeat forever', ()),
- 'while': ('( f -- ) Continue the loop while true', ()),
- 'repeat': ('( -- ) End of BEGIN ... WHILE', ()),
- 'case': ('( x -- ) case ... of ... endof ... endcase', ()),
- 'of': ('( x y -- ) Run branch if y equals the selector', ()),
- 'endof': ('( -- ) End an OF branch', ()),
- 'endcase': ('( -- ) End of CASE', ()),
- 'recurse': ('( -- ) Call the word being defined', ()),
- 'append-file': ('( text path -- ) Append text to a UTF-8 file', ('system',))}
+    # Stack
+    '-rot': ('( a b c -- c a b ) Rotate top item to third place', ('stack',)),
+    '2>r': ('( a b -- ) Move a pair to the return stack', ('stack',)),
+    '2constant': ('( a b "name" -- ) Define a word returning two values', ('stack',)),
+    '2drop': ('( a b -- ) Discard top pair of items', ('stack',)),
+    '2dup': ('( a b -- a b a b ) Duplicate top pair of items', ('stack',)),
+    '2nip': ('( a b c d -- c d ) Drop the lower pair', ('stack',)),
+    '2over': ('( a b c d -- a b c d a b ) Copy second pair to top', ('stack',)),
+    '2r>': ('( -- a b ) Move a pair back', ('stack',)),
+    '2r@': ('( -- a b ) Copy the top return-stack pair', ('stack',)),
+    '2rot': ('( a b c d e f -- c d e f a b ) Rotate three pairs', ('stack',)),
+    '2swap': ('( a b c d -- c d a b ) Swap top two pairs', ('stack',)),
+    '2tuck': ('( a b c d -- c d a b c d ) Copy the upper pair below the lower pair', ('stack',)),
+    '>r': ('( a -- ) Move top item onto return stack', ('stack',)),
+    'clear': ('( ... -- ) Empty the data stack', ('stack',)),
+    'depth': ('( -- n ) Push current stack item count', ('stack',)),
+    'drop': ('( a -- ) Discard top stack item', ('stack',)),
+    'dup': ('( a -- a a ) Duplicate top stack item', ('stack',)),
+    'nip': ('( a b -- b ) Drop second item', ('stack',)),
+    'over': ('( a b -- a b a ) Copy second item to top', ('stack',)),
+    'pick': ('( ... n -- ... x ) Copy n-th item below top', ('stack',)),
+    'r>': ('( -- a ) Move top item from return stack to data stack', ('stack',)),
+    'r@': ('( -- a ) Copy top of return stack to data stack', ('stack',)),
+    'rdepth': ('( -- n ) Push return stack depth', ('stack',)),
+    'roll': ('( ... n -- ... x ) Rotate n-th item below top to top', ('stack',)),
+    'rot': ('( a b c -- b c a ) Rotate top three items', ('stack',)),
+    'swap': ('( a b -- b a ) Swap top two items', ('stack',)),
+    'tuck': ('( a b -- b a b ) Copy top item below second item', ('stack',)),
+
+    # Number
+    '#': ('( u -- u2 ) Append one digit and divide by BASE', ('number',)),
+    '#>': ('( n -- s ) Finish and return the output string', ('number',)),
+    '#s': ('( u -- 0 ) Append all remaining digits', ('number',)),
+    '<#': ('( -- ) Start a numeric output string', ('number',)),
+    '>number': ('( u s -- u2 rest ) Read leading digits in BASE', ('number',)),
+    'base': ('( -- addr ) Address of the numeric base (2 through 36)', ('number',)),
+    'base-to': ('( s base -- n ) Parse an integer in the given base', ('number',)),
+    'binary': ('( -- ) Set numeric base to 2', ('number',)),
+    'decimal': ('( -- ) Set numeric base to 10', ('number',)),
+    'hex': ('( -- ) Set numeric base to 16', ('number',)),
+    'hold': ('( char -- ) Prepend a character to the output string', ('number',)),
+    'octal': ('( -- ) Set numeric base to 8', ('number',)),
+    's>number?': ('( s -- n flag ) Parse an integer in BASE', ('number',)),
+    'sign': ('( n -- ) Prepend a minus sign if n is negative', ('number',)),
+    'to-base': ('( n base -- s ) Format an integer in the given base', ('number',)),
+    'u.': ('( u -- ) Print a nonnegative integer and a space', ('number', 'output')),
+    'u.r': ('( u width -- ) Print a nonnegative integer right-aligned', ('number', 'output')),
+
+    # Memory
+    '!': ('( val addr -- ) Store into variable name or data-space index', ('memory',)),
+    '+!': ('( n addr -- ) Increment variable or data-space cell by n', ('memory',)),
+    ',': ('( x -- ) Append x to data space', ('memory',)),
+    '2!': ('( a b addr -- ) Store two consecutive data cells', ('memory',)),
+    '2@': ('( addr -- a b ) Fetch two consecutive data cells', ('memory',)),
+    '2variable': ('( "name" -- ) Allocate two zeroed cells', ('memory',)),
+    '?': ('( addr -- ) Fetch and print variable or data-space cell', ('memory',)),
+    '@': ('( addr -- val ) Fetch from variable name or data-space index', ('memory',)),
+    'align': ('( -- ) Data cells are already aligned', ('memory',)),
+    'aligned': ('( addr -- addr ) Return an aligned cell address', ('memory',)),
+    'allot': ('( n -- ) Reserve n zero-filled cells in data space', ('memory',)),
+    'bounds': ('( addr n -- limit addr ) Form a cell range for DO', ('memory',)),
+    'cell': ('( -- 1 ) Push the size of a cell in cells', ('memory',)),
+    'cells': ('( n -- n ) Cells to address units (no change)', ('memory',)),
+    'create': ('( -- ) Allocate data-space address: create <name>', ('memory',)),
+    'dump': ('( addr count -- ) Print consecutive data cells', ('memory',)),
+    'erase': ('( addr n -- ) Fill n data-space cells with zero', ('memory',)),
+    'fill': ('( addr n x -- ) Fill n data-space cells with x', ('memory',)),
+    'here': ('( -- addr ) Push next free data-space index', ('memory',)),
+    'move': ('( src dst n -- ) Copy n cells, safely handling overlap', ('memory',)),
+    'off': ('( addr -- ) Store False at an address or variable', ('memory',)),
+    'on': ('( addr -- ) Store True at an address or variable', ('memory',)),
+    'variable': ('( -- ) Declare variable initialized to 0: variable <name>', ('memory',)),
+
+    # String
+    '-leading': ('( s -- s2 ) Remove leading spaces', ('string',)),
+    '-trailing': ('( s -- s2 ) Remove trailing spaces', ('string',)),
+    '/string': ('( s n -- suffix ) Remove n characters from the start', ('string',)),
+    'compare': ('( s1 s2 -- n ) Lexicographic comparison: -1, 0 or 1', ('string',)),
+    'search': ('( s needle -- suffix flag ) Find needle; return matching suffix or original string', ('string',)),
+
+    # Input
+    'accept': ('( -- s ) Read a line of input', ('input',)),
+    'close-file': ('( file -- ior ) Close a file', ('input',)),
+    'create-file': ('( path fam -- file ior ) Create or truncate a UTF-8 text file', ('input',)),
+    'evaluate': ('( s -- ) Run a string as Forth', ('input',)),
+    'include': ('( path -- ) Load and execute a Forth file', ('input',)),
+    'key': ('( -- n ) Wait for one keypress', ('input',)),
+    'open-file': ('( path fam -- file ior ) Open an existing UTF-8 text file', ('input',)),
+    'r/o': ('( -- fam ) Read-only file access mode', ('input',)),
+    'r/w': ('( -- fam ) Read/write file access mode', ('input',)),
+    'read-line': ('( file -- s flag ior ) Read a line without its terminator; flag is false at EOF', ('input',)),
+    'require': ('( path -- ) Include a file only once', ('input',)),
+    'w/o': ('( -- fam ) Write-only file access mode', ('input',)),
+
+    # Output
+    '.': ('( x -- ) Pop and print item followed by a space', ('output',)),
+    '.r': ('( x width -- ) Print right-aligned in the current base', ('output',)),
+    '.s': ('( -- ) Non-destructively display stack contents', ('output',)),
+    'cr': ('( -- ) Print a newline', ('output',)),
+    'emit': ('( n -- ) Print character for Unicode code point n', ('output',)),
+    'space': ('( -- ) Print one space', ('output',)),
+    'spaces': ('( n -- ) Print n spaces', ('output',)),
+    'type': ('( s -- ) Print string without trailing space', ('output',)),
+    'typeof': ('( x -- ) Print Python type name of top item', ('output',)),
+    'write-line': ('( s file -- ior ) Write a line and newline', ('output',)),
+
+    # System
+    '$?': ('( -- n ) Exit status of the last shell command', ('system',)),
+    '(bye)': ('( n -- ) Exit with status n', ('system',)),
+    'append-file': ('( text path -- ) Append text to a UTF-8 file', ('system',)),
+    'arg': ('( n -- s ) Argument n, or an empty string; 0 is the program', ('system',)),
+    'argc': ('( -- n ) Argument count, including the program name', ('system',)),
+    'bye': ('( -- ) Restore terminal and exit pyforth', ('system',)),
+    'ecr': ('( -- ) Newline on standard error', ('system',)),
+    'etype': ('( x -- ) Print to standard error', ('system',)),
+    'getenv': ('( name -- s ) Environment variable, or an empty string', ('system',)),
+    'next-arg': ('( -- s ) Remove and return argument 1, or an empty string', ('system',)),
+    'setenv': ('( value name -- ) Set an environment variable', ('system',)),
+    'sh>': ('( command -- text ) Run a shell command and capture its output', ('system',)),
+    'shift-args': ('( -- ) Remove argument 1', ('system',)),
+    'slurp-file': ('( path -- text ) Read a whole file', ('system',)),
+    'system': ('( cmd -- code ) Run shell command and push exit code', ('system',)),
+    'time&date': ('( -- sec min hour day month year ) Current local time and date', ('system',)),
+    'unsetenv': ('( name -- ) Remove an environment variable', ('system',)),
+    'write-file': ('( text path -- ) Replace a file', ('system',)),
+
+    # Other words and syntax
+    "'": ('( -- xt ) Push execution token of <word>', ()),
+    '(': ('( -- ) Comment up to )', ()),
+    '*': ('( a b -- a*b ) Multiply or repeat', ()),
+    '**': ('( a b -- a**b ) Power', ()),
+    '*/': ('( a b c -- a*b//c ) Scale', ()),
+    '*/mod': ('( a b c -- rem quot ) Scale with remainder', ()),
+    '+': ('( a b -- a+b ) Add or concatenate', ()),
+    '+loop': ('( step -- ) Step the index and repeat', ()),
+    '-': ('( a b -- a-b ) Subtract', ()),
+    '."': ('( -- ) Print the text up to "', ()),
+    '.(': ('( -- ) Print text up to ): .( hi)', ()),
+    '/': ('( a b -- a/b ) Divide, float result', ()),
+    '//': ('( a b -- q ) Floor division', ()),
+    '/mod': ('( a b -- rem quot ) Floor division with remainder', ()),
+    '0<': ('( n -- f ) Negative', ()),
+    '0<>': ('( n -- flag ) True if n is not zero', ()),
+    '0=': ('( n -- f ) Equals zero', ()),
+    '0>': ('( n -- f ) Positive', ()),
+    '1+': ('( n -- n+1 ) Add one', ()),
+    '1-': ('( n -- n-1 ) Subtract one', ()),
+    '2*': ('( n -- 2n ) Double', ()),
+    '2/': ('( n -- n//2 ) Halve, rounding down', ()),
+    ':': ('( -- ) name ... ; Start a definition', ()),
+    ':noname': ('( -- xt ) Start an anonymous definition', ()),
+    ':}': ('( -- ) End a list of locals', ()),
+    ';': ('( -- ) End a definition', ()),
+    ';py': ('( -- ) End and run a py: block (has stack, push, pop, vars)', ()),
+    '<': ('( a b -- f ) Less than', ()),
+    '<=': ('( a b -- f ) Less or equal', ()),
+    '<>': ('( a b -- f ) Not equal', ()),
+    '=': ('( a b -- f ) Equal', ()),
+    '>': ('( a b -- f ) Greater than', ()),
+    '>=': ('( a b -- f ) Greater or equal', ()),
+    '?do': ('( limit start -- ) Same as DO in this dialect', ()),
+    '?dup': ('( x -- x x | 0 ) Duplicate only if true', ()),
+    "[']": ('( -- xt ) Compile execution token of <word> inside : ... ;', ()),
+    '[]': ('( -- list ) Push a new empty Python list', ()),
+    '[char]': ('( -- n ) Same as char, for definitions', ()),
+    '[defined]': ('( "name" -- flag ) Test whether a word is defined at compile time or interpretation', ()),
+    '[undefined]': ('( "name" -- flag ) Inverse of [DEFINED]', ()),
+    '\\': ('( -- ) Comment to end of line', ()),
+    'abort': ('( -- ) Throw -1', ()),
+    'abort"': ('( flag -- ) If true, throw -2 with a message: abort" msg"', ()),
+    'abs': ('( n -- |n| ) Absolute value', ()),
+    'acos': ('( x -- rad ) Arc cosine', ()),
+    'again': ('( -- ) Repeat forever', ()),
+    'and': ('( a b -- f ) Logical and', ()),
+    'append': ('( list x -- list ) Append x to list and leave list on stack', ()),
+    'asin': ('( x -- rad ) Arc sine', ()),
+    'assert': ('( flag -- ) Throw -256 if the flag is false', ()),
+    'atan': ('( x -- rad ) Arc tangent', ()),
+    'atan2': ('( y x -- rad ) Angle of the point (x, y) in radians', ()),
+    'begin': ('( -- ) Start an until, again or while/repeat loop', ()),
+    'bl': ('( -- 32 ) Code of a space', ()),
+    'case': ('( x -- ) case ... of ... endof ... endcase', ()),
+    'catch': ('( xt -- 0 | code ) Run xt and trap errors', ()),
+    'ceil': ('( x -- n ) Round up', ()),
+    'cell+': ('( a -- a+1 ) Next cell address', ()),
+    'char': ('( -- n ) Code of the next character', ()),
+    'constant': ('( x -- ) Define constant: <val> constant <name>', ()),
+    'cos': ('( rad -- r ) Cosine', ()),
+    'defer': ('( -- ) Declare forward pluggable word: defer <name>', ()),
+    'do': ('( limit start -- ) Loop toward limit, excluding it; equal bounds skip', ()),
+    'does>': ('( -- ) Attach runtime action in CREATE ... DOES> builder', ()),
+    'e': ("( -- x ) Euler's number", ()),
+    'each': ('( list xt -- ) Run xt for side effects on each item in list', ()),
+    'else': ('( -- ) Alternative branch of IF', ()),
+    'endcase': ('( -- ) End of CASE', ()),
+    'endof': ('( -- ) End an OF branch', ()),
+    'environment?': ('( s -- x true | false ) Query a capability', ()),
+    'execute': ('( xt -- ) Invoke execution token on top of stack', ()),
+    'exit': ('( -- ) Return from the current word', ()),
+    'exp': ('( x -- r ) e to the power x', ()),
+    'filter': ('( list xt -- list2 ) Keep items where xt leaves truthy value', ()),
+    'float': ('( x -- r ) Convert to float', ()),
+    'floor': ('( x -- n ) Round down', ()),
+    'format': ('( args tmpl -- s ) Format tmpl using Python str.format', ()),
+    'get': ('( seq key -- val ) Fetch key/index from dict, list, or str', ()),
+    'help': ('( -- ) Show stack effect & docs: help <word>', ()),
+    'hypot': ('( x y -- r ) Euclidean length of a two-dimensional vector', ()),
+    'i': ('( -- n ) Current loop index', ()),
+    'if': ('( f -- ) if ... else ... then', ()),
+    'in?': ('( seq item -- flag ) Push True if item is in seq', ()),
+    'int': ('( x -- n ) Convert to integer', ()),
+    'invert': ('( a -- f ) Logical not', ()),
+    'is': ('( xt -- ) Bind execution token to deferred word: <xt> is <name>', ()),
+    'isqrt': ('( n -- r ) Integer square root, rounded down; n must be nonnegative', ()),
+    'j': ('( -- n ) Outer loop index', ()),
+    'join': ('( list sep -- s ) Join list items into string with sep', ()),
+    'keys': ('( dict -- list ) Dictionary keys', ()),
+    'leave': ('( -- ) Leave the current DO loop', ()),
+    'len': ('( seq -- n ) Length', ()),
+    'ln': ('( x -- r ) Natural log', ()),
+    'log10': ('( x -- r ) Base 10 log', ()),
+    'loop': ('( -- ) Add 1 to the index and repeat', ()),
+    'lower': ('( s -- s2 ) Convert string to lowercase', ()),
+    'lshift': ('( n u -- n2 ) Shift n left by u bits', ()),
+    'map': ('( list xt -- list2 ) Apply xt to each item in list', ()),
+    'marker': ('( -- ) Create rollback checkpoint: marker <name>', ()),
+    'max': ('( a b -- max ) Larger of two items', ()),
+    'min': ('( a b -- min ) Smaller of two items', ()),
+    'mod': ('( a b -- r ) Remainder', ()),
+    'ms': ('( n -- ) Wait n milliseconds', ()),
+    'negate': ('( n -- -n ) Change sign', ()),
+    'nl': ('( -- s ) Push a newline string', ()),
+    'of': ('( x y -- ) Run branch if y equals the selector', ()),
+    'or': ('( a b -- f ) Logical or', ()),
+    'page': ('( -- ) Clear terminal screen and reset cursor to top', ()),
+    'pi': ('( -- x ) Pi', ()),
+    'py-call': ('( a1..an n fn -- [res] ) Call Python function with n args', ()),
+    'py-eval': ('( expr -- val ) Evaluate Python expression string', ()),
+    'py:': ('( -- ) Start a Python block; end it with ;py on its own line', ()),
+    'range': ('( end start -- list ) Push list(range(start, end))', ()),
+    'recurse': ('( -- ) Call the word being defined', ()),
+    'repeat': ('( -- ) End of BEGIN ... WHILE', ()),
+    'replace': ('( s old new -- s2 ) Replace occurrences of old with new', ()),
+    'reverse': ('( seq -- seq2 ) Reversed copy of a list or string', ()),
+    'round': ('( x -- n ) Round, ties to even', ()),
+    'rshift': ('( n u -- n2 ) Shift n right by u bits', ()),
+    's"': ('( -- s ) String literal: s" text"', ()),
+    'see': ('( -- ) Decompile word definition: see <word>', ()),
+    'set': ('( seq val key -- seq ) Set key/index on dict or list', ()),
+    'sin': ('( rad -- r ) Sine', ()),
+    'slice': ('( seq i j -- sub ) Slice seq[i:j]', ()),
+    'sort': ('( list -- list2 ) Sorted copy', ()),
+    'split': ('( s sep -- list ) Split string s by separator sep', ()),
+    'sqrt': ('( x -- r ) Square root', ()),
+    'status-off': ('( -- ) Disable bottom stack status bar', ()),
+    'status-on': ('( -- ) Enable inverted bottom stack status bar', ()),
+    'str': ('( x -- s ) Convert to string', ()),
+    'strip': ('( s -- s2 ) Strip leading and trailing whitespace', ()),
+    'substr': ('( s i n -- sub ) Slice n characters starting at index i', ()),
+    'synonym': ('( -- ) Alias an existing word: synonym <new> <old>', ()),
+    'tan': ('( rad -- r ) Tangent', ()),
+    'then': ('( -- ) End of IF', ()),
+    'throw': ('( n -- ) Raise error n unless n is 0', ()),
+    'to': ('( x -- ) Update value: <new> to <name>', ()),
+    'unloop': ('( -- ) Drop loop index before EXIT', ()),
+    'until': ('( f -- ) Repeat until true', ()),
+    'upper': ('( s -- s2 ) Convert string to uppercase', ()),
+    'value': ('( x -- ) Define mutable value: <val> value <name>', ()),
+    'while': ('( f -- ) Continue the loop while true', ()),
+    'words': ('( -- ) List all dictionary words in columns', ()),
+    'words-in': ('( -- ) List words in a category: words-in <category>', ()),
+    'words-like': ('( -- ) Print words matching substring: words-like <pat>', ()),
+    'xor': ('( a b -- x ) Bitwise exclusive or', ()),
+    '{:': ('( ... -- ) {: a b | c -- :} Name local values in a definition', ()),
+    '{}': ('( -- dict ) Push a new empty Python dict', ()),
+}
 
 DOCS = {name: info[0] for name, info in WORD_INFO.items()}
 WORD_GROUPS = {
@@ -619,38 +646,45 @@ class Forth(Terminal):
     """Stack-based Forth interpreter supporting arbitrary Python objects."""
 
     def __init__(self):
+        # Runtime stacks and local values
         self.stack = []
         self.rstack = []
-        self.loops = []  # indexes of the DO loops in the running word
-        self.locals = {}  # local values of the running word
-        self.local_names = set()  # locals of the word being compiled
-        self.required = {}  # files already loaded, for REQUIRE
-        self.status = 0  # exit status of the last shell command
-        self.compiling = False
-        self.current_word = None
-        self.current_def = []
-        self.pending_tokens = []
-        self.py_lines = None  # lines of an open py: block
-        self.py_env = {"__builtins__": __builtins__, "math": math, "os": os}
-        self.new_name = None  # name for the running defining word
-        self.last_addr = None
-        self.word_sources = {}
-        self.synonyms = {}  # new name -> (original name, word)
-        self.defers = {}    # deferred name -> target callable
+        self.loops = []
+        self.locals = {}
         self.vars = {'base': 10}
         self.values = {}
         self.data_space = []
-        self.source_dirs = []  # Resolve includes relative to their source.
-        self.args = ['pyforth']  # program name, then script arguments
-        self.number_buffer = None  # Active pictured numeric output.
-        self.status_enabled = True
-        self._bar_row = None
-        self._midline = False
+
+        # Compiler and input state
+        self.compiling = False
+        self.current_word = None
+        self.current_def = []
+        self.local_names = set()
+        self.pending_tokens = []
+        self.py_lines = None
+        self.new_name = None
+        self.last_addr = None
+        self.source_dirs = []
+        self.required = {}
+
+        # Dictionary metadata and control flow
+        self.word_sources = {}
+        self.synonyms = {}
+        self.defers = {}
         self.control = {
             'if': self._exec_if, 'case': self._exec_case,
             'do': self._exec_do, '?do': self._exec_do,
             'begin': self._exec_begin,
         }
+
+        # Python, I/O and terminal state
+        self.py_env = {"__builtins__": __builtins__, "math": math, "os": os}
+        self.args = ['pyforth']
+        self.status = 0
+        self.number_buffer = None
+        self.status_enabled = True
+        self._bar_row = None
+        self._midline = False
         self._init_words()
 
     def _init_words(self):
@@ -1532,12 +1566,7 @@ class Forth(Terminal):
     def tokenize(self, line):
         """Split a line into tokens, keeping strings and dropping comments."""
         # Match quoted text and comments before ordinary words.
-        pattern = (
-            r'(?<!\S)(?i:\.|s|abort)"[^"]*"'
-            r'|(?<!\S)\.\([^)]*\)|"[^"]*"'
-            r'|(?<!\S)\(\s[^)]*\)|(?<!\S)\\.*|\S+'
-        )
-        tokens = [t for t in re.findall(pattern, line)
+        tokens = [t for t in TOKEN_PATTERN.findall(line)
                   if not t.startswith(('\\', '( '))]
         if '(' in tokens:
             raise SyntaxError("Unclosed '(' comment")
@@ -1715,7 +1744,12 @@ class Forth(Terminal):
         elif tok == "[']":
             if i >= len(tokens):
                 raise SyntaxError("Missing name after [']")
-            self.current_def += ["'", tokens[i]]
+            name = tokens[i].lower()
+            if name not in self.words:
+                raise NameError(f"Undefined word: {name}")
+            word = self.words[name]
+            self.current_def.append(
+                _Ref(f"{raw} {tokens[i]}", lambda: self.push(word)))
             i += 1
         else:
             item = raw
