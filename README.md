@@ -17,6 +17,7 @@ I hope you enjoy exploring it.
 - [Author Preface](#author-preface)
 - [Overview](#overview)
 - [Requirements](#requirements)
+- [Installation](#installation)
 - [Quick start](#quick-start)
 - [Command-line usage](#command-line-usage)
 - [Stack notation](#stack-notation)
@@ -54,6 +55,25 @@ use a Linux environment such as WSL. Shell shortcuts such as `ls` and `pwd`
 also expect Unix commands.
 
 The interpreter uses the Python standard library. No third-party packages are required.
+
+## Installation
+
+Only `pyforth.py` is required to run PyForth with Python 3.9 or newer on a
+supported Unix-like system. Copy it to any directory and run
+
+~~~sh
+python3 pyforth.py
+~~~
+
+For the full bundled experience, I recommend keeping `pyforth.conf` and
+`stdlib.fs` beside `pyforth.py`. The configuration loads the standard library
+and adds convenience aliases. Without these files, the interpreter starts
+with its built-in words. Examples that use library words such as `sq` or
+`average` need the library loaded.
+
+All other files in the PyForth directory are optional for running the
+interpreter. The README, PDFs, documentation tools, tests and example scripts
+are provided for reference and development.
 
 ## Quick start
 
@@ -339,7 +359,7 @@ This prints `25`. The `pyforth.py` executable must be on your `PATH`, and the bu
 
 ## Startup configuration
 
-At startup, PyForth loads `pyforth.conf` beside the interpreter, followed by `~/.config/pyforth.conf` if present. Both files are optional and contain Forth source.
+At startup, PyForth loads `pyforth.conf` beside the interpreter, followed by `~/.config/pyforth.conf` if present. Both files are optional and contain Forth source. PyForth can run without either file.
 
 The bundled configuration loads `stdlib.fs` and defines convenience aliases. Keep `stdlib.fs` beside `pyforth.conf`. Relative `include` and `require` paths are resolved from the including source file. `require` loads a file only once.
 
