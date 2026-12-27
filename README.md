@@ -248,12 +248,12 @@ This prints `5`. On an error, `catch` restores the stack entries. Changes to mut
 | [pyforth.conf](pyforth.conf) | Bundled startup configuration |
 | [examples.fs](examples.fs) | Runnable examples and assertions |
 | [test_pyforth.py](test_pyforth.py) | Unit and example tests |
-| [pyforth-cheat-sheet.pdf](pyforth-cheat-sheet.pdf) | Detailed PyForth quick reference |
+| [pyforth-cheat-sheet.pdf](pyforth-cheat-sheet.pdf) | Detailed PyForth quick reference with linked contents and an alphabetical word index |
 | `pyforth-examples.pdf` | Generated PDF examples, created on demand |
 | `pyforth-examples.html` | Generated HTML examples, created on demand |
 | [generate_examples.py](generate_examples.py) | Regenerates the example references |
 | [docs/cheat-sheet.qdf](docs/cheat-sheet.qdf) | Editable cheat-sheet PDF source in QDF format |
-| [docs/build_cheat_sheet.py](docs/build_cheat_sheet.py) | Builds the cheat sheet and its bookmarks |
+| [docs/build_cheat_sheet.py](docs/build_cheat_sheet.py) | Builds the cheat sheet, bookmarks and contents links |
 
 ## Testing and development
 
@@ -285,4 +285,4 @@ Edit `docs/cheat-sheet.qdf` in a text editor, then run
 python3 docs/build_cheat_sheet.py
 ```
 
-The QDF file contains PDF drawing commands. Text appears in `(text) Tj` expressions, and coordinates use points measured from the bottom-left of the page. Escape literal parentheses and backslashes inside PDF strings. The build script repairs offsets and adds the bookmarks listed in `BOOKMARKS`. To preview without replacing the checked-in PDF, pass `--output /path/to/preview.pdf`.
+The QDF file contains PDF drawing commands. Text appears in `(text) Tj` expressions, and coordinates use points measured from the bottom-left of the page. Escape literal parentheses and backslashes inside PDF strings. The build script repairs offsets and adds the bookmarks listed in `BOOKMARKS` and the contents links listed in `CONTENTS_PAGES`. Update the contents, word index and page references in the QDF source when changing the page layout. To preview without replacing the checked-in PDF, pass `--output /path/to/preview.pdf`.

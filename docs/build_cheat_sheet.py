@@ -12,6 +12,7 @@ import tempfile
 
 BOOKMARKS = [
     'Getting started',
+    'Contents',
     'Values and bases',
     'Arithmetic and logic',
     'Comparison and stacks',
@@ -30,7 +31,15 @@ BOOKMARKS = [
     'Script arguments',
     'Environment variables',
     'Differences from Gforth',
+    'Additional library and REPL words',
+    'Word index (1 of 3)',
+    'Word index (2 of 3)',
+    'Word index (3 of 3)',
 ]
+
+
+# Contents rows, in the same order and spacing as the QDF contents page.
+CONTENTS_PAGES = [1, *range(3, 23)]
 
 
 def add_bookmarks(source):
@@ -61,9 +70,20 @@ def add_bookmarks(source):
             f'{number} 0 obj\n<< /Title ({title}) /Parent {root} 0 R '
             f'{links}/Dest [{page} 0 R /Fit] >>\nendobj\n'
         )
+    first_link = root + len(page_ids) + 1
+    links = ' '.join(f'{first_link+i} 0 R' for i in range(len(CONTENTS_PAGES)))
+    page_header = f'{page_ids[1]} 0 obj\n<<'.encode()
+    source = source.replace(page_header, page_header + f' /Annots [{links}]'.encode(), 1)
+    for i, destination in enumerate(CONTENTS_PAGES):
+        y = 656 - 27 * i
+        objects.append(
+            f'{first_link+i} 0 obj\n<< /Type /Annot /Subtype /Link '
+            f'/Rect [36 {y-9} 576 {y+15}] /Border [0 0 0] '
+            f'/Dest [{page_ids[destination-1]} 0 R /Fit] >>\nendobj\n'
+        )
     xref = source.index(b'\nxref\n')
     source = source[:xref] + b'\n' + ''.join(objects).encode() + source[xref:]
-    return re.sub(rb'/Size \d+', f'/Size {root+len(page_ids)+1}'.encode(), source)
+    return re.sub(rb'/Size \d+', f'/Size {first_link+len(CONTENTS_PAGES)}'.encode(), source)
 
 
 def build(output):

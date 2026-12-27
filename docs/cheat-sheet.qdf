@@ -13,7 +13,7 @@ endobj
 %% Original object ID: 2 0
 2 0 obj
 <<
-  /Count 19
+  /Count 24
   /Kids [
     3 0 R
     4 0 R
@@ -34,6 +34,11 @@ endobj
     19 0 R
     20 0 R
     21 0 R
+    22 0 R
+    23 0 R
+    24 0 R
+    25 0 R
+    26 0 R
   ]
   /Type /Pages
 >>
@@ -43,7 +48,7 @@ endobj
 %% Original object ID: 3 0
 3 0 obj
 <<
-  /Contents 22 0 R
+  /Contents 27 0 R
   /MediaBox [
     0
     0
@@ -53,13 +58,13 @@ endobj
   /Parent 2 0 R
   /Resources <<
     /Font <<
-      /B 24 0 R
-      /C 25 0 R
-      /F1 26 0 R
-      /F1-0 27 0 R
-      /F1-1 28 0 R
-      /F1-2 29 0 R
-      /H 30 0 R
+      /B 29 0 R
+      /C 30 0 R
+      /F1 31 0 R
+      /F1-0 32 0 R
+      /F1-1 33 0 R
+      /F1-2 34 0 R
+      /H 35 0 R
     >>
     /ProcSet [
       /ImageB
@@ -77,7 +82,7 @@ endobj
 %% Original object ID: 4 0
 4 0 obj
 <<
-  /Contents 31 0 R
+  /Contents 36 0 R
   /MediaBox [
     0
     0
@@ -87,9 +92,9 @@ endobj
   /Parent 2 0 R
   /Resources <<
     /Font <<
-      /B 24 0 R
-      /C 25 0 R
-      /H 30 0 R
+      /B 38 0 R
+      /C 39 0 R
+      /H 40 0 R
     >>
   >>
   /Type /Page
@@ -100,7 +105,7 @@ endobj
 %% Original object ID: 5 0
 5 0 obj
 <<
-  /Contents 33 0 R
+  /Contents 41 0 R
   /MediaBox [
     0
     0
@@ -110,9 +115,9 @@ endobj
   /Parent 2 0 R
   /Resources <<
     /Font <<
-      /B 24 0 R
-      /C 25 0 R
-      /H 30 0 R
+      /B 29 0 R
+      /C 30 0 R
+      /H 35 0 R
     >>
   >>
   /Type /Page
@@ -122,84 +127,6 @@ endobj
 %% Page 4
 %% Original object ID: 6 0
 6 0 obj
-<<
-  /Contents 35 0 R
-  /MediaBox [
-    0
-    0
-    612
-    792
-  ]
-  /Parent 2 0 R
-  /Resources <<
-    /Font <<
-      /B 24 0 R
-      /C 25 0 R
-      /H 30 0 R
-    >>
-  >>
-  /Type /Page
->>
-endobj
-
-%% Page 5
-%% Original object ID: 7 0
-7 0 obj
-<<
-  /Contents 37 0 R
-  /MediaBox [
-    0
-    0
-    612
-    792
-  ]
-  /Parent 2 0 R
-  /Resources <<
-    /Font <<
-      /B 24 0 R
-      /C 25 0 R
-      /H 30 0 R
-    >>
-  >>
-  /Type /Page
->>
-endobj
-
-%% Page 6
-%% Original object ID: 8 0
-8 0 obj
-<<
-  /Contents 39 0 R
-  /MediaBox [
-    0
-    0
-    612
-    792
-  ]
-  /Parent 2 0 R
-  /Resources <<
-    /Font <<
-      /B 24 0 R
-      /C 25 0 R
-      /F1 41 0 R
-      /F1-0 42 0 R
-      /H 30 0 R
-    >>
-    /ProcSet [
-      /ImageB
-      /ImageC
-      /ImageI
-      /PDF
-      /Text
-    ]
-  >>
-  /Type /Page
->>
-endobj
-
-%% Page 7
-%% Original object ID: 9 0
-9 0 obj
 <<
   /Contents 43 0 R
   /MediaBox [
@@ -211,18 +138,18 @@ endobj
   /Parent 2 0 R
   /Resources <<
     /Font <<
-      /B 24 0 R
-      /C 25 0 R
-      /H 30 0 R
+      /B 29 0 R
+      /C 30 0 R
+      /H 35 0 R
     >>
   >>
   /Type /Page
 >>
 endobj
 
-%% Page 8
-%% Original object ID: 10 0
-10 0 obj
+%% Page 5
+%% Original object ID: 7 0
+7 0 obj
 <<
   /Contents 45 0 R
   /MediaBox [
@@ -234,18 +161,18 @@ endobj
   /Parent 2 0 R
   /Resources <<
     /Font <<
-      /B 24 0 R
-      /C 25 0 R
-      /H 30 0 R
+      /B 29 0 R
+      /C 30 0 R
+      /H 35 0 R
     >>
   >>
   /Type /Page
 >>
 endobj
 
-%% Page 9
-%% Original object ID: 11 0
-11 0 obj
+%% Page 6
+%% Original object ID: 8 0
+8 0 obj
 <<
   /Contents 47 0 R
   /MediaBox [
@@ -257,18 +184,18 @@ endobj
   /Parent 2 0 R
   /Resources <<
     /Font <<
-      /B 24 0 R
-      /C 25 0 R
-      /H 30 0 R
+      /B 29 0 R
+      /C 30 0 R
+      /H 35 0 R
     >>
   >>
   /Type /Page
 >>
 endobj
 
-%% Page 10
-%% Original object ID: 12 0
-12 0 obj
+%% Page 7
+%% Original object ID: 9 0
+9 0 obj
 <<
   /Contents 49 0 R
   /MediaBox [
@@ -280,10 +207,11 @@ endobj
   /Parent 2 0 R
   /Resources <<
     /Font <<
-      /B 24 0 R
-      /C 25 0 R
+      /B 29 0 R
+      /C 30 0 R
       /F1 51 0 R
-      /H 30 0 R
+      /F1-0 52 0 R
+      /H 35 0 R
     >>
     /ProcSet [
       /ImageB
@@ -297,11 +225,11 @@ endobj
 >>
 endobj
 
-%% Page 11
-%% Original object ID: 13 0
-13 0 obj
+%% Page 8
+%% Original object ID: 10 0
+10 0 obj
 <<
-  /Contents 52 0 R
+  /Contents 53 0 R
   /MediaBox [
     0
     0
@@ -311,20 +239,20 @@ endobj
   /Parent 2 0 R
   /Resources <<
     /Font <<
-      /B 24 0 R
-      /C 25 0 R
-      /H 30 0 R
+      /B 29 0 R
+      /C 30 0 R
+      /H 35 0 R
     >>
   >>
   /Type /Page
 >>
 endobj
 
-%% Page 12
-%% Original object ID: 14 0
-14 0 obj
+%% Page 9
+%% Original object ID: 11 0
+11 0 obj
 <<
-  /Contents 54 0 R
+  /Contents 55 0 R
   /MediaBox [
     0
     0
@@ -333,25 +261,19 @@ endobj
   ]
   /Parent 2 0 R
   /Resources <<
-    /Font 56 0 R
-    /ProcSet [
-      /PDF
-      /Text
-      /ImageB
-      /ImageC
-      /ImageI
-    ]
-  >>
-  /Rotate 0
-  /Trans <<
+    /Font <<
+      /B 29 0 R
+      /C 30 0 R
+      /H 35 0 R
+    >>
   >>
   /Type /Page
 >>
 endobj
 
-%% Page 13
-%% Original object ID: 15 0
-15 0 obj
+%% Page 10
+%% Original object ID: 12 0
+12 0 obj
 <<
   /Contents 57 0 R
   /MediaBox [
@@ -362,7 +284,84 @@ endobj
   ]
   /Parent 2 0 R
   /Resources <<
-    /Font 59 0 R
+    /Font <<
+      /B 29 0 R
+      /C 30 0 R
+      /H 35 0 R
+    >>
+  >>
+  /Type /Page
+>>
+endobj
+
+%% Page 11
+%% Original object ID: 13 0
+13 0 obj
+<<
+  /Contents 59 0 R
+  /MediaBox [
+    0
+    0
+    612
+    792
+  ]
+  /Parent 2 0 R
+  /Resources <<
+    /Font <<
+      /B 29 0 R
+      /C 30 0 R
+      /F1 61 0 R
+      /H 35 0 R
+    >>
+    /ProcSet [
+      /ImageB
+      /ImageC
+      /ImageI
+      /PDF
+      /Text
+    ]
+  >>
+  /Type /Page
+>>
+endobj
+
+%% Page 12
+%% Original object ID: 14 0
+14 0 obj
+<<
+  /Contents 62 0 R
+  /MediaBox [
+    0
+    0
+    612
+    792
+  ]
+  /Parent 2 0 R
+  /Resources <<
+    /Font <<
+      /B 29 0 R
+      /C 30 0 R
+      /H 35 0 R
+    >>
+  >>
+  /Type /Page
+>>
+endobj
+
+%% Page 13
+%% Original object ID: 15 0
+15 0 obj
+<<
+  /Contents 64 0 R
+  /MediaBox [
+    0
+    0
+    612
+    792
+  ]
+  /Parent 2 0 R
+  /Resources <<
+    /Font 66 0 R
     /ProcSet [
       /PDF
       /Text
@@ -382,7 +381,7 @@ endobj
 %% Original object ID: 16 0
 16 0 obj
 <<
-  /Contents 60 0 R
+  /Contents 67 0 R
   /MediaBox [
     0
     0
@@ -391,11 +390,17 @@ endobj
   ]
   /Parent 2 0 R
   /Resources <<
-    /Font <<
-      /B 62 0 R
-      /C 63 0 R
-      /H 64 0 R
-    >>
+    /Font 69 0 R
+    /ProcSet [
+      /PDF
+      /Text
+      /ImageB
+      /ImageC
+      /ImageI
+    ]
+  >>
+  /Rotate 0
+  /Trans <<
   >>
   /Type /Page
 >>
@@ -405,7 +410,7 @@ endobj
 %% Original object ID: 17 0
 17 0 obj
 <<
-  /Contents 65 0 R
+  /Contents 70 0 R
   /MediaBox [
     0
     0
@@ -415,9 +420,9 @@ endobj
   /Parent 2 0 R
   /Resources <<
     /Font <<
-      /B 62 0 R
-      /C 63 0 R
-      /H 64 0 R
+      /B 72 0 R
+      /C 73 0 R
+      /H 74 0 R
     >>
   >>
   /Type /Page
@@ -428,7 +433,7 @@ endobj
 %% Original object ID: 18 0
 18 0 obj
 <<
-  /Contents 67 0 R
+  /Contents 75 0 R
   /MediaBox [
     0
     0
@@ -438,9 +443,9 @@ endobj
   /Parent 2 0 R
   /Resources <<
     /Font <<
-      /B 62 0 R
-      /C 63 0 R
-      /H 64 0 R
+      /B 72 0 R
+      /C 73 0 R
+      /H 74 0 R
     >>
   >>
   /Type /Page
@@ -451,7 +456,7 @@ endobj
 %% Original object ID: 19 0
 19 0 obj
 <<
-  /Contents 69 0 R
+  /Contents 77 0 R
   /MediaBox [
     0
     0
@@ -461,9 +466,9 @@ endobj
   /Parent 2 0 R
   /Resources <<
     /Font <<
-      /B 71 0 R
-      /C 72 0 R
-      /H 73 0 R
+      /B 72 0 R
+      /C 73 0 R
+      /H 74 0 R
     >>
   >>
   /Type /Page
@@ -474,7 +479,7 @@ endobj
 %% Original object ID: 20 0
 20 0 obj
 <<
-  /Contents 74 0 R
+  /Contents 79 0 R
   /MediaBox [
     0
     0
@@ -484,9 +489,9 @@ endobj
   /Parent 2 0 R
   /Resources <<
     /Font <<
-      /B 71 0 R
-      /C 72 0 R
-      /H 73 0 R
+      /B 81 0 R
+      /C 82 0 R
+      /H 83 0 R
     >>
   >>
   /Type /Page
@@ -497,7 +502,7 @@ endobj
 %% Original object ID: 21 0
 21 0 obj
 <<
-  /Contents 76 0 R
+  /Contents 84 0 R
   /MediaBox [
     0
     0
@@ -507,9 +512,124 @@ endobj
   /Parent 2 0 R
   /Resources <<
     /Font <<
-      /B 71 0 R
-      /C 72 0 R
-      /H 73 0 R
+      /B 81 0 R
+      /C 82 0 R
+      /H 83 0 R
+    >>
+  >>
+  /Type /Page
+>>
+endobj
+
+%% Page 20
+%% Original object ID: 22 0
+22 0 obj
+<<
+  /Contents 86 0 R
+  /MediaBox [
+    0
+    0
+    612
+    792
+  ]
+  /Parent 2 0 R
+  /Resources <<
+    /Font <<
+      /B 81 0 R
+      /C 82 0 R
+      /H 83 0 R
+    >>
+  >>
+  /Type /Page
+>>
+endobj
+
+%% Page 21
+%% Original object ID: 23 0
+23 0 obj
+<<
+  /Contents 88 0 R
+  /MediaBox [
+    0
+    0
+    612
+    792
+  ]
+  /Parent 2 0 R
+  /Resources <<
+    /Font <<
+      /B 38 0 R
+      /C 39 0 R
+      /H 40 0 R
+    >>
+  >>
+  /Type /Page
+>>
+endobj
+
+%% Page 22
+%% Original object ID: 24 0
+24 0 obj
+<<
+  /Contents 90 0 R
+  /MediaBox [
+    0
+    0
+    612
+    792
+  ]
+  /Parent 2 0 R
+  /Resources <<
+    /Font <<
+      /B 38 0 R
+      /C 39 0 R
+      /H 40 0 R
+    >>
+  >>
+  /Type /Page
+>>
+endobj
+
+%% Page 23
+%% Original object ID: 25 0
+25 0 obj
+<<
+  /Contents 92 0 R
+  /MediaBox [
+    0
+    0
+    612
+    792
+  ]
+  /Parent 2 0 R
+  /Resources <<
+    /Font <<
+      /B 38 0 R
+      /C 39 0 R
+      /H 40 0 R
+    >>
+  >>
+  /Type /Page
+>>
+endobj
+
+%% Page 24
+%% Original object ID: 26 0
+26 0 obj
+<<
+  /Contents 94 0 R
+  /MediaBox [
+    0
+    0
+    612
+    792
+  ]
+  /Parent 2 0 R
+  /Resources <<
+    /Font <<
+      /B 38 0 R
+      /C 39 0 R
+      /H 40 0 R
     >>
   >>
   /Type /Page
@@ -517,10 +637,10 @@ endobj
 endobj
 
 %% Contents for page 1
-%% Original object ID: 22 0
-22 0 obj
+%% Original object ID: 27 0
+27 0 obj
 <<
-  /Length 23 0 R
+  /Length 28 0 R
 >>
 stream
 q
@@ -623,26 +743,24 @@ BT /B 9.5 Tf 0.1 0.2 0.33 rg 1 0 0 1 42 188 Tm (page) Tj ET
 BT /C 9.5 Tf 0.12 0.17 0.22 rg 1 0 0 1 187 188 Tm (page) Tj ET
 BT /C 9.5 Tf 0.32 0.38 0.45 rg 1 0 0 1 462 188 Tm (Clear screen) Tj ET
 0.85 0.88 0.90 RG 0.4 w 36 180 m 576 180 l S
-BT /B 14 Tf 0.1 0.2 0.33 rg 1 0 0 1 36 150 Tm (Topic guide) Tj ET
-BT /H 10 Tf 0.13 0.18 0.24 rg 1 0 0 1 36 130 Tm (2  Values and bases     3  Arithmetic and logic) Tj ET
-BT /H 10 Tf 0.13 0.18 0.24 rg 1 0 0 1 36 114 Tm (4  Stacks     5  Numeric output     6  Definitions) Tj ET
-BT /H 10 Tf 0.13 0.18 0.24 rg 1 0 0 1 36 98 Tm (7  Control flow     8  Memory     9  Strings     10  Errors, files and Python) Tj ET
-BT /H 10 Tf 0.13 0.18 0.24 rg 1 0 0 1 36 82 Tm (11  Library     12  Arguments and environment     13  Scripting and locals     14-19  More topics) Tj ET
+BT /B 14 Tf 0.1 0.2 0.33 rg 1 0 0 1 36 150 Tm (Navigation) Tj ET
+BT /H 10 Tf 0.13 0.18 0.24 rg 1 0 0 1 36 130 Tm (2  Contents     22-24  Alphabetical word index) Tj ET
+BT /H 10 Tf 0.13 0.18 0.24 rg 1 0 0 1 36 112 Tm (Use the PDF bookmarks to jump directly to a topic.) Tj ET
 BT /H 9 Tf 0.3 0.3 0.3 rg 1 0 0 1 42 66 Tm (pyforth.py runs on its own. Only --test needs test_pyforth.py beside it.) Tj ET
 BT /H 9 Tf 0.3 0.3 0.3 rg 1 0 0 1 42 52 Tm (Startup: pyforth.conf beside pyforth.py, then ~/.config/pyforth.conf. Both optional.) Tj ET
 0.92 0.95 0.97 rg 36 33 540 0.6 re f
 BT /H 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 36 19 Tm (Blue results show stack values. Other results are printed or described.) Tj ET
-BT /B 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 544 19 Tm (1 / 19) Tj ET
+BT /B 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 544 19 Tm (1 / 24) Tj ET
 Q
 endstream
 endobj
 
-23 0 obj
-6916
+28 0 obj
+6628
 endobj
 
-%% Original object ID: 23 0
-24 0 obj
+%% Original object ID: 28 0
+29 0 obj
 <<
   /BaseFont /Helvetica-Bold
   /Encoding /WinAnsiEncoding
@@ -651,8 +769,8 @@ endobj
 >>
 endobj
 
-%% Original object ID: 24 0
-25 0 obj
+%% Original object ID: 29 0
+30 0 obj
 <<
   /BaseFont /Courier
   /Encoding /WinAnsiEncoding
@@ -661,8 +779,8 @@ endobj
 >>
 endobj
 
-%% Original object ID: 25 0
-26 0 obj
+%% Original object ID: 30 0
+31 0 obj
 <<
   /BaseFont /Helvetica
   /Encoding /WinAnsiEncoding
@@ -672,8 +790,8 @@ endobj
 >>
 endobj
 
-%% Original object ID: 26 0
-27 0 obj
+%% Original object ID: 31 0
+32 0 obj
 <<
   /BaseFont /Helvetica
   /Encoding /WinAnsiEncoding
@@ -683,8 +801,8 @@ endobj
 >>
 endobj
 
-%% Original object ID: 27 0
-28 0 obj
+%% Original object ID: 32 0
+33 0 obj
 <<
   /BaseFont /Helvetica
   /Encoding /WinAnsiEncoding
@@ -694,8 +812,8 @@ endobj
 >>
 endobj
 
-%% Original object ID: 28 0
-29 0 obj
+%% Original object ID: 33 0
+34 0 obj
 <<
   /BaseFont /Helvetica
   /Encoding /WinAnsiEncoding
@@ -705,8 +823,8 @@ endobj
 >>
 endobj
 
-%% Original object ID: 29 0
-30 0 obj
+%% Original object ID: 34 0
+35 0 obj
 <<
   /BaseFont /Helvetica
   /Encoding /WinAnsiEncoding
@@ -716,10 +834,121 @@ endobj
 endobj
 
 %% Contents for page 2
-%% Original object ID: 30 0
-31 0 obj
+%% Original object ID: 35 0
+36 0 obj
 <<
-  /Length 32 0 R
+  /Length 37 0 R
+>>
+stream
+0.1 0.2 0.33 rg 0 738 612 54 re f
+BT /B 10 Tf 0.8 0.88 0.96 rg 1 0 0 1 36 767 Tm (PYFORTH  /  QUICK REFERENCE) Tj ET
+BT /B 22 Tf 0.1 0.2 0.33 rg 1 0 0 1 36 716 Tm (Contents) Tj ET
+BT /H 11 Tf 0.17 0.22 0.28 rg 1 0 0 1 36 687 Tm (Topics and reference pages) Tj ET
+BT /H 12 Tf 0.17 0.22 0.28 rg 1 0 0 1 42 656 Tm (Getting started) Tj ET
+BT /B 11 Tf 0.1 0.2 0.33 rg 1 0 0 1 540 656 Tm (1) Tj ET
+0.85 0.88 0.90 RG 0.4 w 36 647 m 576 647 l S
+BT /H 12 Tf 0.17 0.22 0.28 rg 1 0 0 1 42 629 Tm (Values and bases) Tj ET
+BT /B 11 Tf 0.1 0.2 0.33 rg 1 0 0 1 540 629 Tm (3) Tj ET
+0.85 0.88 0.90 RG 0.4 w 36 620 m 576 620 l S
+BT /H 12 Tf 0.17 0.22 0.28 rg 1 0 0 1 42 602 Tm (Arithmetic and logic) Tj ET
+BT /B 11 Tf 0.1 0.2 0.33 rg 1 0 0 1 540 602 Tm (4) Tj ET
+0.85 0.88 0.90 RG 0.4 w 36 593 m 576 593 l S
+BT /H 12 Tf 0.17 0.22 0.28 rg 1 0 0 1 42 575 Tm (Comparison and stacks) Tj ET
+BT /B 11 Tf 0.1 0.2 0.33 rg 1 0 0 1 540 575 Tm (5) Tj ET
+0.85 0.88 0.90 RG 0.4 w 36 566 m 576 566 l S
+BT /H 12 Tf 0.17 0.22 0.28 rg 1 0 0 1 42 548 Tm (Output and number conversion) Tj ET
+BT /B 11 Tf 0.1 0.2 0.33 rg 1 0 0 1 540 548 Tm (6) Tj ET
+0.85 0.88 0.90 RG 0.4 w 36 539 m 576 539 l S
+BT /H 12 Tf 0.17 0.22 0.28 rg 1 0 0 1 42 521 Tm (Definitions and names) Tj ET
+BT /B 11 Tf 0.1 0.2 0.33 rg 1 0 0 1 540 521 Tm (7) Tj ET
+0.85 0.88 0.90 RG 0.4 w 36 512 m 576 512 l S
+BT /H 12 Tf 0.17 0.22 0.28 rg 1 0 0 1 42 494 Tm (Control flow) Tj ET
+BT /B 11 Tf 0.1 0.2 0.33 rg 1 0 0 1 540 494 Tm (8) Tj ET
+0.85 0.88 0.90 RG 0.4 w 36 485 m 576 485 l S
+BT /H 12 Tf 0.17 0.22 0.28 rg 1 0 0 1 42 467 Tm (Memory and collections) Tj ET
+BT /B 11 Tf 0.1 0.2 0.33 rg 1 0 0 1 540 467 Tm (9) Tj ET
+0.85 0.88 0.90 RG 0.4 w 36 458 m 576 458 l S
+BT /H 12 Tf 0.17 0.22 0.28 rg 1 0 0 1 42 440 Tm (Strings and higher-order words) Tj ET
+BT /B 11 Tf 0.1 0.2 0.33 rg 1 0 0 1 540 440 Tm (10) Tj ET
+0.85 0.88 0.90 RG 0.4 w 36 431 m 576 431 l S
+BT /H 12 Tf 0.17 0.22 0.28 rg 1 0 0 1 42 413 Tm (Errors, files and Python) Tj ET
+BT /B 11 Tf 0.1 0.2 0.33 rg 1 0 0 1 540 413 Tm (11) Tj ET
+0.85 0.88 0.90 RG 0.4 w 36 404 m 576 404 l S
+BT /H 12 Tf 0.17 0.22 0.28 rg 1 0 0 1 42 386 Tm (Reference and library) Tj ET
+BT /B 11 Tf 0.1 0.2 0.33 rg 1 0 0 1 540 386 Tm (12) Tj ET
+0.85 0.88 0.90 RG 0.4 w 36 377 m 576 377 l S
+BT /H 12 Tf 0.17 0.22 0.28 rg 1 0 0 1 42 359 Tm (Arguments and environment) Tj ET
+BT /B 11 Tf 0.1 0.2 0.33 rg 1 0 0 1 540 359 Tm (13) Tj ET
+0.85 0.88 0.90 RG 0.4 w 36 350 m 576 350 l S
+BT /H 12 Tf 0.17 0.22 0.28 rg 1 0 0 1 42 332 Tm (Scripting and locals) Tj ET
+BT /B 11 Tf 0.1 0.2 0.33 rg 1 0 0 1 540 332 Tm (14) Tj ET
+0.85 0.88 0.90 RG 0.4 w 36 323 m 576 323 l S
+BT /H 12 Tf 0.17 0.22 0.28 rg 1 0 0 1 42 305 Tm (Stack and memory additions) Tj ET
+BT /B 11 Tf 0.1 0.2 0.33 rg 1 0 0 1 540 305 Tm (15) Tj ET
+0.85 0.88 0.90 RG 0.4 w 36 296 m 576 296 l S
+BT /H 12 Tf 0.17 0.22 0.28 rg 1 0 0 1 42 278 Tm (Strings and word discovery) Tj ET
+BT /B 11 Tf 0.1 0.2 0.33 rg 1 0 0 1 540 278 Tm (16) Tj ET
+0.85 0.88 0.90 RG 0.4 w 36 269 m 576 269 l S
+BT /H 12 Tf 0.17 0.22 0.28 rg 1 0 0 1 42 251 Tm (Text files and local time) Tj ET
+BT /B 11 Tf 0.1 0.2 0.33 rg 1 0 0 1 540 251 Tm (17) Tj ET
+0.85 0.88 0.90 RG 0.4 w 36 242 m 576 242 l S
+BT /H 12 Tf 0.17 0.22 0.28 rg 1 0 0 1 42 224 Tm (Script arguments) Tj ET
+BT /B 11 Tf 0.1 0.2 0.33 rg 1 0 0 1 540 224 Tm (18) Tj ET
+0.85 0.88 0.90 RG 0.4 w 36 215 m 576 215 l S
+BT /H 12 Tf 0.17 0.22 0.28 rg 1 0 0 1 42 197 Tm (Environment variables) Tj ET
+BT /B 11 Tf 0.1 0.2 0.33 rg 1 0 0 1 540 197 Tm (19) Tj ET
+0.85 0.88 0.90 RG 0.4 w 36 188 m 576 188 l S
+BT /H 12 Tf 0.17 0.22 0.28 rg 1 0 0 1 42 170 Tm (Differences from Gforth) Tj ET
+BT /B 11 Tf 0.1 0.2 0.33 rg 1 0 0 1 540 170 Tm (20) Tj ET
+0.85 0.88 0.90 RG 0.4 w 36 161 m 576 161 l S
+BT /H 12 Tf 0.17 0.22 0.28 rg 1 0 0 1 42 143 Tm (Additional library and REPL words) Tj ET
+BT /B 11 Tf 0.1 0.2 0.33 rg 1 0 0 1 540 143 Tm (21) Tj ET
+0.85 0.88 0.90 RG 0.4 w 36 134 m 576 134 l S
+BT /H 12 Tf 0.17 0.22 0.28 rg 1 0 0 1 42 116 Tm (Alphabetical word index) Tj ET
+BT /B 11 Tf 0.1 0.2 0.33 rg 1 0 0 1 540 116 Tm (22-24) Tj ET
+0.85 0.88 0.90 RG 0.4 w 36 107 m 576 107 l S
+0.92 0.95 0.97 rg 36 33 540 0.6 re f
+BT /H 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 36 19 Tm (PyForth quick reference) Tj ET
+BT /B 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 544 19 Tm (2 / 24) Tj ET
+endstream
+endobj
+
+37 0 obj
+4263
+endobj
+
+%% Original object ID: 36 0
+38 0 obj
+<<
+  /BaseFont /Helvetica-Bold
+  /Subtype /Type1
+  /Type /Font
+>>
+endobj
+
+%% Original object ID: 37 0
+39 0 obj
+<<
+  /BaseFont /Courier
+  /Subtype /Type1
+  /Type /Font
+>>
+endobj
+
+%% Original object ID: 38 0
+40 0 obj
+<<
+  /BaseFont /Helvetica
+  /Subtype /Type1
+  /Type /Font
+>>
+endobj
+
+%% Contents for page 3
+%% Original object ID: 39 0
+41 0 obj
+<<
+  /Length 42 0 R
 >>
 stream
 0.1 0.2 0.33 rg 0 738 612 54 re f
@@ -804,20 +1033,20 @@ BT /C 9.5 Tf 0.08 0.31 0.56 rg 1 0 0 1 462 265 Tm ([255 5 8]) Tj ET
 0.85 0.88 0.90 RG 0.4 w 36 257 m 576 257 l S
 0.92 0.95 0.97 rg 36 33 540 0.6 re f
 BT /H 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 36 19 Tm (Blue results show stack values. Other results are printed or described.) Tj ET
-BT /B 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 544 19 Tm (2 / 19) Tj ET
+BT /B 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 544 19 Tm (3 / 24) Tj ET
 endstream
 endobj
 
 %QDF: ignore_newline
-32 0 obj
+42 0 obj
 5094
 endobj
 
-%% Contents for page 3
-%% Original object ID: 31 0
-33 0 obj
+%% Contents for page 4
+%% Original object ID: 40 0
+43 0 obj
 <<
-  /Length 34 0 R
+  /Length 44 0 R
 >>
 stream
 0.1 0.2 0.33 rg 0 738 612 54 re f
@@ -919,20 +1148,20 @@ BT /C 9.5 Tf 0.08 0.31 0.56 rg 1 0 0 1 462 198 Tm ([0.0]) Tj ET
 BT /H 9 Tf 0.32 0.38 0.45 rg 1 0 0 1 42 172 Tm (ISQRT rounds down for nonnegative integers. ATAN2 takes y x, in radians.) Tj ET
 0.92 0.95 0.97 rg 36 33 540 0.6 re f
 BT /H 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 36 19 Tm (Blue results show stack values. Other results are printed or described.) Tj ET
-BT /B 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 544 19 Tm (3 / 19) Tj ET
+BT /B 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 544 19 Tm (4 / 24) Tj ET
 endstream
 endobj
 
 %QDF: ignore_newline
-34 0 obj
+44 0 obj
 6204
 endobj
 
-%% Contents for page 4
-%% Original object ID: 32 0
-35 0 obj
+%% Contents for page 5
+%% Original object ID: 41 0
+45 0 obj
 <<
-  /Length 36 0 R
+  /Length 46 0 R
 >>
 stream
 0.1 0.2 0.33 rg 0 738 612 54 re f
@@ -1027,20 +1256,20 @@ BT /C 9.5 Tf 0.08 0.31 0.56 rg 1 0 0 1 462 197 Tm ([1 10]) Tj ET
 0.85 0.88 0.90 RG 0.4 w 36 189 m 576 189 l S
 0.92 0.95 0.97 rg 36 33 540 0.6 re f
 BT /H 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 36 19 Tm (Blue results show stack values. Other results are printed or described.) Tj ET
-BT /B 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 544 19 Tm (4 / 19) Tj ET
+BT /B 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 544 19 Tm (5 / 24) Tj ET
 endstream
 endobj
 
 %QDF: ignore_newline
-36 0 obj
+46 0 obj
 5804
 endobj
 
-%% Contents for page 5
-%% Original object ID: 33 0
-37 0 obj
+%% Contents for page 6
+%% Original object ID: 42 0
+47 0 obj
 <<
-  /Length 38 0 R
+  /Length 48 0 R
 >>
 stream
 0.1 0.2 0.33 rg 0 738 612 54 re f
@@ -1129,20 +1358,20 @@ BT /C 9.5 Tf 0.08 0.31 0.56 rg 1 0 0 1 462 221 Tm ([0 False]) Tj ET
 0.85 0.88 0.90 RG 0.4 w 36 213 m 576 213 l S
 0.92 0.95 0.97 rg 36 33 540 0.6 re f
 BT /H 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 36 19 Tm (Blue results show stack values. Other results are printed or described.) Tj ET
-BT /B 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 544 19 Tm (5 / 19) Tj ET
+BT /B 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 544 19 Tm (6 / 24) Tj ET
 endstream
 endobj
 
 %QDF: ignore_newline
-38 0 obj
+48 0 obj
 5507
 endobj
 
-%% Contents for page 6
-%% Original object ID: 34 0
-39 0 obj
+%% Contents for page 7
+%% Original object ID: 43 0
+49 0 obj
 <<
-  /Length 40 0 R
+  /Length 50 0 R
 >>
 stream
 q
@@ -1233,7 +1462,7 @@ BT /C 9.5 Tf 0.08 0.31 0.56 rg 1 0 0 1 462 217 Tm ([16]) Tj ET
 0.85 0.88 0.90 RG 0.4 w 36 209 m 576 209 l S
 0.92 0.95 0.97 rg 36 33 540 0.6 re f
 BT /H 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 36 19 Tm (Blue results show stack values. Other results are printed or described.) Tj ET
-BT /B 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 544 19 Tm (6 / 19) Tj ET
+BT /B 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 544 19 Tm (7 / 24) Tj ET
 Q
 q
 0.0 0.0 612 792 re
@@ -1280,12 +1509,12 @@ Q
 endstream
 endobj
 
-40 0 obj
+50 0 obj
 5891
 endobj
 
-%% Original object ID: 35 0
-41 0 obj
+%% Original object ID: 44 0
+51 0 obj
 <<
   /BaseFont /Helvetica
   /Encoding /WinAnsiEncoding
@@ -1295,8 +1524,8 @@ endobj
 >>
 endobj
 
-%% Original object ID: 36 0
-42 0 obj
+%% Original object ID: 45 0
+52 0 obj
 <<
   /BaseFont /Helvetica
   /Encoding /WinAnsiEncoding
@@ -1306,11 +1535,11 @@ endobj
 >>
 endobj
 
-%% Contents for page 7
-%% Original object ID: 37 0
-43 0 obj
+%% Contents for page 8
+%% Original object ID: 46 0
+53 0 obj
 <<
-  /Length 44 0 R
+  /Length 54 0 R
 >>
 stream
 0.1 0.2 0.33 rg 0 738 612 54 re f
@@ -1392,20 +1621,20 @@ BT /H 9 Tf 0.32 0.38 0.45 rg 1 0 0 1 42 216 Tm (Use EXIT to leave an endless loo
 BT /H 9 Tf 0.32 0.38 0.45 rg 1 0 0 1 42 188 Tm (Descending loops require a negative +LOOP step. Plain LOOP advances by one.) Tj ET
 0.92 0.95 0.97 rg 36 33 540 0.6 re f
 BT /H 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 36 19 Tm (Blue results show stack values. Other results are printed or described.) Tj ET
-BT /B 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 544 19 Tm (7 / 19) Tj ET
+BT /B 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 544 19 Tm (8 / 24) Tj ET
 endstream
 endobj
 
 %QDF: ignore_newline
-44 0 obj
+54 0 obj
 5305
 endobj
 
-%% Contents for page 8
-%% Original object ID: 38 0
-45 0 obj
+%% Contents for page 9
+%% Original object ID: 47 0
+55 0 obj
 <<
-  /Length 46 0 R
+  /Length 56 0 R
 >>
 stream
 0.1 0.2 0.33 rg 0 738 612 54 re f
@@ -1482,20 +1711,20 @@ BT /C 9.5 Tf 0.08 0.31 0.56 rg 1 0 0 1 462 285 Tm ([['a'] 2]) Tj ET
 0.85 0.88 0.90 RG 0.4 w 36 277 m 576 277 l S
 0.92 0.95 0.97 rg 36 33 540 0.6 re f
 BT /H 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 36 19 Tm (Blue results show stack values. Other results are printed or described.) Tj ET
-BT /B 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 544 19 Tm (8 / 19) Tj ET
+BT /B 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 544 19 Tm (9 / 24) Tj ET
 endstream
 endobj
 
 %QDF: ignore_newline
-46 0 obj
+56 0 obj
 4843
 endobj
 
-%% Contents for page 9
-%% Original object ID: 39 0
-47 0 obj
+%% Contents for page 10
+%% Original object ID: 48 0
+57 0 obj
 <<
-  /Length 48 0 R
+  /Length 58 0 R
 >>
 stream
 0.1 0.2 0.33 rg 0 738 612 54 re f
@@ -1579,20 +1808,20 @@ BT /C 9.5 Tf 0.32 0.38 0.45 rg 1 0 0 1 462 275 Tm (1 2) Tj ET
 0.85 0.88 0.90 RG 0.4 w 36 267 m 576 267 l S
 0.92 0.95 0.97 rg 36 33 540 0.6 re f
 BT /H 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 36 19 Tm (Blue results show stack values. Other results are printed or described.) Tj ET
-BT /B 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 544 19 Tm (9 / 19) Tj ET
+BT /B 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 544 19 Tm (10 / 24) Tj ET
 endstream
 endobj
 
 %QDF: ignore_newline
-48 0 obj
-5159
+58 0 obj
+5160
 endobj
 
-%% Contents for page 10
-%% Original object ID: 40 0
-49 0 obj
+%% Contents for page 11
+%% Original object ID: 49 0
+59 0 obj
 <<
-  /Length 50 0 R
+  /Length 60 0 R
 >>
 stream
 q
@@ -1682,7 +1911,7 @@ BT /H 9 Tf 0.32 0.38 0.45 rg 1 0 0 1 42 163 Tm (Python blocks occupy their own l
 0.85 0.88 0.90 RG 0.4 w 36 154 m 576 154 l S
 0.92 0.95 0.97 rg 36 33 540 0.6 re f
 BT /H 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 36 19 Tm (Blue results show stack values. Other results are printed or described.) Tj ET
-BT /B 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 544 19 Tm (10 / 19) Tj ET
+BT /B 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 544 19 Tm (11 / 24) Tj ET
 Q
 q
 0.0 0.0 612 792 re
@@ -1707,12 +1936,12 @@ Q
 endstream
 endobj
 
-50 0 obj
+60 0 obj
 5825
 endobj
 
-%% Original object ID: 41 0
-51 0 obj
+%% Original object ID: 50 0
+61 0 obj
 <<
   /BaseFont /Helvetica
   /Encoding /WinAnsiEncoding
@@ -1722,11 +1951,11 @@ endobj
 >>
 endobj
 
-%% Contents for page 11
-%% Original object ID: 42 0
-52 0 obj
+%% Contents for page 12
+%% Original object ID: 51 0
+62 0 obj
 <<
-  /Length 53 0 R
+  /Length 63 0 R
 >>
 stream
 0.1 0.2 0.33 rg 0 738 612 54 re f
@@ -1826,20 +2055,20 @@ BT /C 9.5 Tf 0.08 0.31 0.56 rg 1 0 0 1 462 187 Tm ([6 144]) Tj ET
 BT /H 9 Tf 0.32 0.38 0.45 rg 1 0 0 1 42 166 Tm (AVERAGE rejects an empty list with THROW -2. LCM returns zero if either input is zero.) Tj ET
 0.92 0.95 0.97 rg 36 33 540 0.6 re f
 BT /H 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 36 19 Tm (Blue results show stack values. Other results are printed or described.) Tj ET
-BT /B 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 544 19 Tm (11 / 19) Tj ET
+BT /B 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 544 19 Tm (12 / 24) Tj ET
 endstream
 endobj
 
 %QDF: ignore_newline
-53 0 obj
+63 0 obj
 6277
 endobj
 
-%% Contents for page 12
-%% Original object ID: 43 0
-54 0 obj
+%% Contents for page 13
+%% Original object ID: 52 0
+64 0 obj
 <<
-  /Length 55 0 R
+  /Length 65 0 R
 >>
 stream
 1 0 0 1 0 0 cm  BT /F1 12 Tf 14.4 TL ET
@@ -2069,29 +2298,29 @@ BT /F1 8 Tf 9.6 TL ET
 BT 1 0 0 1 36 19 Tm (Blue results show stack values. Other results are printed or described.) Tj T* ET
 .32 .38 .45 rg
 BT /F2 8 Tf 9.6 TL ET
-BT 1 0 0 1 544 19 Tm (12 / 19) Tj T* ET
+BT 1 0 0 1 544 19 Tm (13 / 24) Tj T* ET
  
 endstream
 endobj
 
-55 0 obj
+65 0 obj
 6432
 endobj
 
-%% Original object ID: 44 0
-56 0 obj
+%% Original object ID: 53 0
+66 0 obj
 <<
-  /F1 78 0 R
-  /F2 79 0 R
-  /F3 80 0 R
+  /F1 96 0 R
+  /F2 97 0 R
+  /F3 98 0 R
 >>
 endobj
 
-%% Contents for page 13
-%% Original object ID: 45 0
-57 0 obj
+%% Contents for page 14
+%% Original object ID: 54 0
+67 0 obj
 <<
-  /Length 58 0 R
+  /Length 68 0 R
 >>
 stream
 1 0 0 1 0 0 cm  BT /F1 12 Tf 14.4 TL ET
@@ -2315,29 +2544,29 @@ BT /F1 8 Tf 9.6 TL ET
 BT 1 0 0 1 36 19 Tm (Blue results show stack values. Other results are printed or described.) Tj T* ET
 .32 .38 .45 rg
 BT /F2 8 Tf 9.6 TL ET
-BT 1 0 0 1 544 19 Tm (13 / 19) Tj T* ET
+BT 1 0 0 1 544 19 Tm (14 / 24) Tj T* ET
  
 endstream
 endobj
 
-58 0 obj
+68 0 obj
 6160
 endobj
 
-%% Original object ID: 46 0
-59 0 obj
+%% Original object ID: 55 0
+69 0 obj
 <<
-  /F1 81 0 R
-  /F2 82 0 R
-  /F3 83 0 R
+  /F1 99 0 R
+  /F2 100 0 R
+  /F3 101 0 R
 >>
 endobj
 
-%% Contents for page 14
-%% Original object ID: 47 0
-60 0 obj
+%% Contents for page 15
+%% Original object ID: 56 0
+70 0 obj
 <<
-  /Length 61 0 R
+  /Length 71 0 R
 >>
 stream
 0.1 0.2 0.33 rg 0 738 612 54 re f
@@ -2406,16 +2635,16 @@ BT /C 10 Tf 0.08 0.31 0.56 rg 1 0 0 1 462 218 Tm (Copies two cells) Tj ET
 BT /H 9 Tf 0.32 0.38 0.45 rg 1 0 0 1 42 181 Tm (Addresses and counts refer to data-space cells. MOVE handles overlap.) Tj ET
 0.92 0.95 0.97 rg 36 33 540 0.6 re f
 BT /H 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 36 19 Tm (Blue results show stack values. Other results are printed or described.) Tj ET
-BT /B 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 538 19 Tm (14 / 19) Tj ET
+BT /B 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 538 19 Tm (15 / 24) Tj ET
 endstream
 endobj
 
-61 0 obj
+71 0 obj
 4385
 endobj
 
-%% Original object ID: 48 0
-62 0 obj
+%% Original object ID: 57 0
+72 0 obj
 <<
   /BaseFont /Helvetica-Bold
   /Subtype /Type1
@@ -2423,8 +2652,8 @@ endobj
 >>
 endobj
 
-%% Original object ID: 49 0
-63 0 obj
+%% Original object ID: 58 0
+73 0 obj
 <<
   /BaseFont /Courier
   /Subtype /Type1
@@ -2432,8 +2661,8 @@ endobj
 >>
 endobj
 
-%% Original object ID: 50 0
-64 0 obj
+%% Original object ID: 59 0
+74 0 obj
 <<
   /BaseFont /Helvetica
   /Subtype /Type1
@@ -2441,11 +2670,11 @@ endobj
 >>
 endobj
 
-%% Contents for page 15
-%% Original object ID: 51 0
-65 0 obj
+%% Contents for page 16
+%% Original object ID: 60 0
+75 0 obj
 <<
-  /Length 66 0 R
+  /Length 76 0 R
 >>
 stream
 0.1 0.2 0.33 rg 0 738 612 54 re f
@@ -2499,19 +2728,19 @@ BT /H 9 Tf 0.32 0.38 0.45 rg 1 0 0 1 42 322 Tm (String words use Python strings 
 BT /H 9 Tf 0.32 0.38 0.45 rg 1 0 0 1 42 309 Tm ([DEFINED] and [UNDEFINED] test the dictionary when compiled.) Tj ET
 0.92 0.95 0.97 rg 36 33 540 0.6 re f
 BT /H 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 36 19 Tm (Blue results show stack values. Other results are printed or described.) Tj ET
-BT /B 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 538 19 Tm (15 / 19) Tj ET
+BT /B 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 538 19 Tm (16 / 24) Tj ET
 endstream
 endobj
 
-66 0 obj
+76 0 obj
 3424
 endobj
 
-%% Contents for page 16
-%% Original object ID: 52 0
-67 0 obj
+%% Contents for page 17
+%% Original object ID: 61 0
+77 0 obj
 <<
-  /Length 68 0 R
+  /Length 78 0 R
 >>
 stream
 0.1 0.2 0.33 rg 0 738 612 54 re f
@@ -2565,19 +2794,19 @@ BT /H 9 Tf 0.32 0.38 0.45 rg 1 0 0 1 42 322 Tm (File handles are Python UTF-8 te
 BT /H 9 Tf 0.32 0.38 0.45 rg 1 0 0 1 42 309 Tm (READ-LINE returns an empty string and false at EOF. A blank line returns true.) Tj ET
 0.92 0.95 0.97 rg 36 33 540 0.6 re f
 BT /H 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 36 19 Tm (Blue results show stack values. Other results are printed or described.) Tj ET
-BT /B 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 538 19 Tm (16 / 19) Tj ET
+BT /B 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 538 19 Tm (17 / 24) Tj ET
 endstream
 endobj
 
-68 0 obj
+78 0 obj
 3508
 endobj
 
-%% Contents for page 17
-%% Original object ID: 53 0
-69 0 obj
+%% Contents for page 18
+%% Original object ID: 62 0
+79 0 obj
 <<
-  /Length 70 0 R
+  /Length 80 0 R
 >>
 stream
 0.1 0.2 0.33 rg 0 738 612 54 re f
@@ -2618,16 +2847,16 @@ BT /C 10 Tf 0.12 0.17 0.22 rg 1 0 0 1 42 159 Tm (: add-pair \( a b -- sum \) + ;
 BT /C 10 Tf 0.12 0.17 0.22 rg 1 0 0 1 42 144 Tm (3 4 add-pair . cr) Tj ET
 0.92 0.95 0.97 rg 36 33 540 0.6 re f
 BT /H 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 36 19 Tm (PyForth quick reference) Tj ET
-BT /B 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 544 19 Tm (17 / 19) Tj ET
+BT /B 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 544 19 Tm (18 / 24) Tj ET
 endstream
 endobj
 
-70 0 obj
+80 0 obj
 3443
 endobj
 
-%% Original object ID: 54 0
-71 0 obj
+%% Original object ID: 63 0
+81 0 obj
 <<
   /BaseFont /Helvetica-Bold
   /Subtype /Type1
@@ -2635,8 +2864,8 @@ endobj
 >>
 endobj
 
-%% Original object ID: 55 0
-72 0 obj
+%% Original object ID: 64 0
+82 0 obj
 <<
   /BaseFont /Courier
   /Subtype /Type1
@@ -2644,8 +2873,8 @@ endobj
 >>
 endobj
 
-%% Original object ID: 56 0
-73 0 obj
+%% Original object ID: 65 0
+83 0 obj
 <<
   /BaseFont /Helvetica
   /Subtype /Type1
@@ -2653,11 +2882,11 @@ endobj
 >>
 endobj
 
-%% Contents for page 18
-%% Original object ID: 57 0
-74 0 obj
+%% Contents for page 19
+%% Original object ID: 66 0
+84 0 obj
 <<
-  /Length 75 0 R
+  /Length 85 0 R
 >>
 stream
 0.1 0.2 0.33 rg 0 738 612 54 re f
@@ -2694,19 +2923,19 @@ BT /H 11 Tf 0.17 0.22 0.28 rg 1 0 0 1 42 226 Tm (These are Forth source files. T
 BT /H 11 Tf 0.17 0.22 0.28 rg 1 0 0 1 42 211 Tm (variables.) Tj ET
 0.92 0.95 0.97 rg 36 33 540 0.6 re f
 BT /H 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 36 19 Tm (PyForth quick reference) Tj ET
-BT /B 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 544 19 Tm (18 / 19) Tj ET
+BT /B 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 544 19 Tm (19 / 24) Tj ET
 endstream
 endobj
 
-75 0 obj
+85 0 obj
 3102
 endobj
 
-%% Contents for page 19
-%% Original object ID: 58 0
-76 0 obj
+%% Contents for page 20
+%% Original object ID: 67 0
+86 0 obj
 <<
-  /Length 77 0 R
+  /Length 87 0 R
 >>
 stream
 0.1 0.2 0.33 rg 0 738 612 54 re f
@@ -2744,16 +2973,727 @@ BT /H 9 Tf 0.12 0.17 0.22 rg 1 0 0 1 42 188 Tm (gforth.org/manual/Environment-va
 BT /H 9 Tf 0.12 0.17 0.22 rg 1 0 0 1 42 173 Tm (gforth.org/manual/Invoking-Gforth.html) Tj ET
 0.92 0.95 0.97 rg 36 33 540 0.6 re f
 BT /H 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 36 19 Tm (PyForth quick reference) Tj ET
-BT /B 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 544 19 Tm (19 / 19) Tj ET
+BT /B 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 544 19 Tm (20 / 24) Tj ET
 endstream
 endobj
 
-77 0 obj
+87 0 obj
 3398
 endobj
 
-%% Original object ID: 59 0
-78 0 obj
+%% Contents for page 21
+%% Original object ID: 68 0
+88 0 obj
+<<
+  /Length 89 0 R
+>>
+stream
+0.1 0.2 0.33 rg 0 738 612 54 re f
+BT /B 10 Tf 0.8 0.88 0.96 rg 1 0 0 1 36 767 Tm (PYFORTH  /  QUICK REFERENCE) Tj ET
+BT /B 22 Tf 0.1 0.2 0.33 rg 1 0 0 1 36 716 Tm (Additional library and REPL words) Tj ET
+BT /B 13 Tf 0.1 0.2 0.33 rg 1 0 0 1 36 677 Tm (??  \( -- \)    q / quit  \( -- \)) Tj ET
+BT /H 11 Tf 0.17 0.22 0.28 rg 1 0 0 1 42 655 Tm (Startup aliases. ?? displays the data stack like .s. q and quit exit like bye.) Tj ET
+BT /B 13 Tf 0.1 0.2 0.33 rg 1 0 0 1 36 617 Tm (ls  \( -- \)    pwd  \( -- \)) Tj ET
+BT /H 11 Tf 0.17 0.22 0.28 rg 1 0 0 1 42 595 Tm (Startup helpers. ls lists the current directory in long format. pwd prints the) Tj ET
+BT /H 11 Tf 0.17 0.22 0.28 rg 1 0 0 1 42 579 Tm (working directory.) Tj ET
+BT /B 13 Tf 0.1 0.2 0.33 rg 1 0 0 1 36 541 Tm (ms  \( n -- \)) Tj ET
+BT /H 11 Tf 0.17 0.22 0.28 rg 1 0 0 1 42 519 Tm (Wait n milliseconds. Example: 250 ms.) Tj ET
+BT /B 13 Tf 0.1 0.2 0.33 rg 1 0 0 1 36 481 Tm (read-lines  \( path -- list \)) Tj ET
+BT /H 11 Tf 0.17 0.22 0.28 rg 1 0 0 1 42 459 Tm (Read a file and return its lines as a list. Example: "notes.txt" read-lines .) Tj ET
+BT /B 13 Tf 0.1 0.2 0.33 rg 1 0 0 1 36 421 Tm (append-line  \( x path -- \)) Tj ET
+BT /H 11 Tf 0.17 0.22 0.28 rg 1 0 0 1 42 399 Tm (Append a value as a line to a file. Example: "done" "job.log" append-line.) Tj ET
+BT /B 13 Tf 0.1 0.2 0.33 rg 1 0 0 1 36 361 Tm (die  \( message -- \)) Tj ET
+BT /H 11 Tf 0.17 0.22 0.28 rg 1 0 0 1 42 339 Tm (Print a message to standard error and exit with status 1. Example: "missing input") Tj ET
+BT /H 11 Tf 0.17 0.22 0.28 rg 1 0 0 1 42 323 Tm (die.) Tj ET
+0.92 0.95 0.97 rg 36 33 540 0.6 re f
+BT /H 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 36 19 Tm (PyForth quick reference) Tj ET
+BT /B 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 544 19 Tm (21 / 24) Tj ET
+endstream
+endobj
+
+89 0 obj
+1773
+endobj
+
+%% Contents for page 22
+%% Original object ID: 69 0
+90 0 obj
+<<
+  /Length 91 0 R
+>>
+stream
+0.1 0.2 0.33 rg 0 738 612 54 re f
+BT /B 10 Tf 0.8 0.88 0.96 rg 1 0 0 1 36 767 Tm (PYFORTH  /  QUICK REFERENCE) Tj ET
+BT /B 22 Tf 0.1 0.2 0.33 rg 1 0 0 1 36 716 Tm (Word index) Tj ET
+BT /H 11 Tf 0.17 0.22 0.28 rg 1 0 0 1 36 687 Tm (Built-in words, syntax, bundled library and startup aliases.) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 36 672 Tm (Page numbers point to a primary reference or example.) Tj ET
+BT /B 10 Tf 0.1 0.2 0.33 rg 1 0 0 1 36 646 Tm (Word) Tj ET
+BT /B 10 Tf 0.1 0.2 0.33 rg 1 0 0 1 169 646 Tm (Page) Tj ET
+0.85 0.88 0.90 RG 0.6 w 36 639 m 204 639 l S
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 36 624 Tm (!) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 178 624 Tm (3) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 36 608 Tm (#) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 178 608 Tm (6) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 36 592 Tm (#>) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 178 592 Tm (6) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 36 576 Tm (#s) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 178 576 Tm (6) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 36 560 Tm ($?) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 178 560 Tm (14) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 36 544 Tm (') Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 178 544 Tm (7) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 36 528 Tm (\() Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 178 528 Tm (3) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 36 512 Tm (\(bye\)) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 178 512 Tm (13) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 36 496 Tm (*) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 178 496 Tm (4) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 36 480 Tm (**) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 178 480 Tm (4) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 36 464 Tm (*/) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 178 464 Tm (4) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 36 448 Tm (*/mod) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 178 448 Tm (4) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 36 432 Tm (+) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 178 432 Tm (4) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 36 416 Tm (+!) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 178 416 Tm (7) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 36 400 Tm (+loop) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 178 400 Tm (8) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 36 384 Tm (,) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 178 384 Tm (9) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 36 368 Tm (-) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 178 368 Tm (4) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 36 352 Tm (-leading) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 178 352 Tm (16) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 36 336 Tm (-rot) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 178 336 Tm (5) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 36 320 Tm (-trailing) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 178 320 Tm (16) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 36 304 Tm (.) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 178 304 Tm (6) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 36 288 Tm (.") Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 178 288 Tm (6) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 36 272 Tm (.\() Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 178 272 Tm (10) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 36 256 Tm (.r) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 178 256 Tm (6) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 36 240 Tm (.s) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 178 240 Tm (6) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 36 224 Tm (/) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 178 224 Tm (4) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 36 208 Tm (//) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 178 208 Tm (4) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 36 192 Tm (/mod) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 178 192 Tm (4) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 36 176 Tm (/string) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 178 176 Tm (16) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 36 160 Tm (0<) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 178 160 Tm (5) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 36 144 Tm (0<>) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 178 144 Tm (5) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 36 128 Tm (0=) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 178 128 Tm (5) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 36 112 Tm (0>) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 178 112 Tm (5) Tj ET
+BT /B 10 Tf 0.1 0.2 0.33 rg 1 0 0 1 220 646 Tm (Word) Tj ET
+BT /B 10 Tf 0.1 0.2 0.33 rg 1 0 0 1 353 646 Tm (Page) Tj ET
+0.85 0.88 0.90 RG 0.6 w 220 639 m 388 639 l S
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 220 624 Tm (1+) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 362 624 Tm (4) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 220 608 Tm (1-) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 362 608 Tm (4) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 220 592 Tm (2!) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 362 592 Tm (9) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 220 576 Tm (2*) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 362 576 Tm (4) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 220 560 Tm (2/) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 362 560 Tm (4) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 220 544 Tm (2>r) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 362 544 Tm (5) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 220 528 Tm (2@) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 362 528 Tm (9) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 220 512 Tm (2constant) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 362 512 Tm (15) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 220 496 Tm (2drop) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 362 496 Tm (5) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 220 480 Tm (2dup) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 362 480 Tm (5) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 220 464 Tm (2nip) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 362 464 Tm (15) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 220 448 Tm (2over) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 362 448 Tm (5) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 220 432 Tm (2r>) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 362 432 Tm (5) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 220 416 Tm (2r@) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 362 416 Tm (5) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 220 400 Tm (2rot) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 362 400 Tm (15) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 220 384 Tm (2swap) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 362 384 Tm (5) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 220 368 Tm (2tuck) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 362 368 Tm (15) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 220 352 Tm (2variable) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 362 352 Tm (15) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 220 336 Tm (:) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 362 336 Tm (7) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 220 320 Tm (:noname) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 362 320 Tm (7) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 220 304 Tm (:}) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 362 304 Tm (14) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 220 288 Tm (;) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 362 288 Tm (7) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 220 272 Tm (;py) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 362 272 Tm (11) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 220 256 Tm (<) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 362 256 Tm (5) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 220 240 Tm (<#) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 362 240 Tm (6) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 220 224 Tm (<=) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 362 224 Tm (5) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 220 208 Tm (<>) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 362 208 Tm (5) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 220 192 Tm (=) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 362 192 Tm (5) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 220 176 Tm (>) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 362 176 Tm (5) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 220 160 Tm (>=) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 362 160 Tm (5) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 220 144 Tm (>number) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 362 144 Tm (6) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 220 128 Tm (>r) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 362 128 Tm (5) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 220 112 Tm (?) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 362 112 Tm (7) Tj ET
+BT /B 10 Tf 0.1 0.2 0.33 rg 1 0 0 1 404 646 Tm (Word) Tj ET
+BT /B 10 Tf 0.1 0.2 0.33 rg 1 0 0 1 537 646 Tm (Page) Tj ET
+0.85 0.88 0.90 RG 0.6 w 404 639 m 572 639 l S
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 404 624 Tm (??) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 546 624 Tm (21) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 404 608 Tm (?do) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 546 608 Tm (8) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 404 592 Tm (?dup) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 546 592 Tm (5) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 404 576 Tm (@) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 546 576 Tm (3) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 404 560 Tm ([']) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 546 560 Tm (7) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 404 544 Tm ([]) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 546 544 Tm (3) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 404 528 Tm ([char]) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 546 528 Tm (10) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 404 512 Tm ([defined]) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 546 512 Tm (16) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 404 496 Tm ([undefined]) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 546 496 Tm (16) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 404 480 Tm (\\) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 546 480 Tm (3) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 404 464 Tm (abort) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 546 464 Tm (11) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 404 448 Tm (abort") Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 546 448 Tm (11) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 404 432 Tm (abs) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 546 432 Tm (4) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 404 416 Tm (accept) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 546 416 Tm (11) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 404 400 Tm (acos) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 546 400 Tm (4) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 404 384 Tm (again) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 546 384 Tm (8) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 404 368 Tm (align) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 546 368 Tm (9) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 404 352 Tm (aligned) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 546 352 Tm (9) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 404 336 Tm (allot) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 546 336 Tm (9) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 404 320 Tm (and) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 546 320 Tm (5) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 404 304 Tm (append) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 546 304 Tm (9) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 404 288 Tm (append-file) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 546 288 Tm (14) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 404 272 Tm (append-line) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 546 272 Tm (21) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 404 256 Tm (arg) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 546 256 Tm (13) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 404 240 Tm (argc) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 546 240 Tm (13) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 404 224 Tm (args) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 546 224 Tm (18) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 404 208 Tm (array) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 546 208 Tm (12) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 404 192 Tm (asin) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 546 192 Tm (4) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 404 176 Tm (assert) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 546 176 Tm (11) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 404 160 Tm (atan) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 546 160 Tm (4) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 404 144 Tm (atan2) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 546 144 Tm (4) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 404 128 Tm (average) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 546 128 Tm (12) Tj ET
+0.92 0.95 0.97 rg 36 33 540 0.6 re f
+BT /H 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 36 19 Tm (PyForth quick reference) Tj ET
+BT /B 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 544 19 Tm (22 / 24) Tj ET
+endstream
+endobj
+
+91 0 obj
+12904
+endobj
+
+%% Contents for page 23
+%% Original object ID: 70 0
+92 0 obj
+<<
+  /Length 93 0 R
+>>
+stream
+0.1 0.2 0.33 rg 0 738 612 54 re f
+BT /B 10 Tf 0.8 0.88 0.96 rg 1 0 0 1 36 767 Tm (PYFORTH  /  QUICK REFERENCE) Tj ET
+BT /B 22 Tf 0.1 0.2 0.33 rg 1 0 0 1 36 716 Tm (Word index) Tj ET
+BT /H 11 Tf 0.17 0.22 0.28 rg 1 0 0 1 36 687 Tm (Built-in words, syntax, bundled library and startup aliases.) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 36 672 Tm (Page numbers point to a primary reference or example.) Tj ET
+BT /B 10 Tf 0.1 0.2 0.33 rg 1 0 0 1 36 646 Tm (Word) Tj ET
+BT /B 10 Tf 0.1 0.2 0.33 rg 1 0 0 1 169 646 Tm (Page) Tj ET
+0.85 0.88 0.90 RG 0.6 w 36 639 m 204 639 l S
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 36 624 Tm (base) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 178 624 Tm (3) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 36 608 Tm (base-to) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 178 608 Tm (3) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 36 592 Tm (begin) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 178 592 Tm (8) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 36 576 Tm (binary) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 178 576 Tm (3) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 36 560 Tm (bl) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 178 560 Tm (10) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 36 544 Tm (bounds) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 178 544 Tm (15) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 36 528 Tm (bye) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 178 528 Tm (1) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 36 512 Tm (case) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 178 512 Tm (8) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 36 496 Tm (catch) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 178 496 Tm (11) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 36 480 Tm (ceil) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 178 480 Tm (4) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 36 464 Tm (cell) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 178 464 Tm (9) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 36 448 Tm (cell+) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 178 448 Tm (4) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 36 432 Tm (cells) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 178 432 Tm (9) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 36 416 Tm (char) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 178 416 Tm (10) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 36 400 Tm (clamp) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 178 400 Tm (12) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 36 384 Tm (clear) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 178 384 Tm (5) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 36 368 Tm (close-file) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 178 368 Tm (17) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 36 352 Tm (compare) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 178 352 Tm (16) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 36 336 Tm (constant) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 178 336 Tm (7) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 36 320 Tm (cos) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 178 320 Tm (4) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 36 304 Tm (counter) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 178 304 Tm (12) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 36 288 Tm (cr) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 178 288 Tm (6) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 36 272 Tm (create) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 178 272 Tm (9) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 36 256 Tm (create-file) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 178 256 Tm (17) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 36 240 Tm (cube) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 178 240 Tm (12) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 36 224 Tm (decimal) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 178 224 Tm (3) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 36 208 Tm (defer) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 178 208 Tm (7) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 36 192 Tm (deg>rad) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 178 192 Tm (12) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 36 176 Tm (depth) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 178 176 Tm (5) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 36 160 Tm (die) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 178 160 Tm (21) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 36 144 Tm (do) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 178 144 Tm (8) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 36 128 Tm (does>) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 178 128 Tm (9) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 36 112 Tm (drop) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 178 112 Tm (5) Tj ET
+BT /B 10 Tf 0.1 0.2 0.33 rg 1 0 0 1 220 646 Tm (Word) Tj ET
+BT /B 10 Tf 0.1 0.2 0.33 rg 1 0 0 1 353 646 Tm (Page) Tj ET
+0.85 0.88 0.90 RG 0.6 w 220 639 m 388 639 l S
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 220 624 Tm (dump) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 362 624 Tm (9) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 220 608 Tm (dup) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 362 608 Tm (5) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 220 592 Tm (e) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 362 592 Tm (4) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 220 576 Tm (each) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 362 576 Tm (10) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 220 560 Tm (ecr) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 362 560 Tm (14) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 220 544 Tm (else) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 362 544 Tm (8) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 220 528 Tm (emit) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 362 528 Tm (6) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 220 512 Tm (endcase) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 362 512 Tm (8) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 220 496 Tm (endof) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 362 496 Tm (8) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 220 480 Tm (enum) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 362 480 Tm (12) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 220 464 Tm (environment?) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 362 464 Tm (12) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 220 448 Tm (erase) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 362 448 Tm (15) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 220 432 Tm (etype) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 362 432 Tm (14) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 220 416 Tm (evaluate) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 362 416 Tm (10) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 220 400 Tm (even?) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 362 400 Tm (12) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 220 384 Tm (execute) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 362 384 Tm (7) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 220 368 Tm (exit) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 362 368 Tm (7) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 220 352 Tm (exp) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 362 352 Tm (4) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 220 336 Tm (fill) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 362 336 Tm (15) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 220 320 Tm (filter) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 362 320 Tm (10) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 220 304 Tm (float) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 362 304 Tm (10) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 220 288 Tm (floor) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 362 288 Tm (4) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 220 272 Tm (format) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 362 272 Tm (10) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 220 256 Tm (gcd) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 362 256 Tm (12) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 220 240 Tm (get) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 362 240 Tm (9) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 220 224 Tm (getenv) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 362 224 Tm (13) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 220 208 Tm (getenv-or) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 362 208 Tm (19) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 220 192 Tm (help) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 362 192 Tm (1) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 220 176 Tm (here) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 362 176 Tm (9) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 220 160 Tm (hex) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 362 160 Tm (3) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 220 144 Tm (hold) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 362 144 Tm (6) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 220 128 Tm (hypot) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 362 128 Tm (4) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 220 112 Tm (i) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 362 112 Tm (8) Tj ET
+BT /B 10 Tf 0.1 0.2 0.33 rg 1 0 0 1 404 646 Tm (Word) Tj ET
+BT /B 10 Tf 0.1 0.2 0.33 rg 1 0 0 1 537 646 Tm (Page) Tj ET
+0.85 0.88 0.90 RG 0.6 w 404 639 m 572 639 l S
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 404 624 Tm (if) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 546 624 Tm (8) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 404 608 Tm (in?) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 546 608 Tm (9) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 404 592 Tm (include) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 546 592 Tm (11) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 404 576 Tm (int) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 546 576 Tm (10) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 404 560 Tm (invert) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 546 560 Tm (5) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 404 544 Tm (is) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 546 544 Tm (7) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 404 528 Tm (isqrt) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 546 528 Tm (4) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 404 512 Tm (j) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 546 512 Tm (8) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 404 496 Tm (join) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 546 496 Tm (10) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 404 480 Tm (key) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 546 480 Tm (11) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 404 464 Tm (keys) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 546 464 Tm (9) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 404 448 Tm (lcm) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 546 448 Tm (12) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 404 432 Tm (leave) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 546 432 Tm (8) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 404 416 Tm (len) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 546 416 Tm (9) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 404 400 Tm (lines) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 546 400 Tm (12) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 404 384 Tm (ln) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 546 384 Tm (4) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 404 368 Tm (log10) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 546 368 Tm (4) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 404 352 Tm (loop) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 546 352 Tm (8) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 404 336 Tm (lower) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 546 336 Tm (10) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 404 320 Tm (ls) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 546 320 Tm (21) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 404 304 Tm (lshift) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 546 304 Tm (4) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 404 288 Tm (map) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 546 288 Tm (10) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 404 272 Tm (marker) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 546 272 Tm (7) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 404 256 Tm (max) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 546 256 Tm (4) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 404 240 Tm (min) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 546 240 Tm (4) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 404 224 Tm (mod) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 546 224 Tm (4) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 404 208 Tm (move) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 546 208 Tm (15) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 404 192 Tm (ms) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 546 192 Tm (21) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 404 176 Tm (negate) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 546 176 Tm (4) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 404 160 Tm (next-arg) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 546 160 Tm (13) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 404 144 Tm (nip) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 546 144 Tm (5) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 404 128 Tm (nl) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 546 128 Tm (10) Tj ET
+0.92 0.95 0.97 rg 36 33 540 0.6 re f
+BT /H 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 36 19 Tm (PyForth quick reference) Tj ET
+BT /B 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 544 19 Tm (23 / 24) Tj ET
+endstream
+endobj
+
+93 0 obj
+13005
+endobj
+
+%% Contents for page 24
+%% Original object ID: 71 0
+94 0 obj
+<<
+  /Length 95 0 R
+>>
+stream
+0.1 0.2 0.33 rg 0 738 612 54 re f
+BT /B 10 Tf 0.8 0.88 0.96 rg 1 0 0 1 36 767 Tm (PYFORTH  /  QUICK REFERENCE) Tj ET
+BT /B 22 Tf 0.1 0.2 0.33 rg 1 0 0 1 36 716 Tm (Word index) Tj ET
+BT /H 11 Tf 0.17 0.22 0.28 rg 1 0 0 1 36 687 Tm (Built-in words, syntax, bundled library and startup aliases.) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 36 672 Tm (Page numbers point to a primary reference or example.) Tj ET
+BT /B 10 Tf 0.1 0.2 0.33 rg 1 0 0 1 36 646 Tm (Word) Tj ET
+BT /B 10 Tf 0.1 0.2 0.33 rg 1 0 0 1 169 646 Tm (Page) Tj ET
+0.85 0.88 0.90 RG 0.6 w 36 639 m 204 639 l S
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 36 624 Tm (octal) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 178 624 Tm (3) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 36 608 Tm (odd?) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 178 608 Tm (12) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 36 592 Tm (of) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 178 592 Tm (8) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 36 576 Tm (off) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 178 576 Tm (15) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 36 560 Tm (on) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 178 560 Tm (15) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 36 544 Tm (open-file) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 178 544 Tm (17) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 36 528 Tm (or) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 178 528 Tm (5) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 36 512 Tm (over) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 178 512 Tm (5) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 36 496 Tm (page) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 178 496 Tm (1) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 36 480 Tm (phi) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 178 480 Tm (12) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 36 464 Tm (pi) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 178 464 Tm (4) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 36 448 Tm (pick) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 178 448 Tm (5) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 36 432 Tm (println) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 178 432 Tm (12) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 36 416 Tm (prod) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 178 416 Tm (12) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 36 400 Tm (pwd) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 178 400 Tm (21) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 36 384 Tm (py-call) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 178 384 Tm (11) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 36 368 Tm (py-eval) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 178 368 Tm (11) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 36 352 Tm (py:) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 178 352 Tm (11) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 36 336 Tm (q) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 178 336 Tm (21) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 36 320 Tm (quit) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 178 320 Tm (21) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 36 304 Tm (r/o) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 178 304 Tm (17) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 36 288 Tm (r/w) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 178 288 Tm (17) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 36 272 Tm (r>) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 178 272 Tm (5) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 36 256 Tm (r@) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 178 256 Tm (5) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 36 240 Tm (rad>deg) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 178 240 Tm (12) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 36 224 Tm (range) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 178 224 Tm (9) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 36 208 Tm (rdepth) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 178 208 Tm (5) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 36 192 Tm (read-line) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 178 192 Tm (17) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 36 176 Tm (read-lines) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 178 176 Tm (21) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 36 160 Tm (recurse) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 178 160 Tm (7) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 36 144 Tm (repeat) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 178 144 Tm (8) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 36 128 Tm (replace) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 178 128 Tm (10) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 36 112 Tm (require) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 178 112 Tm (14) Tj ET
+BT /B 10 Tf 0.1 0.2 0.33 rg 1 0 0 1 220 646 Tm (Word) Tj ET
+BT /B 10 Tf 0.1 0.2 0.33 rg 1 0 0 1 353 646 Tm (Page) Tj ET
+0.85 0.88 0.90 RG 0.6 w 220 639 m 388 639 l S
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 220 624 Tm (reverse) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 362 624 Tm (9) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 220 608 Tm (roll) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 362 608 Tm (5) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 220 592 Tm (rot) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 362 592 Tm (5) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 220 576 Tm (round) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 362 576 Tm (4) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 220 560 Tm (rshift) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 362 560 Tm (4) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 220 544 Tm (s") Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 362 544 Tm (10) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 220 528 Tm (s>number?) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 362 528 Tm (6) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 220 512 Tm (search) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 362 512 Tm (16) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 220 496 Tm (see) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 362 496 Tm (7) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 220 480 Tm (set) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 362 480 Tm (9) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 220 464 Tm (setenv) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 362 464 Tm (13) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 220 448 Tm (sh) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 362 448 Tm (12) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 220 432 Tm (sh>) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 362 432 Tm (14) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 220 416 Tm (sh?) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 362 416 Tm (12) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 220 400 Tm (shift-args) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 362 400 Tm (13) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 220 384 Tm (sign) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 362 384 Tm (6) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 220 368 Tm (sin) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 362 368 Tm (4) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 220 352 Tm (slice) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 362 352 Tm (9) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 220 336 Tm (slurp-file) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 362 336 Tm (14) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 220 320 Tm (sort) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 362 320 Tm (9) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 220 304 Tm (space) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 362 304 Tm (6) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 220 288 Tm (spaces) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 362 288 Tm (6) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 220 272 Tm (split) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 362 272 Tm (10) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 220 256 Tm (sq) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 362 256 Tm (12) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 220 240 Tm (sqrt) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 362 240 Tm (4) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 220 224 Tm (status-off) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 362 224 Tm (1) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 220 208 Tm (status-on) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 362 208 Tm (1) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 220 192 Tm (str) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 362 192 Tm (10) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 220 176 Tm (strip) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 362 176 Tm (10) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 220 160 Tm (substr) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 362 160 Tm (10) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 220 144 Tm (sum) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 362 144 Tm (12) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 220 128 Tm (swap) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 362 128 Tm (5) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 220 112 Tm (synonym) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 362 112 Tm (7) Tj ET
+BT /B 10 Tf 0.1 0.2 0.33 rg 1 0 0 1 404 646 Tm (Word) Tj ET
+BT /B 10 Tf 0.1 0.2 0.33 rg 1 0 0 1 537 646 Tm (Page) Tj ET
+0.85 0.88 0.90 RG 0.6 w 404 639 m 572 639 l S
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 404 624 Tm (system) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 546 624 Tm (11) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 404 608 Tm (tan) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 546 608 Tm (4) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 404 592 Tm (then) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 546 592 Tm (8) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 404 576 Tm (throw) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 546 576 Tm (11) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 404 560 Tm (time&date) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 546 560 Tm (17) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 404 544 Tm (to) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 546 544 Tm (7) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 404 528 Tm (to-base) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 546 528 Tm (3) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 404 512 Tm (tuck) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 546 512 Tm (5) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 404 496 Tm (type) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 546 496 Tm (6) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 404 480 Tm (typeof) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 546 480 Tm (6) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 404 464 Tm (u.) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 546 464 Tm (6) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 404 448 Tm (u.r) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 546 448 Tm (6) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 404 432 Tm (unlines) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 546 432 Tm (12) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 404 416 Tm (unloop) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 546 416 Tm (8) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 404 400 Tm (unsetenv) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 546 400 Tm (13) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 404 384 Tm (until) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 546 384 Tm (8) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 404 368 Tm (upper) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 546 368 Tm (10) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 404 352 Tm (value) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 546 352 Tm (7) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 404 336 Tm (variable) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 546 336 Tm (7) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 404 320 Tm (w/o) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 546 320 Tm (17) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 404 304 Tm (while) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 546 304 Tm (8) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 404 288 Tm (within) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 546 288 Tm (12) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 404 272 Tm (words) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 546 272 Tm (12) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 404 256 Tm (words-in) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 546 256 Tm (12) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 404 240 Tm (words-like) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 546 240 Tm (1) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 404 224 Tm (write-file) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 546 224 Tm (14) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 404 208 Tm (write-line) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 546 208 Tm (17) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 404 192 Tm (xor) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 546 192 Tm (4) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 404 176 Tm ({:) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 546 176 Tm (14) Tj ET
+BT /C 10 Tf 0.17 0.22 0.28 rg 1 0 0 1 404 160 Tm ({}) Tj ET
+BT /H 10 Tf 0.32 0.38 0.45 rg 1 0 0 1 546 160 Tm (3) Tj ET
+0.92 0.95 0.97 rg 36 33 540 0.6 re f
+BT /H 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 36 19 Tm (PyForth quick reference) Tj ET
+BT /B 8 Tf 0.32 0.38 0.45 rg 1 0 0 1 544 19 Tm (24 / 24) Tj ET
+endstream
+endobj
+
+95 0 obj
+12813
+endobj
+
+%% Original object ID: 72 0
+96 0 obj
 <<
   /BaseFont /Helvetica
   /Encoding /WinAnsiEncoding
@@ -2763,8 +3703,8 @@ endobj
 >>
 endobj
 
-%% Original object ID: 60 0
-79 0 obj
+%% Original object ID: 73 0
+97 0 obj
 <<
   /BaseFont /Helvetica-Bold
   /Encoding /WinAnsiEncoding
@@ -2774,8 +3714,8 @@ endobj
 >>
 endobj
 
-%% Original object ID: 61 0
-80 0 obj
+%% Original object ID: 74 0
+98 0 obj
 <<
   /BaseFont /Courier
   /Encoding /WinAnsiEncoding
@@ -2785,8 +3725,8 @@ endobj
 >>
 endobj
 
-%% Original object ID: 62 0
-81 0 obj
+%% Original object ID: 75 0
+99 0 obj
 <<
   /BaseFont /Helvetica
   /Encoding /WinAnsiEncoding
@@ -2796,8 +3736,8 @@ endobj
 >>
 endobj
 
-%% Original object ID: 63 0
-82 0 obj
+%% Original object ID: 76 0
+100 0 obj
 <<
   /BaseFont /Helvetica-Bold
   /Encoding /WinAnsiEncoding
@@ -2807,8 +3747,8 @@ endobj
 >>
 endobj
 
-%% Original object ID: 64 0
-83 0 obj
+%% Original object ID: 77 0
+101 0 obj
 <<
   /BaseFont /Courier
   /Encoding /WinAnsiEncoding
@@ -2819,96 +3759,114 @@ endobj
 endobj
 
 xref
-0 84
+0 102
 0000000000 65535 f 
 0000000052 00000 n 
 0000000133 00000 n 
-0000000435 00000 n 
-0000000838 00000 n 
-0000001081 00000 n 
-0000001324 00000 n 
-0000001567 00000 n 
-0000001810 00000 n 
-0000002175 00000 n 
-0000002419 00000 n 
-0000002664 00000 n 
-0000002910 00000 n 
-0000003259 00000 n 
-0000003505 00000 n 
-0000003815 00000 n 
-0000004125 00000 n 
-0000004371 00000 n 
-0000004617 00000 n 
-0000004863 00000 n 
-0000005109 00000 n 
-0000005355 00000 n 
-0000005613 00000 n 
-0000012586 00000 n 
-0000012636 00000 n 
-0000012776 00000 n 
-0000012909 00000 n 
-0000013056 00000 n 
-0000013203 00000 n 
-0000013350 00000 n 
-0000013497 00000 n 
-0000013655 00000 n 
-0000018828 00000 n 
-0000018901 00000 n 
-0000025184 00000 n 
-0000025257 00000 n 
-0000031140 00000 n 
-0000031213 00000 n 
-0000036799 00000 n 
-0000036872 00000 n 
-0000042820 00000 n 
-0000042870 00000 n 
-0000043017 00000 n 
-0000043187 00000 n 
-0000048571 00000 n 
-0000048644 00000 n 
-0000053566 00000 n 
-0000053639 00000 n 
-0000058877 00000 n 
-0000058951 00000 n 
-0000064833 00000 n 
-0000064883 00000 n 
-0000065054 00000 n 
-0000071410 00000 n 
-0000071484 00000 n 
-0000077973 00000 n 
-0000078023 00000 n 
-0000078137 00000 n 
-0000084354 00000 n 
-0000084404 00000 n 
-0000084518 00000 n 
-0000088960 00000 n 
-0000089010 00000 n 
-0000089121 00000 n 
-0000089225 00000 n 
-0000089355 00000 n 
-0000092836 00000 n 
-0000092910 00000 n 
-0000096475 00000 n 
-0000096549 00000 n 
-0000100049 00000 n 
-0000100099 00000 n 
-0000100210 00000 n 
-0000100314 00000 n 
-0000100444 00000 n 
-0000103603 00000 n 
-0000103677 00000 n 
-0000107132 00000 n 
-0000107182 00000 n 
-0000107329 00000 n 
-0000107481 00000 n 
-0000107626 00000 n 
-0000107773 00000 n 
-0000107925 00000 n 
+0000000490 00000 n 
+0000000893 00000 n 
+0000001136 00000 n 
+0000001379 00000 n 
+0000001622 00000 n 
+0000001865 00000 n 
+0000002108 00000 n 
+0000002474 00000 n 
+0000002719 00000 n 
+0000002965 00000 n 
+0000003211 00000 n 
+0000003560 00000 n 
+0000003806 00000 n 
+0000004116 00000 n 
+0000004426 00000 n 
+0000004672 00000 n 
+0000004918 00000 n 
+0000005164 00000 n 
+0000005410 00000 n 
+0000005656 00000 n 
+0000005902 00000 n 
+0000006148 00000 n 
+0000006394 00000 n 
+0000006640 00000 n 
+0000006898 00000 n 
+0000013583 00000 n 
+0000013633 00000 n 
+0000013773 00000 n 
+0000013906 00000 n 
+0000014053 00000 n 
+0000014200 00000 n 
+0000014347 00000 n 
+0000014494 00000 n 
+0000014652 00000 n 
+0000018972 00000 n 
+0000019022 00000 n 
+0000019133 00000 n 
+0000019237 00000 n 
+0000019366 00000 n 
+0000024539 00000 n 
+0000024612 00000 n 
+0000030895 00000 n 
+0000030968 00000 n 
+0000036851 00000 n 
+0000036924 00000 n 
+0000042510 00000 n 
+0000042583 00000 n 
+0000048531 00000 n 
+0000048581 00000 n 
+0000048728 00000 n 
+0000048898 00000 n 
+0000054282 00000 n 
+0000054355 00000 n 
+0000059277 00000 n 
+0000059351 00000 n 
+0000064590 00000 n 
+0000064664 00000 n 
+0000070546 00000 n 
+0000070596 00000 n 
+0000070767 00000 n 
+0000077123 00000 n 
+0000077197 00000 n 
+0000083686 00000 n 
+0000083736 00000 n 
+0000083850 00000 n 
+0000090067 00000 n 
+0000090117 00000 n 
+0000090233 00000 n 
+0000094675 00000 n 
+0000094725 00000 n 
+0000094836 00000 n 
+0000094940 00000 n 
+0000095070 00000 n 
+0000098551 00000 n 
+0000098625 00000 n 
+0000102190 00000 n 
+0000102264 00000 n 
+0000105764 00000 n 
+0000105814 00000 n 
+0000105925 00000 n 
+0000106029 00000 n 
+0000106159 00000 n 
+0000109318 00000 n 
+0000109392 00000 n 
+0000112847 00000 n 
+0000112921 00000 n 
+0000114751 00000 n 
+0000114825 00000 n 
+0000127786 00000 n 
+0000127861 00000 n 
+0000140923 00000 n 
+0000140998 00000 n 
+0000153868 00000 n 
+0000153919 00000 n 
+0000154066 00000 n 
+0000154218 00000 n 
+0000154363 00000 n 
+0000154510 00000 n 
+0000154663 00000 n 
 trailer <<
   /Root 1 0 R
-  /Size 84
-  /ID [<55dd93278f3969fabd3c59eeb88de26c><3f245d27fe895a61138d33de0727ae51>]
+  /Size 102
+  /ID [<f8d9a35840dac3a018e63f8b7210b770><e3a330e0f4124afa842f90340020206c>]
 >>
 startxref
-108042
+154781
 %%EOF
