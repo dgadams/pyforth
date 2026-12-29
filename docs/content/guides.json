@@ -178,7 +178,7 @@
       },
       {
         "heading": "Run a command or change directory",
-        "description": "On Linux and macOS, $ runs simple programs directly and uses /bin/sh for pipes and redirection. Windows uses cmd.exe. Read the status with $?. Forth CD changes the session directory on all platforms.",
+        "description": "On Linux and macOS, type ls at pfsh> to run a program. Forth words take priority. Use $ date for the external program. Use $ in scripts and $$ for a system shell. Windows requires a prefix and uses cmd.exe.",
         "code": [
           "cwd cd",
           "pwd",
@@ -232,10 +232,44 @@
         ]
       },
       {
-        "heading": "Use shell syntax",
-        "description": "Pipes, redirections, substitutions and compound commands send the whole line to /bin/sh. Changes there last only for that line. On Windows both prefixes use cmd.exe.",
+        "heading": "Connect programs directly",
+        "description": "PFSH connects programs with native pipes. The final program sets $?. Quoted and escaped pipes stay literal. Use $$ to force a child shell. On Windows both prefixes use cmd.exe.",
         "code": [
           "$ printf \"blue\\n\" | tr a-z A-Z"
+        ]
+      }
+    ]
+  },
+  {
+    "title": "Native command lines",
+    "sections": [
+      {
+        "heading": "Choose a program",
+        "description": "On Linux and macOS, try these lines in a scratch directory. At pfsh> you can omit $ for recognized programs unless the first name is a Forth word. Keep $ in files and for collisions such as date and sort.",
+        "code": [
+          "$ export COLOR=\"blue sky\""
+        ]
+      },
+      {
+        "heading": "Expand variables and sort",
+        "description": "Variable values stay in one argument. Quoting a pipe makes it literal. The last program sets the status. Append & after a space to start a managed background pipeline.",
+        "code": [
+          "$ printf '%s\\n' red \"$COLOR\" | sort > colors.txt"
+        ]
+      },
+      {
+        "heading": "Redirect files",
+        "description": "Use > to replace, >> to append, < to read, and 2> for errors. Use >log 2>&1 to combine output and errors. The next lines print BLUE SKY, RED and YELLOW.",
+        "code": [
+          "$ printf 'yellow\\n' >> colors.txt",
+          "$ cat < colors.txt | tr a-z A-Z"
+        ]
+      },
+      {
+        "heading": "Run the next command conditionally",
+        "description": "Use && on success, || on failure and ; regardless of status. Each selected command sees earlier cd and export changes. Use $$ for child-only changes or shell syntax such as command substitution.",
+        "code": [
+          "$ false && echo skipped || echo recovered; echo done"
         ]
       }
     ]
@@ -253,7 +287,7 @@
       },
       {
         "heading": "PFSH / an interactive command",
-        "description": "Begin a top-level line with a dollar sign and a space. Use two dollar signs to force a child shell. Both forms leave the Forth stack intact.",
+        "description": "At pfsh> on Linux and macOS, Forth words and literals win. Use $ to select a command explicitly, including in files and piped input. Use $$ to force a child shell. Both forms leave the Forth stack intact.",
         "code": [
           "$ echo hello",
           "$? . cr"

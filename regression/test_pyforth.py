@@ -1698,6 +1698,7 @@ class TestReference(unittest.TestCase):
             for page in pages:
                 if page['title'] in ('Direct execution and native pipelines',
                                      'PFSH command routing',
+                                     'Native command lines',
                                      'Background jobs and signals'):
                     # Run the POSIX examples together in a real CLI below.
                     continue

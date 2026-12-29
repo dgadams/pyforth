@@ -1,5 +1,21 @@
 # Upgrading PyForth
 
+## Moving from 1.2.0 to 1.6.0
+
+Use `pfsh.py` as before. On Linux and macOS the interactive prompt now runs
+recognized programs without `$` when Forth has no matching word or literal.
+Review pasted commands before pressing Enter. Keep `$` in scripts, piped
+input and `-e` expressions. Use `$ date` to bypass a Forth name collision.
+
+Review old `$` lines that use pipes, file redirects, variables or chains.
+For example, `$ cd /tmp && pwd` now leaves PFSH in /tmp. Change it to
+`$$ cd /tmp && pwd` for the previous child-only behavior. Environment values
+are passed as single arguments. Use `$$` for shell field splitting or other
+system shell behavior. Windows retains explicit cmd.exe execution.
+
+See [command routing](../README.md#how-pfsh-chooses-where-to-run-a-command).
+Plain PyForth and both Forth vocabularies are unchanged.
+
 ## Moving to 1.2.0
 
 Replace `python3 pyforth.py --shell` with `python3 pfsh.py` in scripts and

@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.6.0
+
+- Chain pipelines with `&&`, `||` and `;`. Evaluate only selected commands
+  and keep session changes for subsequent commands.
+
+## 1.5.0
+
+- Expand `$NAME` and `${NAME}` in command arguments and redirection paths.
+  Preserve argument boundaries and expand after earlier session changes.
+
+## 1.4.0
+
+- Add native input, output and error redirection, including append and
+  left-to-right `2>&1` handling.
+
+## 1.3.0
+
+- Give Forth priority at the interactive PFSH prompt on Linux and macOS.
+  Recognize executable names and `cd path`. Keep explicit `$` and `$$`.
+- Parse native pipelines, including managed background jobs. Keep files,
+  piped input and `-e` explicit.
+
 ## 1.2.0
 
 - Start PFSH exclusively through `pfsh.py`. Remove the `--shell` option.

@@ -153,6 +153,12 @@ class TestShellMode(unittest.TestCase):
 
         try:
             receive()
+            os.write(master, b'printf blue | tr a-z A-Z\n')
+            self.assertIn(b'BLUE', receive())
+            os.write(master, b': printf 73 ; printf . cr\n')
+            self.assertIn(b'73 \r\n', receive())
+            os.write(master, b'$ printf explicit | tr a-z A-Z\n')
+            self.assertIn(b'EXPLICIT', receive())
             # Synchronize on the child's actual foreground ownership, not
             # the PTY master's platform-dependent tcgetpgrp behavior.
             (self.home / 'reader.py').write_text(
@@ -545,7 +551,7 @@ readline.add_history('42 2 /')
     def test_prefix_only_on_top_level_lines(self):
         f = Shell()
         with unittest.mock.patch.object(f, '_shell') as run:
-            f.feed_line('  $\techo "a b" | cat > out\n')
+            f.feed_line('  $$\techo "a b" | cat > out\n')
             run.assert_called_once_with('echo "a b" | cat > out')
             run.reset_mock()
             for line in (': never', '$ echo nope', ';', 'false if',
@@ -573,8 +579,7 @@ readline.add_history('42 2 /')
             f.feed_line(r'''$ tool "one two" '' a\ b 'x|y' \*''')
             direct.assert_called_once_with(
                 [['tool', 'one two', '', 'a b', 'x|y', '*']], False, False)
-            for cmd in ('echo a && echo b', 'echo "$HOME"', 'echo $(pwd)',
-                        'X=y tool', 'exit 2', 'echo a > out'):
+            for cmd in ('echo $(pwd)', 'X=y tool', 'exit 2', 'echo `pwd`'):
                 f.feed_line('$ ' + cmd)
                 child.assert_called_with(cmd)
             f.feed_line('$$ cd /')
@@ -645,4 +650,98 @@ $? . cr
         result = self.cli(program=pfsh.__file__, source=source)
         self.assertEqual(result.stdout.splitlines(),
                          ['blue sky', 'one.txt', '*.txt', str(self.home), 'BLUE'],
+                         result.stderr)
+
+    @unittest.skipUnless(os.name == 'posix', 'POSIX interactive commands')
+    def test_forth_first(self):
+        f = Shell()
+        for line in ('ls -l', 'ls|sort', 'cd /tmp', 'export A=2', 'unset A'):
+            self.assertTrue(f._implicit(line), line)
+        for line in ('pwd', 'cd', '42 .', '$FF .', '"ls" type', 'dup',
+                     '1.25 .', 'no-such-command-a813', ': foo', 'py:'):
+            self.assertFalse(f._implicit(line), line)
+        f.feed_line(': ls 41 ; : cd 12 ;')
+        self.assertFalse(f._implicit('ls -l'))
+        self.assertFalse(f._implicit('cd /tmp'))
+        with unittest.mock.patch('builtins.input', return_value='echo hi'):
+            f.feed_line(': unfinished')
+            self.assertEqual(f._read_line_input(), 'echo hi')
+        for args in ([], ['-e', 'touch unsafe']):
+            result = self.pfsh(*args, source='' if args else 'touch unsafe\n')
+            self.assertNotEqual(result.returncode, 0)
+            self.assertFalse((self.home / 'unsafe').exists())
+
+    @unittest.skipUnless(os.name == 'posix', 'POSIX native shell')
+    def test_native_plan(self):
+        f = Shell()
+        with unittest.mock.patch.object(f, '_pipeline') as run, \
+                unittest.mock.patch.object(f, '_shell') as shell, \
+                unittest.mock.patch.dict(os.environ, SAMPLE='a | b'):
+            f.feed_line(r"""$ echo "$SAMPLE" 'a|b' a\|b|cat|sort""")
+            run.assert_called_once_with(
+                [['echo', 'a | b', 'a|b', 'a|b'], ['cat'], ['sort']],
+                False, False)
+            f.feed_line('$ echo $SAMPLE >out && cat <out; true')
+            self.assertEqual(run.call_count, 4)
+            shell.assert_not_called()
+            f.feed_line('$$ echo hi | sort')
+            shell.assert_called_once_with('echo hi | sort')
+
+    @unittest.skipUnless(os.name == 'posix', 'POSIX native shell')
+    def test_redirects_and_chains(self):
+        (self.home / 'two words').mkdir()
+        result = self.pfsh(source=r"""
+42
+$ cd "two words" && export MSG="blue sky" ; printf '%s\n' "$MSG" > "my file"
+$ false && touch skipped || printf 'red\n' >> "my file"
+$ cat < "my file" | tr a-z A-Z | sort > sorted
+$ cat sorted
+$ cat missing 2>err || echo recovered
+$ cat missing >combined 2>&1
+$ cat missing 2>&1 >empty | wc -l
+$ true || echo no > skipped && echo yes
+$ cat <missing || echo failed
+$? . . cr
+""")
+        self.assertEqual(result.stdout.split(),
+                         'BLUE SKY RED recovered 1 yes failed 0 42'.split(),
+                         result.stderr)
+        directory = self.home / 'two words'
+        for name in ('err', 'combined'):
+            self.assertIn('missing', (directory / name).read_text())
+        self.assertFalse((directory / 'skipped').exists())
+        self.assertEqual((directory / 'empty').read_text(), '')
+
+    @unittest.skipUnless(os.name == 'posix', 'POSIX native shell')
+    def test_native_background_pipeline(self):
+        result = self.pfsh(source="""$ printf abc | tr a-z A-Z > log &
+$ wait 1
+$? . cr
+$ cat log
+""")
+        self.assertTrue(result.stdout.startswith('[1]'), result.stderr)
+        self.assertTrue(result.stdout.rstrip().endswith('0 \nABC'), result.stdout)
+
+    @unittest.skipUnless(os.name == 'posix', 'POSIX native shell')
+    def test_expansion_is_data(self):
+        result = self.pfsh(source=r"""
+$ export V='a b; touch unsafe' && printf '<%s>\n' $V "$V" '$V' \$V
+$ export V=new; echo "$V"
+$ printf '%s' data > input | wc -c
+$ cat <input
+""")
+        self.assertEqual(result.stdout.splitlines()[:5],
+                         ['<a b; touch unsafe>'] * 2 + ['<$V>', '<$V>', 'new'])
+        self.assertEqual(result.stdout.split()[-2:], ['0', 'data'])
+        self.assertFalse((self.home / 'unsafe').exists())
+
+    @unittest.skipUnless(os.name == 'posix', 'POSIX native shell')
+    def test_native_command_guide(self):
+        pages = json.loads((CONTENT / 'guides.json').read_text(encoding='utf-8'))
+        page = next(p for p in pages if p['title'] == 'Native command lines')
+        source = '\n'.join(line for section in page['sections']
+                           for line in section['code'])
+        result = self.pfsh(source=source)
+        self.assertEqual(result.stdout.splitlines(),
+                         ['BLUE SKY', 'RED', 'YELLOW', 'recovered', 'done'],
                          result.stderr)

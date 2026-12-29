@@ -1,4 +1,4 @@
-# PyForth 1.2.0
+# PyForth 1.6.0
 
 PyForth is a Forth-inspired interpreter written in Python. It runs interactively
 or executes `.fs` scripts. It uses Python objects on the data stack and does
@@ -14,7 +14,7 @@ not aim for full ANS Forth or Gforth compatibility.
 | `python3 pyforth.py` | `=>` | 259 names |
 | `python3 pfsh.py` | `pfsh>` | All 259 PyForth names plus 23 shell words |
 
-Both programs run Forth. Choose PFSH for interactive `$ ` command lines,
+Both programs run Forth. Choose PFSH for interactive commands,
 directory changes, argument lists, native pipelines and job control. Plain
 PyForth can already run a shell command from a string and capture output.
 
@@ -53,7 +53,7 @@ python3 pyforth.py --script examples/examples.fs
 python3 pfsh.py
 ~~~
 
-The version command should print `pyforth 1.2.0`. The example script prints
+The version command should print `pyforth 1.6.0`. The example script prints
 two hexadecimal conversions and the number vocabulary, then exits with
 status zero. At the `pfsh>` prompt, type `bye` to exit. For the regular
 Forth prompt, run `python3 pyforth.py`.
@@ -166,9 +166,33 @@ pwd
 
 ### How PFSH chooses where to run a command
 
-Start a top-level line with `$ ` or `$$ ` followed by a command. A tab also
-works as the separator. Both prefixes leave the Forth stack alone.
-On Linux and macOS, PFSH chooses as follows.
+At `pfsh>` on Linux and macOS, try these lines.
+
+~~~forth
+ls -l | sort
+10 20 + .
+: greet ." Hello" ;
+greet
+$ date
+$$ echo "$HOME"
+~~~
+
+**Forth gets the first choice.** Known words (including your definitions),
+numbers in the current base, strings and syntax stay in Forth. For example,
+`date` and `sort` are Forth words. Use `$ date` or `$ sort file` for the
+programs. Inside a command pipeline, `sort` already means the program.
+
+If the first name is an executable on PATH, an executable path, or a session
+command without a Forth collision, PFSH runs the line as a command. Unknown
+names stay in Forth and report an undefined word. One convenience exception
+is `cd /tmp`. Bare `cd` still consumes a Forth path. Use `$ cd` to go home
+or `$ cd name` when a directory name conflicts with a Forth word.
+
+Automatic detection applies only to complete, top-level interactive input.
+In files, `-e` and piped input, begin each command line with `$ `. This also
+works interactively. Use `$$ ` to force the system shell. A tab can replace
+the separating space. Neither prefix consumes Forth stack items. Plain
+PyForth does not perform command detection.
 
 | Input | Where it runs | Effect |
 | --- | --- | --- |
@@ -176,7 +200,7 @@ On Linux and macOS, PFSH chooses as follows.
 | `$ cd /tmp` | PFSH | Later commands and Forth words use /tmp. |
 | `$ export NOTE="two words"` | PFSH | Later programs inherit NOTE. |
 | `$ unset NOTE` | PFSH | Removes NOTE from the session. |
-| `$ cd /tmp && ls` | One child /bin/sh | Lists /tmp and leaves PFSH where it was. |
+| `$ cd /tmp && ls` | PFSH then a direct program | Lists /tmp on success and stays there. |
 | `$$ cd /tmp` | Forced child /bin/sh | The directory change ends with the child. |
 
 Simple commands preserve quoted spaces and empty arguments. A leading
@@ -190,11 +214,34 @@ or `$ unset NAME` with one or more names. Simple variable references such as
 `$ export PATH="$HOME/bin:$PATH"` expand without splitting the value.
 Single quotes protect a literal dollar sign.
 
-Pipelines, redirections, compound commands, command substitution and variable
-references in external commands send the **whole line** to /bin/sh. For example,
-`$ export HERE=$(pwd)` changes only the child. Use `$ export HERE="$PWD"`
-after a directory change to keep it. Use `$$ ` whenever you need shell-specific
-behavior. On Windows both prefixes use cmd.exe.
+### Native pipelines, redirection and chaining
+
+Try this in a scratch directory. The first line sets a variable, the next
+writes two sorted lines, and the last prints them in uppercase.
+
+~~~forth
+$ export NAME="blue sky"
+$ printf '%s\n' red "$NAME" | sort > colors.txt
+$ cat < colors.txt | tr a-z A-Z && echo done
+~~~
+
+- `|` connects concurrent programs. The last stage sets `$?`. Append ` &` to manage the entire pipeline as one job.
+- `<` reads a file. `>` replaces a file and `>>` appends. Use `2>` or `2>>`
+  for errors. Redirections apply left to right. `>log 2>&1` sends both
+  streams to the file. `2>&1 >log` keeps errors on the original output.
+- `$NAME` and `"${NAME}"` expand before each selected pipeline runs.
+  Missing variables become empty strings. Each value stays in its argument,
+  even with spaces or wildcards. Single quotes and backslashes protect `$`.
+- `&&` runs the next pipeline on success, `||` on failure and `;` always.
+  PFSH evaluates these left to right after grouping pipelines. Skipped
+  commands do not expand arguments or open files. Session changes persist.
+  For example, `$ cd /tmp && pwd` changes the PFSH directory.
+- Use `$$` for shell-specific syntax. Command substitution, shell control
+  structures and unsupported forms send the whole line to /bin/sh before
+  any native execution. A background chain also runs in a child shell.
+  Directory and environment changes in child shells stay there.
+  Job commands require a standalone foreground stage. On Windows keep
+  using explicit prefixes. Both use cmd.exe.
 
 Read the last status with `$?`. A failed session command returns 1. A missing
 direct program returns 127 and other launch failures return 126. A nonzero
@@ -245,7 +292,7 @@ this session. Use that number with the job words or the following commands.
   signal. Use `$$ kill PID` for system process IDs.
 
 Run job commands in the foreground. A trailing ` &` on a simple program
-starts it directly. Complex background commands use /bin/sh. With `$$ `,
+starts it directly. Native pipelines also run as one job. With `$$ `,
 the child shell handles any ampersand itself.
 
 ~~~forth
