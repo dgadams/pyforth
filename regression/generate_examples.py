@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Generate printable HTML and PDF references from tested Forth examples.
 
-Run python3 test/generate_examples.py from the project directory after editing
+Run python3 regression/generate_examples.py from the project directory after editing
 the example cases. Run python3 pyforth.py --test to verify the examples and generated files.
 """
 from html import escape

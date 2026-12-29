@@ -1,6 +1,8 @@
-"""Build the task-based PyForth cheat sheet. Requires ReportLab."""
+"""Build the task-based PyForth reference. Requires ReportLab."""
 from pathlib import Path
 import argparse
+import json
+import re
 import sys
 import textwrap
 from reportlab.lib.colors import HexColor
@@ -9,147 +11,77 @@ from reportlab.pdfgen import canvas
 ROOT = Path(__file__).resolve().parent.parent
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(ROOT))
-sys.path.insert(0, str(ROOT / 'docs'))
-from build_word_glossary import entries, word_examples, split_effect
-from primer import PRIMER
-from guide_pages import GUIDE_PAGES
+
+def load_content(name):
+    return json.loads((ROOT / 'docs' / 'content' / name).read_text(encoding='utf-8'))
+
+LIBRARY_WORDS = load_content('library-words.json')
+PRIMER = load_content('primer.json')
+GUIDE_PAGES = load_content('guides.json')
+PREFACE = load_content('preface.json')
 from pyforth import VERSION
+
+def entries():
+    from pyforth import DOCS, Forth
+
+    forth = Forth()
+    forth.load_file(str(ROOT / 'pyforth.conf'))
+    words = sorted(forth._all_word_names(), key=lambda word: (word.lower(), word))
+    result = []
+    for word in words:
+        target = forth._resolve(word)
+        help_text = DOCS.get(target, '')
+        effect_match = re.match(r'^\((.*?)\)', help_text)
+        effect = effect_match[1].strip() if effect_match else LIBRARY_WORDS['words'].get(target, {}).get('effect')
+        if effect is None:
+            raise ValueError(f'Missing stack effect for {word!r}')
+        if target != word:
+            description = f'Alias for {target}'
+        elif word == '{:':
+            description = 'Name local values in a definition'
+        elif word in DOCS:
+            description = re.sub(r'^\(.*?--.*?\)\s*', '', DOCS[word]).strip()
+        else:
+            description = LIBRARY_WORDS['words'].get(word, {}).get('description')
+        if not description:
+            raise ValueError(f'Missing glossary description for {word!r}')
+        result.append((word, description, effect, LIBRARY_WORDS['return_effects'].get(target)))
+    return result
+
+
+def word_examples():
+    """Read one example per word. ~NL~ separates source lines."""
+    examples = {}
+    for line in (ROOT / 'docs' / 'content' / 'word-examples.txt').read_text().splitlines():
+        if not line:
+            continue
+        word, source = line.split('|', 1)
+        word = word.strip()
+        if word in examples:
+            raise ValueError(f'Duplicate example for {word!r}')
+        examples[word] = source
+    return examples
+
+
+def split_effect(effect):
+    """Separate data stack items from names read from the source."""
+    before, after = effect.split('--', 1)
+    source_names = re.findall(r'"([^"]+)"', before)
+    before = re.sub(r'"[^"]+"', '', before).split()
+    alternatives = [part.split() for part in after.split(' | ')]
+    return before, alternatives, source_names
+
 
 data = {w: (d, e) for w, d, e, _ in entries()}
 data[':'] = ('Start a named definition: : name ... ;', '--')
 # Topics determine the order and primary pages of the reference.
-sections = [
-    (
-        'Stack and values',
-        'Manipulate the data stack and inspect its contents.',
-        '3 4 over .s',
-        (
-            'dup drop swap over rot nip tuck 2dup 2drop ?dup clear depth .s ?? >r r> r@'
-        ),
-    ),
-    (
-        'Numbers and arithmetic',
-        'Division with / produces a float. Use // for floor division.',
-        '17 5 /mod .s',
-        (
-            '+ - * / // /mod mod */ */mod ** abs negate 1+ 1- 2* 2/ min max clamp sq '
-            'cube gcd lcm'
-        ),
-    ),
-    (
-        'Comparisons and logic',
-        'Flags are Python truth values. WITHIN includes the lower bound and excludes the upper bound.',
-        '7 0 10 within .',
-        (
-            '== != < <= > >= 0= 0<> 0< 0> and or xor invert within even? odd? in?'
-        ),
-    ),
-    (
-        'Math and number formats',
-        'Numeric bases range from 2 to 36. Trigonometric functions use radians.',
-        '255 16 to-base type cr',
-        (
-            'base binary octal decimal hex base-to to-base int float floor ceil round '
-            'sqrt isqrt sin cos tan asin acos atan atan2 hypot ln log10 exp pi e phi '
-            'deg>rad rad>deg lshift rshift'
-        ),
-    ),
-    (
-        'Definitions and storage',
-        'Names follow defining words. Use @ and ! for variables and data-space cells.',
-        ': square dup * ; 7 square .',
-        (
-            ': ; :noname variable value constant to +! ! @ ? array enum marker defer is '
-            'synonym {: :} recurse'
-        ),
-    ),
-    (
-        'Control flow',
-        'DO excludes the limit. FOR visits each item. BREAK exits and CONTINUE skips the rest of an iteration.',
-        ': count 3 0 do i . loop ; count',
-        (
-            'if else then endif do ?do loop +loop for endfor i j break continue leave unloop begin until again '
-            'while repeat case of endof endcase exit'
-        ),
-    ),
-    (
-        'Execution and errors',
-        'Execution tokens can be obtained with the tick or bracket-tick. CATCH returns an error code.',
-        "' + 2 3 rot execute .",
-        (
-            '\' [\'] execute catch throw abort abort" assert (bye)'
-        ),
-    ),
-    (
-        'Strings and text',
-        'String operations return Python strings. Prefix and suffix tests are case-sensitive.',
-        '"notes.fs" ".fs" ends-with? .',
-        (
-            's" str nl len get slice substr split join lines unlines strip lower upper '
-            'replace starts-with? ends-with? format'
-        ),
-    ),
-    (
-        'Lists and dictionaries',
-        'APPEND and SET return the collection. MAP, FILTER and REDUCE use execution tokens.',
-        "[] 1 append 2 append 0 ' + reduce .",
-        (
-            '[] {} () append extend insert remove index count pop copy list dict tuple tuple? get set keys values items '
-            'has-key? delete update get-default len range range-step reverse sort each map filter reduce sum '
-            'prod average empty? first last rest take skip zip enumerate flatten unique merged '
-            'any? all? find'
-        ),
-    ),
-    (
-        'Input and output',
-        'Use TYPE for strings and . for values. EMIT prints a Unicode code point.',
-        '42 . cr "hello" type cr',
-        (
-            '. .r .s ." .( cr emit bl space spaces type println etype ecr accept key '
-            'page typeof'
-        ),
-    ),
-    (
-        'Files and paths',
-        'File words use UTF-8 text. Check the returned I/O result when using file handles.',
-        '"notes.txt" file-exists? .',
-        (
-            'slurp-file write-file append-file read-lines append-line open-file '
-            'create-file close-file read-line write-line r/o r/w w/o path-join '
-            'file-exists? dir-exists? include require'
-        ),
-    ),
-    (
-        'Date, time and timing',
-        'TIME and DATE use local time. EPOCH is wall-clock Unix milliseconds. MONO-MS is monotonic and suited to elapsed time. MS waits in milliseconds.',
-        'mono-ms 100 ms mono-ms swap - . cr',
-        (
-            'time date time&date epoch ms mono-ms'
-        ),
-    ),
-    (
-        'Arguments, environment and commands',
-        'Argument 0 is the program name. SYSTEM returns an exit code; SH> captures output.',
-        'argc . cr args . cr',
-        (
-            'arg argc args next-arg shift-args getenv getenv-or setenv unsetenv system '
-            'sh> sh sh? $? ls pwd die bye q quit status-on status-off'
-        ),
-    ),
-    (
-        'Source syntax and discovery',
-        'Use HELP and SEE with a following word name. Comments start with a backslash or use parentheses.',
-        'help mono-ms',
-        (
-            '( \\ char [char] [defined] [undefined] help see words words-in words-like '
-            'evaluate py: ;py py-call py-eval'
-        ),
-    ),
-]
+section_content = load_content('sections.json')
+sections = [(s['title'], s['description'], s['example'], s['words'])
+            for s in section_content]
+section_notes = {s['title']: s.get('notes', []) for s in section_content}
 seen = set()
 sections2 = []
 for title, desc, example, words in sections:
-    words = words.split()
     unique = []
     for w in words:
         if w not in data:
@@ -335,12 +267,14 @@ wordpage = {
 
 
 def render_primer():
-    for i, (title, blocks) in enumerate(PRIMER):
+    for i, page in enumerate(PRIMER):
+        title, blocks = page['title'], page['sections']
         if i == 0:
             dest('primer', 'Beginner primer', 1)
         frame(4 + i, title, f'Beginner primer  /  {i + 1} of {len(PRIMER)}')
         y = 640
-        for heading, description, code in blocks:
+        for block in blocks:
+            heading, description, code = block['heading'], block['description'], block['code']
             txt(36, y, heading, 'Helvetica-Bold', 15, navy)
             y = para(36, y - 23, description, size=11, leading=16) - 6
             height = 15 * len(code) + 12
@@ -356,11 +290,13 @@ def render_primer():
 
 
 def render_guides():
-    for i, (title, blocks) in enumerate(GUIDE_PAGES):
+    for i, page in enumerate(GUIDE_PAGES):
+        title, blocks = page['title'], page['sections']
         dest(f'guide{i}', title, 1)
         frame(4 + len(PRIMER) + i, title, 'User guide')
         y = 640
-        for heading, description, code in blocks:
+        for block in blocks:
+            heading, description, code = block['heading'], block['description'], block['code']
             txt(36, y, heading, 'Helvetica-Bold', 15, navy)
             y = para(36, y - 23, description, size=11, leading=16) - 6
             height = 15 * len(code) + 12
@@ -418,11 +354,10 @@ def build(output):
     txt(44, 402, 'bundled library and language syntax.', 'Helvetica', 15, '#ffffff')
     txt(44, 81, 'Primer  /  User guide  /  Word reference  /  A-Z index', 'Helvetica', 11, '#a9d9d7')
     end()
-    dest('preface', 'Author Preface')
-    frame(2, 'Author Preface', 'Introduction')
-    pref = (ROOT / 'docs/preface.txt').read_text().strip().split('\n\n', 1)[1]
+    dest('preface', PREFACE['title'])
+    frame(2, PREFACE['title'], 'Introduction')
     y = 640
-    for p in pref.split('\n\n'):
+    for p in PREFACE['paragraphs']:
         y = para(36, y, ' '.join(p.split()), size=12, leading=19) - 15
     if y <= 60:
         raise ValueError('Preface exceeds one page')
@@ -432,8 +367,8 @@ def build(output):
     txt(36, 646, 'Select a topic or use the A-Z index at the end.', 'Helvetica', 11, muted)
     y = 612
     navigation = [('Beginner primer', 4, 'primer')]
-    navigation += [(title, 4 + len(PRIMER) + i, f'guide{i}')
-                   for i, (title, _) in enumerate(GUIDE_PAGES)]
+    navigation += [(page['title'], 4 + len(PRIMER) + i, f'guide{i}')
+                   for i, page in enumerate(GUIDE_PAGES)]
     navigation += [(title, starts[i], f's{i}')
                    for i, (title, *_) in enumerate(sections2)]
     navigation += [('Alphabetical word index', index_start, 'index')]
@@ -469,11 +404,12 @@ def build(output):
             y -= 5
             for row in chunk:
                 y = render_reference_row(row, y)
-            if title == 'Date, time and timing' and j == 0:
-                y -= 30
-                txt(36, y, 'Choosing a clock', 'Helvetica-Bold', 12, navy)
-                y = para(36, y - 20, 'Use mono-ms before and after an operation to measure elapsed milliseconds. Its origin is unspecified. Epoch follows the system wall clock, which can change during a run.', size=11, leading=16, fill=muted)
-                y = para(36, y - 12, 'For a single local date and time snapshot, use time&date. The six values are seconds, minutes, hours, day, month and year.', size=11, leading=16, fill=muted)
+            if j == 0:
+                for note in section_notes[title]:
+                    y -= 30
+                    txt(36, y, note['heading'], 'Helvetica-Bold', 12, navy)
+                    for paragraph in note['paragraphs']:
+                        y = para(36, y - 20, paragraph, size=11, leading=16, fill=muted) - 12
             if y < 48:
                 raise ValueError(f'{title} exceeds the page height on page {n}')
             end()
@@ -499,7 +435,19 @@ def build(output):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path, default=ROOT / f'pyforth-reference-{VERSION}.pdf')
+    index_options = parser.add_mutually_exclusive_group()
+    index_options.add_argument('--update-index', action='store_true', help='Write the word index')
+    index_options.add_argument('--check-index', action='store_true', help='Check the word index')
     args = parser.parse_args()
-    build(args.output)
+    if args.update_index or args.check_index:
+        index = ROOT / 'docs' / 'word-index.json'
+        expected = json.dumps(wordpage, indent=2, sort_keys=True) + '\n'
+        if args.check_index:
+            if not index.exists() or index.read_text() != expected:
+                parser.exit(1, 'Word index is out of date. Run build_reference.py --update-index.\n')
+        else:
+            index.write_text(expected)
+    else:
+        build(args.output)
 if __name__ == '__main__':
     main()

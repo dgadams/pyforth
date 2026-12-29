@@ -2160,13 +2160,13 @@ def main():
     _use_utf8()
     if sys.argv[1:2] == ['--test']:
         del sys.argv[1]
-        sys.path.insert(0, str(Path(__file__).resolve().parent / "test"))
+        sys.path.insert(0, str(Path(__file__).resolve().parent / "regression"))
         try:
             import test_pyforth
         except ModuleNotFoundError as err:
             if err.name != 'test_pyforth':
                 raise
-            sys.exit("Error: --test needs test/test_pyforth.py")
+            sys.exit("Error: --test needs regression/test_pyforth.py")
         unittest.main(module=test_pyforth)
 
     actions = []

@@ -1,1 +1,8 @@
-__pycache__
+# Python bytecode and local environments
+__pycache__/
+*.py[cod]
+.venv/
+.venv-docs/
+
+# macOS metadata
+.DS_Store
