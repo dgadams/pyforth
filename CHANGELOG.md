@@ -1,9 +1,63 @@
 # Changelog
 
-## Unreleased
+## 1.0.0
 
-- Start with 249 names. Keep `phi`, `time` and `date` in the standard library
-  and define all nine aliases in the bundled configuration.
+- Keep the 0.21.0 vocabulary and startup defaults. The optional shell uses
+  the same `--shell` flag and personal configuration paths.
+- Restore Ctrl+C handling in an interactive POSIX shell launched by a parent
+  that ignored interrupts. Resume stopped process groups without sending
+  redundant CONT signals to running commands.
+- Exercise terminal recovery with inherited signal settings and verify the
+  example script from outside the source tree. Include Ubuntu with Python
+  3.12 in the continuous integration matrix.
+
+## 0.21.0
+
+- Add POSIX [job control](README.md#background-jobs-and-signals-in-0210)
+  to shell mode. Start jobs with `$ command &`, `spawn` or `pipe&`.
+- Inspect jobs with `jobs` and `$!`, resume with `fg` or `bg`, send named
+  signals with `signal` or `kill`, and collect exit codes with `wait`.
+  Use `pid` for the interpreter process ID.
+- Give foreground groups the terminal and restore it after Ctrl+Z or Ctrl+C.
+
+## 0.20.0
+
+- Add `run` and `capture` for direct execution with literal argument lists.
+- Add `pipe` and `pipe>` for concurrent native pipelines. Return the last
+  stage's status and update `$?`. Preserve trailing newlines on capture.
+- See [examples and error handling](README.md#direct-execution-and-native-pipelines-in-0200).
+
+## 0.19.0
+
+- Customize the shell prompt with `to prompt`. Add `pushd`, `popd` and
+  `dirs` for a session-local directory stack.
+- Complete executables and paths in shell mode. Expose readline history
+  with `history` and save the shared history file by private, atomic replacement.
+- See the [interactive shell guide](README.md#interactive-shell-features-in-0190).
+
+## 0.18.0
+
+- Add optional [shell mode](README.md#optional-shell-mode) with
+  `--shell`, a `pfsh>` prompt and top-level `$ ` command lines. Commands
+  share the existing `$?` status and preserve the data stack.
+- Load `cd`, `pwd`, `glob`, `which` and `env` from `shell.fs`, followed by
+  optional user definitions in `~/.config/pyforth/shell.fs`. Default startup
+  and vocabulary are unchanged.
+
+## 0.17.0
+
+- Restore `pick`, `roll` and `2over`. Add inclusive `between?`, substring
+  test `contains?`, stable `sort-by`, `partition`, `file-size` and `cwd`.
+- Make `keys` dictionary-specific. Replace `push` with `append` and `??` with
+  `.s`. Keep `q`, `quit` and `sh`. See [migration notes](docs/migration.md).
+- Improve execution token display and constant descriptions in `help` and
+  `see`. Reject unterminated printed comments and unnamed `: ;` definitions.
+  Accept `-h` for help. Simplify compilation and block validation.
+
+
+- Add `>string` to capture standard output from an execution token.
+- Start with 257 names. Keep `phi`, `time` and `date` in the standard library
+  and define six aliases in the bundled configuration.
 - Include `sh` and `sh?` alongside `append-line` and `getenv-or` in the standard
   library. Remove the Unix shortcuts `ls` and `pwd`.
 - Implement eight stack and arithmetic words in Forth. Move 18 helpers to

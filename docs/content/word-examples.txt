@@ -40,7 +40,6 @@ $?|"echo hello" system drop $?
 >=|3 3 >=
 >r|10 20 >r r> +
 ?|variable v 42 v ! v ?
-??|1 2 ??
 ?dup|0 ?dup 5 ?dup
 @|variable v 42 v ! v @
 [']|: add3 1 2 3 ['] + execute + ; add3
@@ -98,6 +97,7 @@ epoch|epoch
 etype|"hello" etype
 evaluate|s" 2 3 +" evaluate
 execute|2 3 ' + execute
+>string|' words >string
 exit|: positive dup 0 < if drop 0 exit then ; -3 positive
 file-exists?|"stdlib.fs" file-exists?
 filter|: big 2 > ; [] 1 append 3 append ' big filter
@@ -227,8 +227,7 @@ insert|[] 1 append 0 2 insert
 remove|[] 1 append 2 append 1 remove
 index|[] 1 append 2 append 2 index
 count|[] 1 append 1 append 1 count
-push|[] 10 push 20 push
-pop|[] 10 push 20 push dup -1 pop
+pop|[] 10 append 20 append dup -1 pop
 delete|{} 42 "answer" set "answer" delete
 update|{} {} 42 "answer" set update
 get-default|{} "missing" 0 get-default
@@ -247,3 +246,12 @@ date|date type
 phi|phi
 read-lines|"stdlib.fs" read-lines
 time|time type
+2over|1 2 3 4 2over
+pick|10 20 30 2 pick
+roll|10 20 30 2 roll
+between?|5 1 5 between?
+contains?|"hello" "ell" contains?
+sort-by|[] -3 append 2 append ' abs sort-by
+partition|5 0 range :noname 2 mod 0== ; partition
+cwd|cwd .
+file-size|"stdlib.fs" file-size

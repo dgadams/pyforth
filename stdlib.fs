@@ -11,14 +11,29 @@
 
 \ Bind both items together so underflow leaves the stack intact.
 : 2drop ( a b -- )         {: a b :} ;
+: 2over ( a b c d -- a b c d a b )
+  {: a b c d :} a b c d a b ;
+
 : 2dup  ( a b -- a b a b ) {: a b :} a b a b ;
 : nip   ( a b -- b )       {: a b :} b ;
 : tuck  ( a b -- b a b )   {: a b :} b a b ;
 : -rot  ( a b c -- c a b ) rot rot ;
 
+: between? ( n lo hi -- flag )
+  {: n lo hi :} lo n <= n hi <= and ;
+
 1 5 sqrt + 2 / constant phi  \ Golden ratio
 
 \ --- Collection Helpers ---
+
+: partition ( seq xt -- yes no )
+  \ Test each item once and preserve its order in the matching list.
+  {: seq pred | yes no :}
+  [] to yes  [] to no
+  seq for
+    dup pred execute if yes else no then swap append drop
+  endfor
+  yes no ;
 
 : first ( seq -- x )
   0 get ;

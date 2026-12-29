@@ -1,4 +1,9 @@
 {
+  "return_effects": {
+    ">r": "-- a",
+    "r>": "a --",
+    "r@": "a -- a"
+  },
   "words": {
     "-rot": {
       "description": "Move the top item below the next two",
@@ -28,6 +33,10 @@
       "description": "Duplicate top pair of items",
       "effect": " a b -- a b a b "
     },
+    "2over": {
+      "description": "Copy the second pair to the top",
+      "effect": "a b c d -- a b c d a b"
+    },
     "append-line": {
       "description": "Append a value and a newline to a text file",
       "effect": "x path --"
@@ -35,6 +44,10 @@
     "args": {
       "description": "Return script arguments as a list, excluding the program name",
       "effect": "-- list"
+    },
+    "between?": {
+      "description": "True if lo <= n <= hi",
+      "effect": "n lo hi -- flag"
     },
     "date": {
       "description": "Return the local date as YYYY-MM-DD",
@@ -63,6 +76,10 @@
     "nip": {
       "description": "Drop second item",
       "effect": " a b -- b "
+    },
+    "partition": {
+      "description": "Split by predicate ( item -- flag ), matches first. Preserve order in both lists.",
+      "effect": "seq xt -- yes no"
     },
     "phi": {
       "description": "Golden ratio constant",
@@ -104,10 +121,5 @@
       "description": "Copy top item below second item",
       "effect": " a b -- b a b "
     }
-  },
-  "return_effects": {
-    ">r": "-- a",
-    "r>": "a --",
-    "r@": "a -- a"
   }
 }

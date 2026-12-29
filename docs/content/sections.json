@@ -11,6 +11,9 @@
       "rot",
       "-rot",
       "2swap",
+      "2over",
+      "pick",
+      "roll",
       "nip",
       "tuck",
       "2dup",
@@ -19,7 +22,6 @@
       "clear",
       "depth",
       ".s",
-      "??",
       ">r",
       "r>",
       "r@"
@@ -69,7 +71,8 @@
       "or",
       "xor",
       "invert",
-      "in?"
+      "in?",
+      "between?"
     ],
     "notes": []
   },
@@ -169,6 +172,7 @@
       "'",
       "[']",
       "execute",
+      ">string",
       "catch",
       "throw",
       "abort",
@@ -197,6 +201,7 @@
       "upper",
       "replace",
       "starts-with?",
+      "contains?",
       "ends-with?",
       "format"
     ],
@@ -216,7 +221,6 @@
       "remove",
       "index",
       "count",
-      "push",
       "pop",
       "copy",
       "list",
@@ -235,9 +239,11 @@
       "range-step",
       "reverse",
       "sort",
+      "sort-by",
       "each",
       "map",
       "filter",
+      "partition",
       "reduce",
       "sum",
       "first",
@@ -293,6 +299,8 @@
       "w/o",
       "path-join",
       "file-exists?",
+      "file-size",
+      "cwd",
       "dir-exists?",
       "include",
       "require"

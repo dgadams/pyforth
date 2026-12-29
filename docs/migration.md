@@ -1,5 +1,84 @@
 # Upgrading PyForth
 
+## Moving to 1.0.0
+
+From 0.21.0, replace `pyforth.py`, `pyforth.conf`, `stdlib.fs`, `extras.fs`
+and `shell.fs` together. Preserve any local edits to the bundled files.
+Personal startup files and readline history need no conversion. No Forth
+words were renamed or removed in this release.
+
+Interactive POSIX shell sessions restore Ctrl+C when the parent process
+ignored it. Only stopped jobs receive a resume signal on foreground handoff.
+Run `python3 pyforth.py --test` in the extracted directory to verify the
+installation. See [Linux smoke tests](../README.md#testing).
+
+## Moving to 0.21.0
+
+Install the matching `pyforth.py` and `shell.fs`. On POSIX, a separate
+trailing `&` on a `$ ` command now starts a tracked background job.
+Use `$! wait` to collect its status before leaving the session. The shell
+sends HUP and CONT to remaining groups on exit. Scripts that relied on
+unmanaged child processes should review their startup and exit behavior.
+The job words accept session job IDs only. See the
+[job control guide](../README.md#background-jobs-and-signals-in-0210).
+Ordinary Forth mode is unchanged.
+
+## Moving to 0.20.0
+
+Install the matching `pyforth.py` and `shell.fs`. Shell mode now defines
+`run`, `capture`, `pipe` and `pipe>`. Normal startup is unchanged.
+Keep using `$ `, `system` or `sh>` for shell syntax. When migrating to
+`capture`, pass one list of arguments, handle the status on top of the
+stack and account for trailing newlines in the returned text.
+See [direct execution and native pipelines](../README.md#direct-execution-and-native-pipelines-in-0200).
+
+## Moving to 0.19.0
+
+Update `shell.fs` alongside `pyforth.py`. No configuration or history
+conversion is needed. The new shell names are `pushd`, `popd`, `dirs`,
+`history` and `prompt`. To customize the prompt, put
+`"{cwd} [{depth}]> " to prompt` in `~/.config/pyforth/shell.fs`.
+Readline is optional. See [interactive shell features](../README.md#interactive-shell-features-in-0190).
+
+## Moving to 0.18.0
+
+Existing scripts need no changes. To use [shell mode](../README.md#optional-shell-mode),
+install `shell.fs` beside the interpreter and pass `--shell` before any
+`--script` option. Move personal definitions that should override the five
+shell words into `~/.config/pyforth/shell.fs`, loaded last. Shell mode
+executes top-level lines beginning with a dollar sign and whitespace,
+including lines in loaded files. Review scripts before enabling it.
+
+## Moving to 0.17.0
+
+Update the bundled configuration and standard library with the interpreter.
+Remove any old `synonym keys list` line so it cannot override the new
+dictionary word. `keys` returns a list in insertion order. Use `list` for
+strings and other iterables.
+
+Replace `push` with `append` and `??` with `.s`. The Python helper `push()`
+inside `py:` blocks is unchanged. To run older scripts without editing them,
+put these lines in `~/.config/pyforth.conf`.
+
+~~~forth
+synonym push append
+synonym ?? .s
+~~~
+
+The bundled configuration keeps `q` and `quit` as aliases for `bye`.
+The library keeps `sh` and `sh?`.
+
+| Available in | New words |
+| --- | --- |
+| Interpreter | `pick`, `roll`, `contains?`, `keys`, `sort-by`, `cwd`, `file-size` |
+| Standard library | `2over`, `between?`, `partition` |
+
+Both `sort-by` and `partition` call an execution token once per item.
+For `sort-by`, leave one sort key. Equal keys retain their input order.
+For `partition`, leave one flag. The matching list is pushed first, then
+the nonmatching list. Both preserve input order. Unlike the optional
+`within`, `between?` includes the upper bound.
+
 ## Vocabulary changes
 
 Keep `pyforth.conf` and `stdlib.fs` beside the interpreter for normal startup.
@@ -11,7 +90,7 @@ without the configuration file.
 The standard library now includes `sh` and `sh?`. Both run a shell command.
 Use `sh` to discard the exit code or `sh?` to get a flag that is true on
 success. The Unix shortcuts `ls` and `pwd` have been removed. Use
-`"ls -lh" sh` and `"pwd" sh` on Unix.
+`"ls -lh" sh` on Unix and `cwd .` to print the working directory.
 
 The standard library also provides `append-line` to append text with a
 newline and `getenv-or` to supply a default for an empty or missing
@@ -57,7 +136,7 @@ includes `2swap`. Load `"extras.fs" require` after the library to use
 | `shift-args` | `next-arg drop` |
 | `unlines` | `nl join` |
 | `unloop exit` | `exit` (loops clean up automatically) |
-| `keys` | `list` (`keys` remains a configured synonym) |
+| `keys` | `list` (in 0.17, use `keys` for dictionaries) |
 | `tuple?` | For Python type checks, use `py:` with `push(isinstance(pop(), tuple))` |
 
 A variable now pushes an address with its own identity. Redefining the
@@ -75,12 +154,12 @@ Use `==` and `!=` for comparisons and `0==` and `0!=` to test against zero.
 The library adds `-rot`. The configuration includes `q`
 and `quit` as aliases for `bye`.
 
-`push` is an alias for `append`. It adds an item to the end of a list
+`append` adds an item to the end of a list
 and leaves the list on the stack. `pop` removes an item at an index and
 returns that item. Use `dup` to keep the modified list.
 
 ~~~forth
-[] 10 push 20 push dup -1 pop .s   \ leaves [10] and 20
+[] 10 append 20 append dup -1 pop .s   \ leaves [10] and 20
 ~~~
 
 The following spellings come from `pyforth.conf`. Use the replacement
@@ -90,11 +169,8 @@ when distributing a script with only `pyforth.py`.
 | --- | --- |
 | `endif` | `then` |
 | `break` | `leave` |
-| `??` | `.s` |
 | `0=` | `0 ==` |
 | `0<>` | `0 !=` |
-| `keys` | `list` |
-| `push` | `append` |
 | `q`, `quit` | `bye` |
 
 Use `read-lines` for a list of lines or `read-file` (formerly `slurp-file`)

@@ -385,12 +385,14 @@ def build(output):
     license_page = index_start + (len(data) + per - 1) // per
     navigation += [('Alphabetical word index', index_start, 'index'),
                    (LICENSE[0], license_page, 'license')]
+    # Leave room for the stack diagram legend below the last divider.
+    spacing = min(23, (y - 108) // len(navigation))
     for title, page_number, target in navigation:
         txt(42, y, title, 'Helvetica-Bold', 11, navy)
         txt(539, y, str(page_number), 'Helvetica', 10, teal)
         c.linkRect('', target, (36, y - 6, 576, y + 13), relative=0, thickness=0)
         line(36, y - 9, 576, y - 9)
-        y -= 23
+        y -= spacing
     para(36, 92, 'D = data stack, R = return stack, Ex = example. Blue boxes show inputs, green boxes show outputs. The top of each stack is on the right.', size=10, leading=14, fill=muted)
     end()
     render_primer()

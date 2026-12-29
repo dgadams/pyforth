@@ -1,4 +1,4 @@
-# PyForth
+# PyForth 1.0.0
 
 PyForth is a Forth-inspired interpreter written in Python. It runs interactively
 or executes `.fs` scripts. It uses Python objects on the data stack and does
@@ -28,6 +28,22 @@ only to build the reference PDF.
 
 ## Installation
 
+Extract the complete release archive. No Python packages are needed to run
+PyForth. On Linux or macOS, verify the installation from the extracted folder
+before starting a session.
+
+~~~sh
+python3 pyforth.py --version
+python3 pyforth.py --script examples/examples.fs
+python3 pyforth.py --shell
+~~~
+
+The version command should print `pyforth 1.0.0`. The example script prints
+two hexadecimal conversions and the number vocabulary, then exits with
+status zero. At the `pfsh>` prompt, type `bye` to exit. For the regular
+Forth prompt, omit `--shell`.
+
+
 Keep `pyforth.py`, `pyforth.conf` and `stdlib.fs` together in a directory.
 The configuration loads the bundled library. The interpreter can also run
 with just `pyforth.py`, using its built-in words. For additional helpers,
@@ -36,13 +52,10 @@ the project directory.
 
 | Startup | Names available |
 | --- | ---: |
-| Standalone `pyforth.py` | 214 |
-| With the bundled library and nine aliases | 249 |
-| With `extras.fs` loaded too | 281 |
-
-The default library includes `phi`, `time` and `date`. For specialized math
-and collection helpers such as `hypot` and `zip`, see the
-[optional vocabulary](docs/migration.md#optional-vocabulary).
+| Standalone `pyforth.py` | 222 |
+| With the bundled library and six aliases | 257 |
+| With `extras.fs` loaded too | 289 |
+| Default configuration with `--shell` | 281 |
 
 Run only trusted scripts and configuration files. PyForth can execute
 Python code and shell commands with your account’s permissions.
@@ -65,6 +78,207 @@ py pyforth.py
 If the `py` launcher is unavailable, use `python` if it points to Python 3.9
 or newer. Windows runs natively without WSL.
 
+## Optional shell mode
+
+Keep `shell.fs` next to `pyforth.py`. Start a session with
+`python3 pyforth.py --shell`. At the `pfsh>` prompt, enter these lines
+without typing the prompt itself.
+
+~~~forth
+$ echo hello
+$? . cr
+pwd
+"*.fs" glob . cr
+"python3" which . cr
+"~" cd
+pwd
+~~~
+
+A dollar sign followed by a space or tab at the start of a top-level line
+runs the rest of that line in the system shell (normally `/bin/sh` on Linux
+and macOS, `cmd.exe` on Windows). Leading indentation is allowed. Quotes,
+pipes and redirections follow that shell's rules. For example, on Linux
+try `$ ls -1 | sort`. Each command runs in a fresh process, inherits the
+terminal and leaves the Forth stack alone. Read its exit status with `$?`.
+A nonzero status does not stop a script or set PyForth's exit code.
+Use `$? (bye)` to exit with that status.
+
+| Word | Stack effect | Behavior |
+| --- | --- | --- |
+| `cd` | `( path -- )` | Change PyForth's directory and update PWD and OLDPWD. |
+| `pwd` | `( -- )` | Print the current directory. Use `cwd` to get it as a string. |
+| `glob` | `( pattern -- list )` | Return sorted matches or an empty list. Both `cd` and `glob` expand a leading tilde. |
+| `which` | `( name -- path )` | Find an executable on PATH or return an empty string. |
+| `env` | `( -- dict )` | Return a snapshot of the environment. Use `setenv` to change it. |
+
+Use `"/tmp" cd` to stay in a directory. A command such as `$ cd /tmp`
+changes only the child shell. Use `system` or `sh>` inside Forth definitions.
+The prefix is inactive inside definitions, unfinished blocks and Python
+blocks. Hex numbers such as `$FF` still work.
+
+The normal configuration files load first. With `--shell`, PyForth then
+loads the bundled `shell.fs` and, if present, `~/.config/pyforth/shell.fs`.
+For example, add `: home "~" cd ;` to the personal file. Only load trusted
+source. Shell commands run with your account's permissions.
+
+The prefix also works with piped input, files and `-e`. Put `--shell`
+before `--script`. For example, from a POSIX terminal run
+
+~~~sh
+python3 pyforth.py --shell --no-repl -e '$ echo hello' -e '$? . cr'
+~~~
+
+### Background jobs and signals in 0.21.0
+
+Run `python3 pyforth.py --shell` on Linux or macOS. Leave a space before
+the final `&` to start a managed shell command. PyForth prints its job
+number in brackets and its process group ID. The job number is local to
+this session. Use that number with the job words.
+
+~~~forth
+$ sleep 10 &
+jobs
+$! fg .
+~~~
+
+While the sleep is in the foreground, press **Ctrl+Z** to stop it. Use
+`$! bg` to resume in the background, then `$! fg .` to bring it back.
+**Ctrl+C** interrupts the foreground group and returns you to PyForth.
+The shell restores the terminal settings when a job stops or finishes.
+
+| Word | Stack effect | Behavior |
+| --- | --- | --- |
+| `spawn` | `( argv -- id )` | Start one executable with literal arguments. |
+| `pipe&` | `( stages -- id )` | Start a native pipeline as one job. |
+| `jobs` | `( -- )` | Show IDs, state, process group and command. |
+| `$!` | `( -- id )` | Latest assigned job number, initially zero. |
+| `fg` | `( id -- status )` | Resume in the foreground and wait. |
+| `bg` | `( id -- )` | Send CONT to the group without waiting. |
+| `wait` | `( id -- status )` | Wait for completion or a stop without changing terminal ownership. |
+| `signal` | `( id name -- )` | Send a named signal such as `"INT"`, `"STOP"` or `"SIGCONT"`. |
+| `kill` | `( id -- )` | Send TERM and wake a stopped job so it can respond. |
+| `pid` | `( -- n )` | Return PyForth's process ID. |
+
+~~~forth
+[] "sleep" append "30" append spawn
+dup "STOP" signal dup wait . cr
+dup bg dup kill wait . cr
+~~~
+
+A successful launch sets `$?` to zero. `wait` and `fg` update it and return
+the last stage's exit code, a negative signal number for signal termination,
+or 128 plus the stop signal number for a suspended job. For example, TERM
+normally gives -15. A stopped job keeps its ID. Completed children are
+reaped and listed as Done until `wait` or `fg` collects their status.
+`$!` keeps the latest ID even after collection.
+
+Background output shares the terminal. Redirect noisy commands, for example
+`$ make >build.log 2>&1 &`. A background terminal read can stop a job.
+Use `fg` for input. Without a controlling terminal, background stdin is
+the null device. A suspended interactive capture returns the text collected
+up to the stop. Later output from that capture is discarded.
+
+The session sends HUP and CONT to remaining groups on normal exit. Wait
+for important jobs before leaving. Job control requires POSIX. Existing
+foreground commands still work on Windows.
+
+### Direct execution and native pipelines in 0.20.0
+
+Start with `python3 pyforth.py --shell`. An **argv** is a list of strings
+with the executable first, followed by one entry per argument. A pipeline
+is a list of these lists in execution order. The following examples use
+the POSIX programs `printf` and `tr` on Linux or macOS.
+
+| Word | Stack effect | Standard output |
+| --- | --- | --- |
+| `run` | `( argv -- status )` | Inherited |
+| `capture` | `( argv -- text status )` | Returned as text |
+| `pipe` | `( stages -- status )` | Final stage inherits stdout |
+| `pipe>` | `( stages -- text status )` | Final stage returns text |
+
+~~~forth
+[] "printf" append "%s\n" append "one argument" append run . cr
+[] "printf" append "%s" append "$HOME *" append capture . type cr
+~~~
+
+The second line prints `0 $HOME *`. Each argument is passed directly.
+PyForth does not expand variables, wildcards, pipes or redirects in these
+lists. Use the `$ ` prefix for shell syntax. On Windows use native executables,
+since the OS can dispatch batch files through a command interpreter.
+
+~~~forth
+: greeting [] "printf" append "hello world\n" append ;
+: upper-case [] "tr" append "a-z" append "A-Z" append ;
+: stages [] greeting append upper-case append ;
+stages pipe . cr
+stages pipe> . type
+~~~
+
+The two stages run concurrently. The first inherits stdin and each later
+stage reads the previous stage's stdout. All stages inherit stderr.
+`pipe` prints `HELLO WORLD` followed by the status on the next line.
+`pipe>` puts the status on top of the captured text, so `.` prints the
+status first. Use `drop` instead of `.` to discard it.
+
+All four words update `$?` and return the **last program's** exit status,
+even when an earlier stage fails. A nonzero exit is a normal result.
+A missing executable raises an error and sets `$?` to 127. Other launch
+errors set it to 126. PyForth checks every argument list before starting,
+and stops and reaps already-started children if a later launch fails.
+
+Capture returns stdout in memory, decodes UTF-8 with replacement for invalid
+bytes, and keeps trailing newlines. Use `pipe` for large or binary output.
+The existing `sh>` still runs a shell command string and trims newlines.
+
+### Interactive shell features in 0.19.0
+
+**Prompt.** The default is `pfsh> `. Set the Forth value `prompt` at the
+prompt or in `~/.config/pyforth/shell.fs` to make it permanent.
+
+~~~forth
+"{cwd} [{depth}] ({status})> " to prompt
+~~~
+
+`{cwd}` shows the working directory, `{depth}` the data stack depth and
+`{status}` the last shell command's exit status. Other text is literal.
+Use `"pfsh> " to prompt` to reset it. Unfinished input still uses `.. `.
+
+**Directory stack.** Try this from the project directory.
+
+~~~forth
+"docs" pushd
+"content" pushd
+dirs . cr
+popd pwd
+popd pwd
+~~~
+
+| Word | Stack effect | Behavior |
+| --- | --- | --- |
+| `pushd` | `( path -- )` | Change directory and save the previous one on success. |
+| `popd` | `( -- )` | Return to the last saved directory. An empty stack raises an error. |
+| `dirs` | `( -- list )` | Return the current directory followed by saved paths, newest first. |
+| `history` | `( -- list )` | Return readline entries in order, oldest first. |
+
+`cd` leaves saved paths alone. A failed `popd` keeps its entry. The directory
+stack lasts for one session.
+
+**Completion.** With Python readline, press Tab to complete a Forth word.
+For paths, start a double-quoted string and press Tab, for example after
+`"stdl`. On a `$ ` line, Tab looks for executables on PATH in command
+position and files or directories in argument position. Directory matches
+end with a separator so you can continue typing. Completion uses simple
+word boundaries and does not parse the full shell language.
+
+**History.** Use Up and Down to recall input or `history ' println each`
+to display it. Interactive sessions share the existing PyForth history.
+On normal exit, readline saves up to 1,000 entries under
+`$XDG_STATE_HOME/pyforth/history` (default `~/.local/state/pyforth/history`).
+On POSIX the file is owner-only. History is plain text, so avoid typing
+secrets. If sessions overlap, the last one to exit writes the file.
+Without readline, `history` returns an empty list and Tab completion is
+unavailable. The prompt and directory stack still work.
+
 ## Basic usage
 
 At the interactive prompt, enter
@@ -77,6 +291,15 @@ At the interactive prompt, enter
 
 Use `.s` to inspect the stack and `help dup` to look up a word.
 Type `bye` to exit. The bundled configuration also accepts `q` and `quit`.
+
+Use `>string` to run an execution token and push its standard output as a
+string, preserving spaces and newlines. Any results from the word remain
+below the string. Silent words produce an empty string. Errors propagate
+normally, and standard error stays separate.
+
+~~~forth
+' words >string "words.txt" write-file
+~~~
 
 Run an expression or a script from the terminal
 
@@ -94,17 +317,40 @@ To pass arguments to a script, put them after its filename
 python3 pyforth.py --script tool.fs red "two words"
 ~~~
 
+## Vocabulary added in 0.17.0
+
+Use `pick` to copy a stack item or `roll` to move it. Both count from zero
+at the top, excluding the depth argument. `2over` copies the second pair.
+For text and files, try `contains?`, `cwd` and `file-size`.
+
+~~~forth
+10 20 30 2 pick .s clear             \ 10 20 30 10
+10 20 30 2 roll .s clear             \ 20 30 10
+5 1 5 between? . cr                  \ True (both endpoints included)
+[] -3 append 2 append ' abs sort-by . cr    \ [2, -3]
+5 0 range :noname 2 mod 0== ; partition .s  \ [0, 2, 4] [1, 3]
+~~~
+
+Use `append` for the old `push` alias and `.s` for `??`. Use `keys` on
+dictionaries and `list` to convert other iterables. See the
+[migration notes](docs/migration.md) for compatibility options.
+
+The default library includes `phi`, `time` and `date`. For specialized math
+and collection helpers such as `hypot` and `zip`, see the
+[optional vocabulary](docs/migration.md#optional-vocabulary).
+
 ## Command-line options
 
 | Option | Purpose |
 | --- | --- |
 | `-e EXPR` | Evaluate an expression |
+| `--shell` | Load shell.fs and enable top-level `$ ` commands |
 | `--no-repl` | Exit after processing the supplied input |
 | `--script FILE [ARGS...]` | Run one script with the remaining arguments, then exit |
 | `-` | Read Forth source from standard input |
 | `-- ARGS...` | Pass remaining arguments to the program |
 | `--version` | Show the version |
-| `--help` | Show command-line help |
+| `-h`, `--help` | Show command-line help |
 | `--test` | Run the built-in unit tests |
 
 Files and `-e` expressions run in order and share a stack and dictionary.
@@ -121,12 +367,17 @@ PyForth loads `pyforth.conf` beside the interpreter, then
 `~/.config/pyforth.conf` if present. On Windows the user configuration is
 in `%USERPROFILE%\.config\pyforth.conf`. Both files contain Forth source and
 are optional. The bundled configuration loads `stdlib.fs`.
+With `--shell`, PyForth then loads `shell.fs` beside the interpreter and
+the optional personal file `~/.config/pyforth/shell.fs`.
 
 ## Testing
 
 Run `python3 pyforth.py --test` for the full suite.
-The suite checks the word index and runs the reference examples in temporary
-directories with simulated input and shell commands. From the project root, run
+The suite checks the word index and runs reference examples in temporary
+directories. On Linux and macOS it also runs local subprocesses, pipelines
+and a separate pseudo-terminal to test Ctrl+Z, background resume, foreground
+resume, Ctrl+C and prompt recovery. The tests need a working PTY device
+(`/dev/pts` on Linux). From the project root, run
 
 ~~~sh
 python3 -m unittest discover -s regression
@@ -135,6 +386,15 @@ python3 -m unittest discover -s regression
 On Windows, use `py` in place of `python3`. To regenerate the optional HTML
 and PDF example references after editing the tests, run
 `python3 regression/generate_examples.py`.
+
+For a Linux smoke test, run the following from the project root. The first
+command should print 42. The second prints a job number and process group,
+then checks that the background job completed successfully.
+
+~~~sh
+python3 pyforth.py --no-repl -e '6 7 * . cr'
+python3 pyforth.py --shell --no-repl -e '$ exit 0 &' -e '$! wait 0 == assert'
+~~~
 
 For manual builds and documentation changes, see the
 [documentation guide](docs/README.md).

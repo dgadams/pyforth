@@ -124,5 +124,155 @@
         ]
       }
     ]
+  },
+  {
+    "title": "Optional shell mode",
+    "sections": [
+      {
+        "heading": "Start a shell session",
+        "description": "Place shell.fs beside pyforth.py. After normal startup, --shell loads that library and then ~/.config/pyforth/shell.fs if present. At the pfsh> prompt, start a command with a dollar sign and a space. Only run trusted input.",
+        "code": [
+          "python3 pyforth.py --shell",
+          "$ echo hello",
+          "$? . cr"
+        ]
+      },
+      {
+        "heading": "Run a command or change directory",
+        "description": "Each command runs in a fresh system shell. Pipes and redirection use its syntax. $? gives the exit status. Use Forth CD to change the session directory and PWD to print it. CWD returns the path. A child shell cannot change the parent directory.",
+        "code": [
+          "cwd cd",
+          "pwd",
+          "\"*.fs\" glob . cr"
+        ]
+      },
+      {
+        "heading": "Find files and programs",
+        "description": "GLOB returns sorted matches or an empty list. CD and GLOB expand a leading tilde. WHICH returns an executable path or an empty string. ENV returns a copy of the environment. Use SETENV for changes.",
+        "code": [
+          "\"python3\" which . cr",
+          "env \"PATH\" in? . cr"
+        ]
+      },
+      {
+        "heading": "Use shell mode in scripts",
+        "description": "Put --shell before --script. The prefix also works with -e and piped source. It applies only at the top level. Inside definitions use SYSTEM or SH>. Hex literals such as $FF still work.",
+        "code": [
+          "python3 pyforth.py --shell --script task.fs"
+        ]
+      }
+    ]
+  },
+  {
+    "title": "Interactive shell features",
+    "sections": [
+      {
+        "heading": "Customize the prompt",
+        "description": "Start with --shell. Change the prompt value at any time or put the first line in ~/.config/pyforth/shell.fs. The fields show the current directory, data stack depth and previous shell exit status. Unfinished input uses .. instead.",
+        "code": [
+          "\"{cwd} [{depth}] ({status})> \" to prompt",
+          "\"pfsh> \" to prompt"
+        ]
+      },
+      {
+        "heading": "Save and restore directories",
+        "description": "PUSHD changes directory and saves the old path. DIRS gives a list starting with the current directory, then saved paths in return order. POPD restores the latest saved path. CD does not change saved paths. Failed changes preserve the directory stack.",
+        "code": [
+          "\"~\" pushd",
+          "dirs . cr",
+          "popd pwd"
+        ]
+      },
+      {
+        "heading": "Complete commands and paths",
+        "description": "With readline, press Tab to complete Forth words or a path in a double-quoted string. After the dollar prefix, Tab looks for executables on PATH and completes file arguments. Directory matches end with a separator.",
+        "code": [
+          "words-like push"
+        ]
+      },
+      {
+        "heading": "Recall previous input",
+        "description": "Use Up and Down or inspect the list returned by HISTORY. Readline saves up to 1,000 entries on normal exit in ~/.local/state/pyforth/history or under XDG_STATE_HOME. Avoid typing secrets. Without readline, HISTORY gives an empty list and Tab completion is unavailable.",
+        "code": [
+          "history ' println each"
+        ]
+      }
+    ]
+  },
+  {
+    "title": "Direct execution and native pipelines",
+    "sections": [
+      {
+        "heading": "Run an executable",
+        "description": "Start with --shell. RUN ( argv -- status ) takes a list of strings, starting with the program name. Each argument is literal. Use the dollar prefix for shell expansion. These examples use POSIX printf and tr.",
+        "code": [
+          "[] \"printf\" append \"%s\\n\" append \"one argument\" append run . cr"
+        ]
+      },
+      {
+        "heading": "Capture standard output",
+        "description": "CAPTURE ( argv -- text status ) keeps trailing newlines. The status is on top. Print it with a dot, then print the text with TYPE. Standard error stays separate. The example prints 0 followed by the literal $HOME *.",
+        "code": [
+          "[] \"printf\" append \"%s\" append \"$HOME *\" append capture . type cr"
+        ]
+      },
+      {
+        "heading": "Connect programs with native pipes",
+        "description": "PIPE ( stages -- status ) takes a list of argument lists. The programs run concurrently. Each reads the preceding output. PIPE> ( stages -- text status ) captures the final output as UTF-8 text. Both examples below use the same stages.",
+        "code": [
+          ": greeting [] \"printf\" append \"hello world\\n\" append ;",
+          ": upper-case [] \"tr\" append \"a-z\" append \"A-Z\" append ;",
+          ": stages [] greeting append upper-case append ;",
+          "stages pipe . cr",
+          "stages pipe> . type"
+        ]
+      },
+      {
+        "heading": "Check the result",
+        "description": "All four words update $? with the last program’s status. A nonzero exit is a result. Failure to launch raises an error and sets $? to 127 for a missing executable or 126 for other launch errors. Capture holds the result in memory.",
+        "code": [
+          "$? . cr"
+        ]
+      }
+    ]
+  },
+  {
+    "title": "Background jobs and signals",
+    "sections": [
+      {
+        "heading": "Start a job on Linux or macOS",
+        "description": "Use --shell. Put a space before the final &. PyForth prints a job number and process group ID. JOBS lists tracked jobs. $! gives the latest job number. PID gives the interpreter process ID.",
+        "code": [
+          "$ sleep 10 &",
+          "jobs",
+          "$! kill $! wait . cr"
+        ]
+      },
+      {
+        "heading": "Stop and resume a process group",
+        "description": "SPAWN starts an argument list and leaves a job ID. SIGNAL takes an ID and signal name. BG resumes a stopped group. FG resumes it with the terminal. Ctrl+Z stops a foreground job. Ctrl+C interrupts it even if the parent shell ignored interrupts. Use JOBS to check the result.",
+        "code": [
+          "[] \"sleep\" append \"30\" append spawn",
+          "dup \"STOP\" signal dup wait . cr",
+          "dup bg dup kill wait . cr"
+        ]
+      },
+      {
+        "heading": "Start a native pipeline",
+        "description": "PIPE& takes a list of argument lists and returns one job ID. All stages share a process group. WAIT collects the final status. Background output shares your terminal. Use FG to let a job read from it.",
+        "code": [
+          "[] [] \"printf\" append \"abc\" append append",
+          "[] \"wc\" append \"-c\" append append pipe&",
+          "wait . cr"
+        ]
+      },
+      {
+        "heading": "Collect the result",
+        "description": "WAIT and FG return the final exit code, a negative terminating signal or 128 plus a stop signal. They update $?. Finished jobs remain listed until collected. Normal exit sends HUP and CONT to remaining groups.",
+        "code": [
+          "$? . cr"
+        ]
+      }
+    ]
   }
 ]
