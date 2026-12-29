@@ -1,6 +1,6 @@
-# Building the PyForth cheat sheet
+# Building the PyForth reference
 
-The builder generates `pyforth-cheat-sheet.pdf` in the project root.
+The builder generates `pyforth-reference-0.14.0.pdf` in the project root.
 It requires Python 3.9 or newer and ReportLab.
 
 ## Build on macOS or Linux
@@ -32,6 +32,7 @@ python docs/build_cheat_sheet.py --output /path/to/preview.pdf
 
 - Edit `preface.txt` for the PDF preface and keep the project README in sync.
 - Edit `primer.py` for the four-page beginner primer.
+- Edit `guide_pages.py` for the CLI guide and practical examples.
 - Edit `word-examples.txt` for the per-word examples. Each line contains a word,
   a pipe and example source. Use `~NL~` for a line break.
 - Edit the sections in `build_cheat_sheet.py` to change topic order, examples

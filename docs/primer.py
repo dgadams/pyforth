@@ -59,7 +59,7 @@ PRIMER = [
                 'In PyForth, DO and ?DO both skip equal bounds. BEGIN ... UNTIL repeats until its flag '
                 'is true. WHILE ... REPEAT tests before the body. +LOOP takes a nonzero step.',
                 ['0 5 0 do i + loop . cr       \\ 10',
-                 '0 begin 1+ dup 3 = until . cr  \\ 3'],
+                 '0 begin 1+ dup 3 == until . cr  \\ 3'],
             ),
         ],
     ),

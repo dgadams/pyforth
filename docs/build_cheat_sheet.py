@@ -12,6 +12,7 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / 'docs'))
 from build_word_glossary import entries, word_examples, split_effect
 from primer import PRIMER
+from guide_pages import GUIDE_PAGES
 from pyforth import VERSION
 
 data = {w: (d, e) for w, d, e, _ in entries()}
@@ -320,7 +321,7 @@ for title, desc, example, words in sections2:
     plans.append(chunks)
 
 starts = []
-page = 4 + len(PRIMER)
+page = 4 + len(PRIMER) + len(GUIDE_PAGES)
 for chunks in plans:
     starts.append(page)
     page += len(chunks)
@@ -354,6 +355,26 @@ def render_primer():
         end()
 
 
+def render_guides():
+    for i, (title, blocks) in enumerate(GUIDE_PAGES):
+        dest(f'guide{i}', title, 1)
+        frame(4 + len(PRIMER) + i, title, 'User guide')
+        y = 640
+        for heading, description, code in blocks:
+            txt(36, y, heading, 'Helvetica-Bold', 15, navy)
+            y = para(36, y - 23, description, size=11, leading=16) - 6
+            height = 15 * len(code) + 12
+            color(pale)
+            c.roundRect(36, y - height + 5, 540, height, 5, fill=1, stroke=0)
+            for code_line in code:
+                txt(46, y - 10, code_line, 'Courier', 9, navy)
+                y -= 15
+            y -= 22
+        if y < 48:
+            raise ValueError(f'{title} exceeds the page height')
+        end()
+
+
 def render_reference_row(row, y):
     word, descriptions, diagram, return_diagram, inline, code, height = row
     txt(36, y - 11, word, 'Courier-Bold', 11, navy)
@@ -383,19 +404,19 @@ def build(output):
     """Render the task-based reference to a PDF."""
     global c
     c = canvas.Canvas(str(output), pagesize=(W, H), pageCompression=1)
-    c.setTitle(f'PyForth {VERSION} | Cheat Sheet')
+    c.setTitle(f'PyForth {VERSION} | Reference')
     c.setAuthor('PyForth')
-    dest('cover', 'PyForth cheat sheet')
+    dest('cover', 'PyForth reference')
     color(navy)
     c.rect(0, 0, 612, 792, fill=1, stroke=0)
     txt(44, 726, 'LANGUAGE REFERENCE', 'Helvetica-Bold', 12, '#a9d9d7')
     txt(44, 610, 'PyForth', 'Helvetica-Bold', 50, '#ffffff')
-    txt(44, 560, 'Cheat sheet', 'Helvetica', 32, '#ffffff')
+    txt(44, 560, 'Reference', 'Helvetica', 32, '#ffffff')
     txt(44, 510, f'Version {VERSION}', 'Helvetica-Bold', 16, '#a9d9d7')
     line(44, 471, 568, 471, '#507287')
     txt(44, 425, 'A task-based reference for the interpreter,', 'Helvetica', 15, '#ffffff')
     txt(44, 402, 'bundled library and language syntax.', 'Helvetica', 15, '#ffffff')
-    txt(44, 81, 'Primer  /  Word reference  /  A-Z index', 'Helvetica', 11, '#a9d9d7')
+    txt(44, 81, 'Primer  /  User guide  /  Word reference  /  A-Z index', 'Helvetica', 11, '#a9d9d7')
     end()
     dest('preface', 'Author Preface')
     frame(2, 'Author Preface', 'Introduction')
@@ -411,6 +432,8 @@ def build(output):
     txt(36, 646, 'Select a topic or use the A-Z index at the end.', 'Helvetica', 11, muted)
     y = 612
     navigation = [('Beginner primer', 4, 'primer')]
+    navigation += [(title, 4 + len(PRIMER) + i, f'guide{i}')
+                   for i, (title, _) in enumerate(GUIDE_PAGES)]
     navigation += [(title, starts[i], f's{i}')
                    for i, (title, *_) in enumerate(sections2)]
     navigation += [('Alphabetical word index', index_start, 'index')]
@@ -423,6 +446,7 @@ def build(output):
     para(36, 105, 'D = data stack, R = return stack, Ex = example. Blue boxes show inputs, green boxes show outputs. The top of each stack is on the right.', size=10, leading=14, fill=muted)
     end()
     render_primer()
+    render_guides()
     for si, (title, desc, example, words) in enumerate(sections2):
         for j, chunk in enumerate(plans[si]):
             n = starts[si] + j
@@ -474,7 +498,7 @@ def build(output):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--output', type=Path, default=ROOT / 'pyforth-cheat-sheet.pdf')
+    parser.add_argument('--output', type=Path, default=ROOT / f'pyforth-reference-{VERSION}.pdf')
     args = parser.parse_args()
     build(args.output)
 if __name__ == '__main__':

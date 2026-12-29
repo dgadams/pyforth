@@ -41,8 +41,8 @@ I hope you enjoy exploring it.
   - [Inspecting words and errors](#inspecting-words-and-errors)
 - [Project files](#project-files)
 - [Testing and development](#testing-and-development)
-- [Cheat sheet guide](#cheat-sheet-guide)
-- [Cheat sheet development](#cheat-sheet-development)
+- [Reference guide](#reference-guide)
+- [Reference development](#reference-development)
 
 ## Overview
 
@@ -126,7 +126,10 @@ py pyforth.py --test
 - **History and completion:** Windows Python has no `readline` module, so there
   is no Tab completion or saved history. The console's own line editing still
   recalls lines within a session.
-- **Leaving the prompt:** type `bye`, or press Ctrl-Z and then Enter.
+- **Leaving the prompt:** type `bye` and press Enter. At an empty prompt in a
+  Windows console, press Ctrl+Z and then Enter for end of input. Ctrl+D is the
+  Unix and macOS shortcut and generally does not send EOF on Windows.
+  Ctrl+C cancels the current input.
 - **Status bar:** PyForth keeps a blank line between the prompt and the bar.
   A resized window is picked up at the next prompt.
 - **Keys:** `key` reports arrow and function keys as two codes.
@@ -135,8 +138,9 @@ py pyforth.py --test
   Unix commands.
 - **Scripts:** run them with `--script`; `chmod` and the `env -S` shebang
   line are for Unix-like systems.
-- **Startup files:** the per-user file is
-  `%USERPROFILE%\.config\pyforth.conf`.
+- **Startup files:** PyForth loads `pyforth.conf` beside `pyforth.py` first,
+  then `%USERPROFILE%\.config\pyforth.conf` if present. The bundled config
+  loads `stdlib.fs`. Keep it beside `pyforth.conf`.
 - **Redirected output:** add `--no-repl` to an `-e` command, or the prompt
   waits for input. PyForth writes UTF-8, but Windows PowerShell 5.1 may
   re-encode redirected output and garble non-ASCII characters.
@@ -155,6 +159,48 @@ py pyforth.py --test
 | `--help` | Show command-line help. |
 
 Files and expressions are processed in order. Piped input is also read as source unless a script or explicit `-` is used.
+
+### Multiple source files
+
+Pass file paths in execution order. All files and `-e` expressions share one
+data stack and dictionary. For example, let `defs.fs` contain
+
+~~~forth
+: square dup * ;
+~~~
+
+and let `main.fs` contain
+
+~~~forth
+7 square . cr
+~~~
+
+Run both files from the project directory.
+
+~~~sh
+python3 pyforth.py defs.fs main.fs --no-repl
+~~~
+
+On Windows, use the launcher if installed.
+
+~~~powershell
+py pyforth.py defs.fs main.fs --no-repl
+~~~
+
+This prints `49`. Without `--no-repl`, a terminal session opens the prompt
+after processing the files. Quote paths containing spaces. To pass arguments
+to the program, put them after `--`. They are available through `arg` and
+`args`.
+
+~~~powershell
+py pyforth.py defs.fs main.fs --no-repl -- red "two words"
+~~~
+
+For one script, `--script tool.fs red "two words"` passes everything after
+`tool.fs` to the script and exits. Standard input remains available to the
+script. A lone `-` in the file list reads Forth source from standard input
+at that position. Piped input is otherwise read as source after the files and
+expressions when `--script` is absent.
 
 ## Stack notation
 
@@ -584,7 +630,7 @@ This prints `5`. On an error, `catch` restores the stack entries. Changes to mut
 | [pyforth.conf](pyforth.conf) | Bundled startup configuration |
 | [test/examples.fs](test/examples.fs) | Runnable examples and assertions |
 | [test/test_pyforth.py](test/test_pyforth.py) | Unit and example tests |
-| [pyforth-cheat-sheet.pdf](pyforth-cheat-sheet.pdf) | Versioned cover, author preface, beginner primer, task reference and A–Z index |
+| [pyforth-reference-0.14.0.pdf](pyforth-reference-0.14.0.pdf) | Versioned cover, author preface, beginner primer, task reference and A–Z index |
 | `test/pyforth-examples.pdf` | Generated PDF examples, created on demand |
 | `test/pyforth-examples.html` | Generated HTML examples, created on demand |
 | [test/generate_examples.py](test/generate_examples.py) | Regenerates the example references |
@@ -618,23 +664,24 @@ python3 -m unittest discover -s test
 ~~~
 
 
-## Cheat sheet guide
+## Reference guide
 
 The PDF starts with the cover, author preface and linked contents on pages
 1–3. The four-page beginner primer on pages 4–7 introduces the data stack,
 definitions and control flow, strings and collections, and everyday scripts.
 
-The task-based reference begins on page 8. Each word has a description,
+The user guide on pages 8–11 covers startup, Windows, multiple files and practical examples.
+The task-based reference begins on page 12. Each word has a description,
 data-stack effect, a return-stack effect where applicable, and an example.
 D labels the data stack, R the return stack and Ex the example. Blue boxes
 show inputs and green boxes show outputs. The arrow points from the stack
 before the word runs to the stack afterward. The top item is on the right.
 
-The date, time and timing section begins on page 44 and groups `ms`,
+The date, time and timing section begins on page 52 and groups `ms`,
 `mono-ms` and `epoch` with the local clock words. The alphabetical index
-begins on page 52. Select a word or its page number to open the reference entry.
+begins on page 60. Select a word or its page number to open the reference entry.
 
-## Cheat sheet development
+## Reference development
 
 The task-based PDF is built with Python and ReportLab. Install ReportLab in
 your Python environment, then run the following commands from the project root.
@@ -651,7 +698,8 @@ To preview without replacing the checked-in PDF, use
 
 Edit `docs/preface.txt` for the PDF preface and keep the README preface in sync.
 Topic order, examples and word groupings live in `docs/build_cheat_sheet.py`.
-The primer content is in `docs/primer.py` and per-word examples are in
+The primer content is in `docs/primer.py`, the user guide is in
+`docs/guide_pages.py`, and per-word examples are in
 `docs/word-examples.txt`.
 The builder reads vocabulary descriptions and stack effects from
 `docs/build_word_glossary.py` and the interpreter. After changing the
