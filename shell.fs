@@ -2,10 +2,9 @@
 \ SPDX-License-Identifier: MIT
 
 \ PFSH supplies the OS and process words before loading this library.
-[undefined] pipe& abort" Use pfsh.py or pyforth.py --shell to load shell.fs"
+[undefined] pipe& abort" Use pfsh.py to load shell.fs"
 
 : pwd ( -- ) cwd type cr ;
-"pfsh> " value prompt
 
 \ A single command is a pipeline with one argument list.
 : run     ( argv -- status )      [] swap append pipe ;

@@ -274,7 +274,9 @@
       "ecr",
       "accept",
       "key",
+      "prompt",
       "page",
+      "cls",
       "typeof"
     ],
     "notes": []
@@ -401,7 +403,6 @@
     "words": [
       "env",
       "history",
-      "prompt",
       "run",
       "capture",
       "pipe",

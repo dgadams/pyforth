@@ -130,16 +130,15 @@
     "sections": [
       {
         "heading": "Choose your entry point",
-        "description": "PyForth starts at => with 257 names in the default configuration. PFSH starts at pfsh> with the same 257 names plus 24 shell words. The last two commands below are equivalent.",
+        "description": "PyForth starts at => with 259 names in the default configuration. PFSH starts at pfsh> with the same 259 names plus 23 shell words.",
         "code": [
           "python3 pyforth.py",
-          "python3 pfsh.py",
-          "python3 pyforth.py --shell"
+          "python3 pfsh.py"
         ]
       },
       {
         "heading": "Available in both",
-        "description": "The interpreter provides 222 names. The bundled library adds 29, including SH and SH?, and pyforth.conf adds six aliases. SYSTEM runs a command string. SH> captures its output. $? returns the last status. CWD returns a directory string.",
+        "description": "The interpreter provides 223 names. The bundled library adds 29, including SH and SH?, and pyforth.conf adds seven aliases. SYSTEM runs a command string. SH> captures its output. $? returns the last status. CWD returns a directory string.",
         "code": [
           "cwd type cr",
           "\"echo hello\" sh> type cr",
@@ -148,7 +147,7 @@
       },
       {
         "heading": "Only in PFSH",
-        "description": "Use WORDS-IN SHELL to list the additions. The PFSH label in the glossary and alphabetical index marks these 24 names. Plain PyForth cannot load them by reading shell.fs alone.",
+        "description": "Use WORDS-IN SHELL to list the additions. The PFSH label in the glossary and alphabetical index marks these 23 names. Plain PyForth cannot load them by reading shell.fs alone.",
         "code": [
           "words-in shell",
           "help capture",
@@ -170,17 +169,16 @@
     "sections": [
       {
         "heading": "Start a shell session",
-        "description": "Keep pfsh.py, pyforth.py and shell.fs together. Both commands below open PFSH. Choose one, then type the last two lines at pfsh>. PFSH loads the normal configuration, its own words, shell.fs and then ~/.config/pyforth/shell.fs if present.",
+        "description": "Keep pfsh.py, pyforth.py and shell.fs together. Run python3 pfsh.py, then type the last two lines at pfsh>. PFSH loads the normal configuration, its own words, shell.fs and then ~/.config/pyforth/shell.fs if present.",
         "code": [
           "python3 pfsh.py",
-          "python3 pyforth.py --shell",
           "$ echo hello",
           "$? . cr"
         ]
       },
       {
         "heading": "Run a command or change directory",
-        "description": "Each command runs in a fresh system shell. Pipes and redirection use its syntax. $? gives the exit status. Use Forth CD to change the session directory and PWD to print it. CWD returns the path. A child shell cannot change the parent directory.",
+        "description": "On Linux and macOS, $ runs simple programs directly and uses /bin/sh for pipes and redirection. Windows uses cmd.exe. Read the status with $?. Forth CD changes the session directory on all platforms.",
         "code": [
           "cwd cd",
           "pwd",
@@ -197,10 +195,47 @@
       },
       {
         "heading": "Use shell mode in scripts",
-        "description": "For a PFSH script use either command below. The dollar prefix also works with -e and piped source. Inside definitions use SYSTEM or SH>. A space or tab after the dollar sign distinguishes a command from $FF, $? and $!.",
+        "description": "For a PFSH script use the command below. The dollar prefix also works with -e and piped source. Inside definitions use SYSTEM or SH>. A space or tab after the dollar sign distinguishes a command from $FF, $? and $!.",
         "code": [
-          "python3 pfsh.py --script task.fs",
-          "python3 pyforth.py --shell --script task.fs"
+          "python3 pfsh.py --script task.fs"
+        ]
+      }
+    ]
+  },
+  {
+    "title": "PFSH command routing",
+    "sections": [
+      {
+        "heading": "Keep session changes",
+        "description": "On Linux and macOS, simple CD, PWD, EXPORT and UNSET commands run inside PFSH. Use lowercase names after the prefix. Programs inherit the environment. These commands add no Forth words.",
+        "code": [
+          "$ export COLOR=\"blue sky\"",
+          "$ printenv COLOR",
+          "$ unset COLOR"
+        ]
+      },
+      {
+        "heading": "Pass filenames directly",
+        "description": "In a scratch directory, create one file. Unquoted wildcards expand to sorted filenames. Quoted wildcards and unmatched patterns stay literal.",
+        "code": [
+          "$ touch one.txt",
+          "$ printf '%s\\n' *.txt \"*.txt\""
+        ]
+      },
+      {
+        "heading": "Choose the scope",
+        "description": "A simple cd changes the session. Use $$ to isolate a command in a child shell. The final line prints your home directory.",
+        "code": [
+          "$ cd ~",
+          "$$ cd /",
+          "$ pwd"
+        ]
+      },
+      {
+        "heading": "Use shell syntax",
+        "description": "Pipes, redirections, substitutions and compound commands send the whole line to /bin/sh. Changes there last only for that line. On Windows both prefixes use cmd.exe.",
+        "code": [
+          "$ printf \"blue\\n\" | tr a-z A-Z"
         ]
       }
     ]
@@ -218,7 +253,7 @@
       },
       {
         "heading": "PFSH / an interactive command",
-        "description": "Begin a top-level line with a dollar sign and a space. The system shell handles quoting, pipes and redirection. The Forth stack stays intact. A new child starts for each line. Use CD for a persistent directory change.",
+        "description": "Begin a top-level line with a dollar sign and a space. Use two dollar signs to force a child shell. Both forms leave the Forth stack intact.",
         "code": [
           "$ echo hello",
           "$? . cr"
@@ -248,7 +283,7 @@
     "sections": [
       {
         "heading": "Customize the prompt",
-        "description": "Start PFSH with python3 pfsh.py. Change the prompt value at any time or put the first line in ~/.config/pyforth/shell.fs. The fields show the current directory, data stack depth and previous shell exit status. Unfinished input uses .. instead.",
+        "description": "PROMPT works in both programs. Defaults are => and pfsh>. Set it in ~/.config/pyforth.conf for both or ~/.config/pyforth/shell.fs for PFSH only. The fields show the current directory, data stack depth and previous shell exit status. Unfinished input uses .. instead.",
         "code": [
           "\"{cwd} [{depth}] ({status})> \" to prompt",
           "\"pfsh> \" to prompt"

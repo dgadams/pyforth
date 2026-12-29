@@ -50,7 +50,7 @@ except ImportError:
     termios = tty = None
     import msvcrt
 
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 
 
 # ----------------------------------------------------------------------
@@ -604,6 +604,8 @@ WORD_INFO = {
     'system':     ('( cmd -- code ) Run shell command and push exit code',
                    ('system',), lambda vm: lambda:
                                     vm.push(vm._shell(vm.pop()).returncode)),
+    'prompt':     ('( -- text ) Read the prompt template. Set with TO PROMPT',
+                   (),          lambda vm: lambda: vm.push(vm._prompt.value)),
     'sh>':        ('( command -- text ) Run a shell command and capture '
                    'its output',
                    ('system',), lambda vm: vm._capture),
@@ -893,7 +895,20 @@ class Terminal:
     def _prompt_str(self):
         if self._mode() != "INTERP":
             return ".. "
-        return "=> "
+        if self._kind('prompt') != 'value':
+            return self.default_prompt
+        template = self.words['prompt'].cell.value
+        if not isinstance(template, str):
+            return self.default_prompt
+        try:
+            cwd = os.getcwd()
+        except OSError:
+            cwd = '?'
+        cwd = ''.join(c if c.isprintable() else '?' for c in cwd)
+        fields = {'cwd': cwd, 'depth': len(self.stack), 'status': self.status}
+        # Substitute known names only. Never evaluate user input on redraw.
+        return re.sub(r'{(cwd|depth|status)}',
+                      lambda m: str(fields[m[1]]), template)
 
     def _prepare_terminal(self):
         _enable_ansi()
@@ -1194,6 +1209,8 @@ class Forth(Terminal):
     # Setup
     # ------------------------------------------------------------------
 
+    default_prompt = "=> "
+
     def __init__(self, *, args=None, startup=False, interactive=False):
         # The right end of each list is the top. Data and return stacks
         # hold Python objects. DO and FOR put indices on a separate stack
@@ -1244,11 +1261,15 @@ class Forth(Terminal):
 
         # Each name points to a definition, not a slot that changes when
         # the name is reused. Synonyms simply share the same definition.
+        self._prompt = _Cell('prompt', self.default_prompt)
+        self._cells.add(self._prompt)
         self.words = {
             name: _Word(name, bind(self), kind='builtin')
             for name, (_, _, bind) in WORD_INFO.items()
             if bind is not None
         }
+        self.words['prompt'].kind = 'value'
+        self.words['prompt'].cell = self._prompt
         if startup or interactive:
             atexit.register(self._clear_status)
         if interactive:
@@ -1992,7 +2013,8 @@ class Forth(Terminal):
         """Display stack effect and description for `name`."""
         word = self.words.get(name)
         target = self._resolve(name)
-        if target in DOCS and (word is None or word.kind == 'builtin'):
+        if target in DOCS and (word is None or word.kind == 'builtin'
+                               or word.cell is self._prompt):
             self._out(f"{target}: {DOCS[target]}\n")
         elif word and word.source is not None:
             self._out(self._definition_text(name, word) + "\n")
@@ -2498,8 +2520,6 @@ Run Forth files in order. A single - reads source from stdin.
 Piped input is read after the arguments unless - is given.
 
   -e EXPR      Run a Forth expression
-  --shell      Start PFSH (also available as ./pfsh.py)
-               Use words-in shell to list the 24 additional words
   --no-repl    Exit after running the supplied input
   --script F   Run F, pass it the remaining arguments, then exit
   --           Pass the remaining arguments to the program
@@ -2577,16 +2597,6 @@ def main(interpreter=Forth):
             actions.append((script, None))
             script_args = list(args)
             no_repl = True
-        elif arg == '--shell':
-            if interpreter is Forth:
-                try:
-                    from pfsh import Shell
-                except ModuleNotFoundError as err:
-                    if err.name != 'pfsh':
-                        raise
-                    sys.exit("Error: --shell requires pfsh.py and shell.fs")
-                interpreter = Shell
-            program = "pfsh"
         elif arg == '--no-repl':
             no_repl = True
         elif arg == '-e':

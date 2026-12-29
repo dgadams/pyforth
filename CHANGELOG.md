@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.2.0
+
+- Start PFSH exclusively through `pfsh.py`. Remove the `--shell` option.
+- Share `prompt` between PyForth and PFSH, keeping their distinct defaults.
+- Launch simple PFSH commands directly on Linux and macOS, including
+  background jobs. Expand unquoted filenames and keep quoted arguments intact.
+- Keep simple `$ cd`, `$ export` and `$ unset` changes in PFSH. Add session
+  commands for directory display and job control. See the [migration notes](docs/migration.md)
+  for the change in how `$ kill` interprets numbers.
+- Delegate complex lines to the system shell. Use `$$ ` to force a child.
+- Include the configured `cls` synonym for `page` in both programs.
+
 ## 1.1.0
 
 - Launch PFSH directly with `pfsh.py` or keep using `pyforth.py --shell`.

@@ -28,7 +28,6 @@ SHELL_DOCS = {
     'glob': '( pattern -- list ) Return sorted matching paths, expanding ~',
     'which': '( name -- path ) Find an executable on PATH or return ""',
     'env': '( -- dict ) Copy the current environment',
-    'prompt': '( -- text ) Read the prompt template. Use TO PROMPT to set it',
     'pushd': '( path -- ) Change directory and save the previous directory',
     'popd': '( -- ) Return to the most recently saved directory',
     'dirs': '( -- list ) Current directory, then saved paths newest first',
@@ -48,6 +47,93 @@ SHELL_DOCS = {
     'kill': '( id -- ) Request termination of a job group with TERM (POSIX)',
     'pid': '( -- n ) Process ID of this interpreter',
 }
+
+
+# Parse only the simple POSIX subset. Keep quoted spans separate until
+# wildcard expansion so "*.txt", \*.txt and *.txt stay distinguishable.
+_BUILTINS = frozenset('cd pwd export unset jobs fg bg wait kill'.split())
+_SHELL_WORDS = frozenset("""
+    ! . : alias break case command continue do done elif else esac eval
+    exec exit fi for getopts hash if in local read readonly
+    return set shift then time times trap type ulimit umask unalias
+    until while
+""".split())
+_NAME = re.compile(r'[a-zA-Z_][a-zA-Z_0-9]*')
+_VARIABLE = re.compile(r'\$(?:([a-zA-Z_]\w*)|\{([a-zA-Z_]\w*)\})', re.ASCII)
+_PART = re.compile(r"""
+    [ \t]+                       # separator
+  | '[^']*'                      # single quoted
+  | "(?:[^"\\]|\\.)*"            # double quoted
+  | \\.                          # escaped character
+  | [^ \t'"\\|&;<>()$`{}\n]+    # ordinary text
+""", re.VERBOSE)
+
+
+def _expand_vars(text):
+    """Expand simple variable references in a session command argument."""
+    def value(match):
+        return os.environ.get(match[1] or match[2], '')
+    return _VARIABLE.sub(value, text)
+
+
+def _simple_argv(command):
+    """Return literal argv, or None to delegate the original line intact."""
+    words = []
+    parts = []
+    pos = 0
+    while pos < len(command):
+        match = _PART.match(command, pos) or _VARIABLE.match(command, pos)
+        if not match:
+            return None
+        part = match[0]
+        pos = match.end()
+        if part[0] in ' \t':
+            if parts:
+                words.append(parts)
+                parts = []
+        elif part.startswith('#') and not parts:
+            break
+        else:
+            parts.append(part)
+    if parts:
+        words.append(parts)
+    if not words:
+        return None
+
+    first = words[0][0]
+    if first in _SHELL_WORDS or re.match(r'[a-zA-Z_]\w*=', first):
+        return None
+    argv = []
+    for word in words:
+        literal = pattern = ''
+        for i, part in enumerate(word):
+            if part.startswith(("'", '\\')):
+                piece = part[1:-1] if part[0] == "'" else part[1:]
+            elif part.startswith(('"', '$')):
+                piece = part[1:-1] if part[0] == '"' else part
+                # Complex substitutions and shell field splitting belong
+                # to /bin/sh. Never reparse substituted values as syntax.
+                if re.search(r'[$`]', _VARIABLE.sub('', piece)):
+                    return None
+                if '$' in piece:
+                    if first not in _BUILTINS or '\\' in piece:
+                        return None
+                    piece = _expand_vars(piece)
+                else:
+                    piece = re.sub(r'\\(["\\])', r'\1', piece)
+            else:
+                if i == 0 and part.startswith('~'):
+                    part = os.path.expanduser(part)
+                literal += part
+                pattern += part
+                continue
+            literal += piece
+            pattern += glob.escape(piece)
+        if first != 'export' and glob.has_magic(pattern):
+            argv.extend(sorted(glob.glob(pattern)) or [literal])
+        else:
+            argv.append(literal)
+    return argv
 
 
 def _executables(prefix):
@@ -274,8 +360,10 @@ class _Jobs:
 class Shell(Forth):
     """PyForth with optional shell words and terminal job control."""
 
-    cli_notes = """PFSH adds 24 words to PyForth. Use words-in shell
-to list them. At pfsh>, start a line with "$ " to run a shell command.
+    default_prompt = "pfsh> "
+    cli_notes = """PFSH adds 23 words to PyForth. Use words-in shell
+to list them. On POSIX, $ runs simple commands directly. Use $$ to force
+a child shell. Session commands: cd pwd export unset jobs fg bg wait kill.
 Use RUN or CAPTURE for literal arguments and PIPE or PIPE> for pipelines.
 On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
 """
@@ -334,9 +422,9 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
             super()._show_help(name)
 
     @staticmethod
-    def _cd(path):
+    def _cd(path, *, expand=True):
         previous = os.getcwd()
-        os.chdir(os.path.expanduser(path))
+        os.chdir(os.path.expanduser(path) if expand else path)
         os.environ['OLDPWD'] = previous
         os.environ['PWD'] = os.getcwd()
         return previous
@@ -386,11 +474,15 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
             before = readline.get_line_buffer()[:readline.get_begidx()]
             command = before.lstrip()
             shell = (self._mode() == "INTERP"
-                     and command.startswith(('$ ', '$\t')))
+                     and command.startswith(('$ ', '$\t', '$$ ', '$$\t')))
             if shell and not text.startswith(('/', '.', '~', '"', "'")):
-                prefix = command[1:].rstrip()
+                prefix = command.lstrip('$').rstrip()
                 if not prefix or prefix.endswith(('|', ';', '&&', '||')):
-                    return _executables(text)
+                    choices = set(_executables(text))
+                    if os.name == 'posix' and not command.startswith('$$'):
+                        choices.update(w + ' ' for w in _BUILTINS
+                                       if w.startswith(text))
+                    return sorted(choices)
             # Readline splits on spaces even inside a quoted path. Only
             # replace the suffix it handed us, keeping the earlier text.
             quoted = re.search(r'(?:^|\s)("[^"]*)$', before)
@@ -403,44 +495,119 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
                 return _path_options(text, shell)
         return super()._completion_options(text)
 
-    def _prompt_str(self):
-        if self._mode() != "INTERP":
-            return super()._prompt_str()
-        if self._kind('prompt') != 'value':
-            return "pfsh> "
-        template = self.words['prompt'].cell.value
-        if not isinstance(template, str):
-            return "pfsh> "
-        try:
-            cwd = os.getcwd()
-        except OSError:
-            cwd = '?'
-        cwd = ''.join(c if c.isprintable() else '?' for c in cwd)
-        fields = {'cwd': cwd, 'depth': len(self.stack), 'status': self.status}
-        # Substitute known names only. Never evaluate user input on redraw.
-        return re.sub(r'{(cwd|depth|status)}',
-                      lambda m: str(fields[m[1]]), template)
-
     def feed_line(self, line):
-        # Dispatch before tokenization so quotes and pipes reach the shell
-        # unchanged. Require whitespace to preserve $? and $FF.
+        # Leave $?, $!, hex literals, definitions and Python blocks alone.
         if self._shell_words and self._mode() == "INTERP":
-            match = re.match(r'^[ \t]*\$[ \t]+', line)
+            match = re.match(r'^[ \t]*(\$\$?)[ \t]+', line)
             if match:
                 command = line[match.end():].rstrip('\r\n')
                 if command:
-                    self._command(command)
+                    if match[1] == '$$' or os.name != 'posix':
+                        self._shell(command)
+                    else:
+                        self._command(command)
                 return
         super().feed_line(line)
 
     def _command(self, command):
-        """Only a separate trailing & requests a managed background job."""
-        if os.name == 'posix' and re.search(r'\s&\s*$', command):
-            command = command.rstrip()[:-1].rstrip()
-            number = self._pipeline([['/bin/sh', '-c', command]], False, True)
-            self._out(f'[{number}] {self.jobs.table[number].group}\n')
+        """Dispatch one $ line without touching the Forth data stack."""
+        background = re.search(r'\s&\s*$', command)
+        if background:
+            command = command[:background.start()].rstrip()
+        argv = _simple_argv(command)
+        if background and argv and argv[0] in ('jobs', 'fg', 'bg', 'wait', 'kill'):
+            self.status = 1
+            self._err('pfsh: job commands must run in the foreground\n')
+            return
+        if argv and argv[0] in _BUILTINS and not background:
+            try:
+                self.status = self._builtin(argv[0], argv[1:])
+            except (OSError, ValueError) as err:
+                self.status = 1
+                self._err(f'pfsh: {argv[0]}: {err}\n')
+            return
+
+        if not argv or argv[0] in _BUILTINS:
+            if not background:
+                return self._shell(command)
+            argv = ['/bin/sh', '-c', command]
+        try:
+            result = self._pipeline([argv], False, bool(background))
+        except ValueError as err:
+            self.status = 1
+            self._err(f'pfsh: {err}\n')
+            return
+        except OSError as err:
+            # Launch failures set 126 or 127 in _run_stages.
+            self._err(f'pfsh: {argv[0]}: {err.strerror}\n')
+            return
+        if background:
+            self._out(f'[{result}] {self.jobs.table[result].group}\n')
+
+    def _builtin(self, name, args):
+        if name == 'cd':
+            if len(args) > 1:
+                raise ValueError('expected at most one directory')
+            path = args[0] if args else os.environ.get('HOME')
+            if path is None:
+                raise ValueError('HOME is not set')
+            previous = path == '-'
+            if previous:
+                path = os.environ.get('OLDPWD')
+                if not path:
+                    raise ValueError('OLDPWD is not set')
+            self._cd(path, expand=False)
+            if previous:
+                self._out(os.getcwd() + '\n')
+        elif name in ('pwd', 'jobs'):
+            if args:
+                raise ValueError('expected no arguments')
+            if name == 'pwd':
+                self._out(os.getcwd() + '\n')
+            else:
+                self.jobs.show()
+        elif name in ('export', 'unset'):
+            self._environment(name, args)
         else:
-            self._shell(command)
+            return self._job_command(name, args)
+        return 0
+
+    @staticmethod
+    def _environment(name, args):
+        if not args:
+            raise ValueError('expected a variable name')
+        changes = []
+        for arg in args:
+            key, equal, value = arg.partition('=')
+            if not _NAME.fullmatch(key) or (name == 'unset' and equal):
+                raise ValueError(f'invalid variable name: {key}')
+            changes.append((key, value if equal else os.environ.get(key, '')))
+        if name == 'export':
+            os.environ.update(changes)
+        else:
+            for key, _ in changes:
+                os.environ.pop(key, None)
+
+    def _job_command(self, name, args):
+        if name == 'wait' and not args:
+            for number in list(self.jobs.table):
+                self.jobs.wait(number)
+            return 0
+        sig = 'TERM'
+        if name == 'kill' and args and args[0].startswith('-'):
+            sig = args.pop(0)[1:]
+            if sig.isdecimal():
+                sig = signal.Signals(int(sig)).name
+        if not args and name in ('fg', 'bg'):
+            number = max(self.jobs.table, default=0)
+        elif len(args) == 1 and args[0].removeprefix('%').isdecimal():
+            number = int(args[0].removeprefix('%'))
+        else:
+            raise ValueError('expected a job number')
+        if name in ('fg', 'wait'):
+            return self.jobs.wait(number, foreground=name == 'fg')
+        self.jobs.send(number, 'CONT' if name == 'bg' else sig)
+        return 0
 
     def _shell(self, command, **options):
         if not options and _terminal_fd() is not None:

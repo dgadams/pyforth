@@ -1,11 +1,32 @@
 # Upgrading PyForth
 
+## Moving to 1.2.0
+
+Replace `python3 pyforth.py --shell` with `python3 pfsh.py` in scripts and
+aliases. Only `pfsh.py` starts PFSH. Keep any following options and arguments.
+
+Both programs now support `prompt`. Set it in `~/.config/pyforth.conf` for
+both, or in `~/.config/pyforth/shell.fs` for PFSH alone.
+
+Review top-level PFSH command lines on Linux and macOS.
+
+- **Check every simple `$ kill` first.** Its argument now identifies a PFSH
+  job. Use `$$ kill PID` to address a system process.
+- Simple `$ cd`, `$ export` and `$ unset` now persist. Use `$$ ` to isolate
+  changes. Complex lines such as `$ cd /tmp && pwd` still run in a child.
+- Simple external commands now run directly. Use `$$ ` for shell builtins,
+  exact system shell expansion or quoting rules. Keep `$ command &` for
+  managed jobs. To manage an explicit shell use `$ /bin/sh -c 'command' &`.
+
+Windows keeps cmd.exe for both prefixes. Plain PyForth, Forth definitions,
+`system`, `sh>`, `run` and `pipe` retain their existing behavior.
+See [command routing](../README.md#how-pfsh-chooses-where-to-run-a-command).
+
 ## Moving to 1.1.0
 
 For ordinary PyForth, keep `pyforth.py`, `pyforth.conf` and `stdlib.fs`.
 For PFSH, also install the matching `pfsh.py` and `shell.fs`. Run
-`python3 pfsh.py` or keep using `python3 pyforth.py --shell`. Existing
-`--shell --script` invocations continue to work.
+`python3 pfsh.py` or `python3 pfsh.py --script task.fs`.
 
 If you manually added `"shell.fs" require` to a Forth startup file, remove
 it. The pure Forth library now depends on primitives registered by PFSH.
@@ -15,7 +36,7 @@ Personal files load in the same order as before. History needs no conversion.
 
 For Python integrations use `from pfsh import Shell` and `Shell()` in place
 of setting `Forth.shell_mode` or calling private pipeline helpers. The
-[availability guide](vocabulary.md) lists the 257 shared names and 24
+[availability guide](vocabulary.md) lists the 259 shared names and 23
 PFSH additions. In PFSH, run `words-in shell` to see the additions.
 
 ## Moving to 1.0.0
@@ -61,8 +82,7 @@ Readline is optional. See [interactive shell features](../README.md#interactive-
 ## Moving to 0.18.0
 
 Existing scripts need no changes. To use [shell mode](../README.md#optional-shell-mode),
-install `shell.fs` beside the interpreter and pass `--shell` before any
-`--script` option. Move personal definitions that should override the five
+install `shell.fs` beside the interpreter and launch `pfsh.py`. Move personal definitions that should override the five
 shell words into `~/.config/pyforth/shell.fs`, loaded last. Shell mode
 executes top-level lines beginning with a dollar sign and whitespace,
 including lines in loaded files. Review scripts before enabling it.

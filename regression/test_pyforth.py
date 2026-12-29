@@ -1303,7 +1303,7 @@ class TestRegressions(unittest.TestCase):
         self.assertEqual(self.f.stack, [[10], 20])
 
     def test_config_aliases_and_library(self):
-        aliases = 'endif break 0= 0<> q quit'.split()
+        aliases = 'endif break 0= 0<> q quit cls'.split()
         self.assertFalse(set(aliases).intersection(self.f._all_word_names()))
         self.f.load_file(os.path.join(os.path.dirname(pyforth.__file__), 'pyforth.conf'))
         self.assertTrue(set(aliases).issubset(self.f._all_word_names()))
@@ -1516,15 +1516,23 @@ class TestDictionaryAndStorage(unittest.TestCase):
         for source in ('1 value x', 'variable x', 'defer x'):
             with self.subTest(source=source):
                 f = Forth()
+                initial = len(f._cells)
                 for _ in range(1000):
                     f.feed_line(source)
                 gc.collect()
-                self.assertEqual(len(f._cells), 1)
+                self.assertEqual(len(f._cells), initial + 1)
+
+    def test_marker_restores_prompt(self):
+        self.f.feed_line('marker reset : change "test> " to prompt ; change')
+        self.assertEqual(self.f._prompt_str(), 'test> ')
+        self.f.feed_line('reset')
+        self.assertEqual(self.f._prompt_str(), '=> ')
 
     def test_last_compiled_body_does_not_pin_replaced_cells(self):
+        initial = len(self.f._cells)
         self.f.feed_line('1 value v : reader v ; 2 constant v 3 constant reader')
         gc.collect()
-        self.assertEqual(len(self.f._cells), 0)
+        self.assertEqual(len(self.f._cells), initial)
 
     def test_two_swap_is_atomic(self):
         self.f.feed_line('7 >r 1 2 3')
@@ -1642,6 +1650,8 @@ class TestReference(unittest.TestCase):
             ctx.enter_context(unittest.mock.patch.dict(os.environ))
             ctx.enter_context(unittest.mock.patch.object(f, '_shell',
                                                           return_value=shell_result))
+            if shell:
+                ctx.enter_context(unittest.mock.patch.object(f, '_pipeline'))
             exit_status = None
             try:
                 f.load_stream(io.StringIO(source), name)
@@ -1687,6 +1697,7 @@ class TestReference(unittest.TestCase):
                 encoding='utf-8'))
             for page in pages:
                 if page['title'] in ('Direct execution and native pipelines',
+                                     'PFSH command routing',
                                      'Background jobs and signals'):
                     # Run the POSIX examples together in a real CLI below.
                     continue

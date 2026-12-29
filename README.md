@@ -1,4 +1,4 @@
-# PyForth 1.1.0
+# PyForth 1.2.0
 
 PyForth is a Forth-inspired interpreter written in Python. It runs interactively
 or executes `.fs` scripts. It uses Python objects on the data stack and does
@@ -11,9 +11,8 @@ not aim for full ANS Forth or Gforth compatibility.
 
 | Command | Prompt | Default vocabulary |
 | --- | --- | --- |
-| `python3 pyforth.py` | `=>` | 257 names |
-| `python3 pfsh.py` | `pfsh>` | All 257 PyForth names plus 24 shell words |
-| `python3 pyforth.py --shell` | `pfsh>` | The same PFSH session, for existing scripts |
+| `python3 pyforth.py` | `=>` | 259 names |
+| `python3 pfsh.py` | `pfsh>` | All 259 PyForth names plus 23 shell words |
 
 Both programs run Forth. Choose PFSH for interactive `$ ` command lines,
 directory changes, argument lists, native pipelines and job control. Plain
@@ -54,7 +53,7 @@ python3 pyforth.py --script examples/examples.fs
 python3 pfsh.py
 ~~~
 
-The version command should print `pyforth 1.1.0`. The example script prints
+The version command should print `pyforth 1.2.0`. The example script prints
 two hexadecimal conversions and the number vocabulary, then exits with
 status zero. At the `pfsh>` prompt, type `bye` to exit. For the regular
 Forth prompt, run `python3 pyforth.py`.
@@ -69,11 +68,11 @@ the project directory.
 
 | Startup | Names available |
 | --- | ---: |
-| Standalone `pyforth.py` | 222 |
-| With the bundled library and six aliases | 257 |
-| With `extras.fs` loaded too | 289 |
-| PFSH with the bundled configuration | 281 |
-| PFSH with `extras.fs` loaded too | 313 |
+| Standalone `pyforth.py` | 223 |
+| With the bundled library and seven aliases | 259 |
+| With `extras.fs` loaded too | 291 |
+| PFSH with the bundled configuration | 282 |
+| PFSH with `extras.fs` loaded too | 314 |
 
 Run only trusted scripts and configuration files. PyForth can execute
 Python code and shell commands with your account’s permissions.
@@ -99,12 +98,11 @@ or newer. Windows runs natively without WSL.
 ## Optional shell mode
 
 Keep `pfsh.py`, `pyforth.py` and `shell.fs` together. Start PFSH with
-`./pfsh.py` or `python3 pfsh.py`. The compatibility command
-`python3 pyforth.py --shell` runs the same class and startup files.
+`./pfsh.py` or `python3 pfsh.py`. Only `pfsh.py` starts shell mode.
 
 ### Which words can I use?
 
-The table lists **all 24 PFSH additions** alongside related words you can
+The table lists **all 23 PFSH additions** alongside related words you can
 use in either program. Counts assume the supplied configuration and no
 personal definitions. The [complete vocabulary](docs/vocabulary.md) lists
 every word with its stack effect, purpose and manual page.
@@ -114,7 +112,7 @@ every word with its stack effect, purpose and manual page.
 | Work with files and directories | `cwd` `path-join` `file-size` `file-exists?` `dir-exists?` | `cd` `pwd` `glob` `pushd` `popd` `dirs` |
 | Inspect programs and environment | `getenv` `getenv-or` `setenv` `unsetenv` | `which` `env` `pid` |
 | Run commands or capture output | `system` `sh` `sh?` `sh>` `$?` | `run` `capture` `pipe` `pipe>` |
-| Manage the session | `words` `help` `see` `bye` `q` `quit` | `prompt` `history` |
+| Manage the session | `words` `help` `see` `bye` `q` `quit` `prompt` | `history` |
 | Manage background jobs on POSIX | No job-control words | `spawn` `pipe&` `jobs` `$!` `wait` `fg` `bg` `signal` `kill` |
 
 In both programs, `words` shows everything currently defined. Try these
@@ -129,7 +127,7 @@ cwd type cr
 $? . cr
 ~~~
 
-In PFSH, use `words-in shell` to see just the 24 additions. `help`
+In PFSH, use `words-in shell` to see just the 23 additions. `help`
 explains a word's stack effect. `see` shows how a Forth word is defined.
 
 ~~~forth
@@ -166,14 +164,44 @@ pwd
 pwd
 ~~~
 
-A dollar sign followed by a space or tab at the start of a top-level line
-runs the rest of that line in the system shell (normally `/bin/sh` on Linux
-and macOS, `cmd.exe` on Windows). Leading indentation is allowed. Quotes,
-pipes and redirections follow that shell's rules. For example, on Linux
-try `$ ls -1 | sort`. Each command runs in a fresh process, inherits the
-terminal and leaves the Forth stack alone. Read its exit status with `$?`.
-A nonzero status does not stop a script or set PyForth's exit code.
-Use `$? (bye)` to exit with that status.
+### How PFSH chooses where to run a command
+
+Start a top-level line with `$ ` or `$$ ` followed by a command. A tab also
+works as the separator. Both prefixes leave the Forth stack alone.
+On Linux and macOS, PFSH chooses as follows.
+
+| Input | Where it runs | Effect |
+| --- | --- | --- |
+| `$ ls *.fs` | External program, launched directly | Passes sorted matching filenames to ls. |
+| `$ cd /tmp` | PFSH | Later commands and Forth words use /tmp. |
+| `$ export NOTE="two words"` | PFSH | Later programs inherit NOTE. |
+| `$ unset NOTE` | PFSH | Removes NOTE from the session. |
+| `$ cd /tmp && ls` | One child /bin/sh | Lists /tmp and leaves PFSH where it was. |
+| `$$ cd /tmp` | Forced child /bin/sh | The directory change ends with the child. |
+
+Simple commands preserve quoted spaces and empty arguments. A leading
+unquoted tilde expands to a home directory. Unquoted `*`, `?` and `[...]`
+expand to filenames. Quote or escape them to pass them literally. A pattern
+with no matches stays literal. Use `run` for a completely literal argument list.
+
+The session commands are lowercase. Use `$ cd` for home, `$ cd -` for the
+previous directory and `$ pwd` to print the current path. Use `$ export NAME=value`
+or `$ unset NAME` with one or more names. Simple variable references such as
+`$ export PATH="$HOME/bin:$PATH"` expand without splitting the value.
+Single quotes protect a literal dollar sign.
+
+Pipelines, redirections, compound commands, command substitution and variable
+references in external commands send the **whole line** to /bin/sh. For example,
+`$ export HERE=$(pwd)` changes only the child. Use `$ export HERE="$PWD"`
+after a directory change to keep it. Use `$$ ` whenever you need shell-specific
+behavior. On Windows both prefixes use cmd.exe.
+
+Read the last status with `$?`. A failed session command returns 1. A missing
+direct program returns 127 and other launch failures return 126. A nonzero
+status does not stop a script. Use `$? (bye)` to exit with that status.
+
+These prefixes and session commands belong to PFSH. They add no new Forth
+words. The following PFSH Forth words also work inside definitions.
 
 | Word | Stack effect | Behavior |
 | --- | --- | --- |
@@ -183,8 +211,7 @@ Use `$? (bye)` to exit with that status.
 | `which` | `( name -- path )` | Find an executable on PATH or return an empty string. |
 | `env` | `( -- dict )` | Return a snapshot of the environment. Use `setenv` to change it. |
 
-Use `"/tmp" cd` to stay in a directory. A command such as `$ cd /tmp`
-changes only the child shell. Use `system` or `sh>` inside Forth definitions.
+Use `system` or `sh>` inside Forth definitions.
 The prefix is inactive inside definitions, unfinished blocks and Python
 blocks. Hex numbers such as `$FF` still work.
 
@@ -196,11 +223,11 @@ supply the operating-system primitives.
 For example, add `: home "~" cd ;` to the personal file. Only load trusted
 source. Shell commands run with your account's permissions.
 
-The prefix also works with piped input, files and `-e`. Put `--shell`
-before `--script`. For example, from a POSIX terminal run
+The prefix also works with piped input, files and `-e`.
+For example, from a POSIX terminal run
 
 ~~~sh
-python3 pyforth.py --shell --no-repl -e '$ echo hello' -e '$? . cr'
+python3 pfsh.py --no-repl -e '$ echo hello' -e '$? . cr'
 ~~~
 
 ### Background jobs and signals in 0.21.0
@@ -208,7 +235,18 @@ python3 pyforth.py --shell --no-repl -e '$ echo hello' -e '$? . cr'
 Run `python3 pfsh.py` on Linux or macOS. Leave a space before
 the final `&` to start a managed shell command. PyForth prints its job
 number in brackets and its process group ID. The job number is local to
-this session. Use that number with the job words.
+this session. Use that number with the job words or the following commands.
+
+- `$ jobs` lists jobs. `$ fg %1` and `$ bg 1` use job 1. Omit the number
+  for the highest job ID still listed.
+- `$ wait 1` collects one status in `$?`. `$ wait` waits for all current jobs
+  to finish or stop and returns zero.
+- `$ kill 1` sends TERM to **job 1**. Use `$ kill -STOP %1` for another
+  signal. Use `$$ kill PID` for system process IDs.
+
+Run job commands in the foreground. A trailing ` &` on a simple program
+starts it directly. Complex background commands use /bin/sh. With `$$ `,
+the child shell handles any ampersand itself.
 
 ~~~forth
 $ sleep 10 &
@@ -305,10 +343,11 @@ Capture returns stdout in memory, decodes UTF-8 with replacement for invalid
 bytes, and keeps trailing newlines. Use `pipe` for large or binary output.
 The existing `sh>` still runs a shell command string and trims newlines.
 
-### Interactive shell features in 0.19.0
+### Customizing the prompt in both programs
 
-**Prompt.** The default is `pfsh> `. Set the Forth value `prompt` at the
-prompt or in `~/.config/pyforth/shell.fs` to make it permanent.
+PyForth defaults to `=> ` and PFSH to `pfsh> `. Enter the following in either
+program, or put it in `~/.config/pyforth.conf` to use it in both.
+For a PFSH-only override, put it in `~/.config/pyforth/shell.fs`, which loads last.
 
 ~~~forth
 "{cwd} [{depth}] ({status})> " to prompt
@@ -316,7 +355,10 @@ prompt or in `~/.config/pyforth/shell.fs` to make it permanent.
 
 `{cwd}` shows the working directory, `{depth}` the data stack depth and
 `{status}` the last shell command's exit status. Other text is literal.
-Use `"pfsh> " to prompt` to reset it. Unfinished input still uses `.. `.
+Use `"=> " to prompt` or `"pfsh> " to prompt` to restore the respective default.
+Unfinished input still uses `.. `.
+
+### Interactive features in PFSH
 
 **Directory stack.** Try this from the project directory.
 
@@ -340,7 +382,7 @@ stack lasts for one session.
 
 **Completion.** With Python readline, press Tab to complete a Forth word.
 For paths, start a double-quoted string and press Tab, for example after
-`"stdl`. On a `$ ` line, Tab looks for executables on PATH in command
+`"stdl`. On a `$ ` line, Tab looks for session commands and executables on PATH in command
 position and files or directories in argument position. Directory matches
 end with a separator so you can continue typing. Completion uses simple
 word boundaries and does not parse the full shell language.
@@ -365,7 +407,7 @@ At the interactive prompt, enter
 ~~~
 
 Use `.s` to inspect the stack and `help dup` to look up a word.
-Type `bye` to exit. The bundled configuration also accepts `q` and `quit`.
+Use `page` or its alias `cls` to clear the screen. Type `bye` to exit. The bundled configuration also accepts `q` and `quit`.
 
 Use `>string` to run an execution token and push its standard output as a
 string, preserving spaces and newlines. Any results from the word remain
@@ -419,7 +461,6 @@ and collection helpers such as `hypot` and `zip`, see the
 | Option | Purpose |
 | --- | --- |
 | `-e EXPR` | Evaluate an expression |
-| `--shell` | Launch PFSH from pyforth.py for compatibility |
 | `--no-repl` | Exit after processing the supplied input |
 | `--script FILE [ARGS...]` | Run one script with the remaining arguments, then exit |
 | `-` | Read Forth source from standard input |
@@ -489,7 +530,7 @@ then checks that the background job completed successfully.
 
 ~~~sh
 python3 pyforth.py --no-repl -e '6 7 * . cr'
-python3 pyforth.py --shell --no-repl -e '$ exit 0 &' -e '$! wait 0 == assert'
+python3 pfsh.py --no-repl -e '$ exit 0 &' -e '$! wait 0 == assert'
 ~~~
 
 For manual builds and documentation changes, see the
