@@ -54,7 +54,7 @@
       },
       {
         "heading": "Repeat work",
-        "description": "DO takes limit then start and excludes the limit. I gives the loop index. In PyForth, DO and ?DO both skip equal bounds. BEGIN ... UNTIL repeats until its flag is true. WHILE ... REPEAT tests before the body. +LOOP takes a nonzero step.",
+        "description": "DO takes limit then start and excludes the limit. I gives the loop index. DO skips equal bounds. BEGIN ... UNTIL repeats until its flag is true. WHILE ... REPEAT tests before the body. +LOOP takes a nonzero step.",
         "code": [
           "0 5 0 do i + loop . cr       \\ 10",
           "0 begin 1+ dup 3 == until . cr  \\ 3"
@@ -101,13 +101,13 @@
         "code": [
           "python3 pyforth.py -e '2 3 + . cr' --no-repl",
           "help dup",
-          "see sq",
+          "see sum",
           "words-like file"
         ]
       },
       {
         "heading": "Arguments and files",
-        "description": "Arguments after the script filename go to the script. ARGS returns them as a list when the bundled library is loaded. READ-LINES reads a text file. Check FILE-EXISTS? before reading a file that may be absent.",
+        "description": "Arguments after the script filename go to the script. ARGS returns them as a list when the bundled library is loaded. READ-LINES returns a list of lines. Check FILE-EXISTS? before reading a file that may be absent.",
         "code": [
           "python3 pyforth.py --script tool.fs notes.txt",
           "1 arg dup file-exists? if read-lines .s else drop then"
@@ -115,7 +115,7 @@
       },
       {
         "heading": "Environment and clocks",
-        "description": "GETENV returns a string or an empty string if unset. TIME and DATE return local formatted strings. EPOCH is Unix milliseconds. MONO-MS is suited to elapsed timing because it uses a monotonic clock. MS waits in milliseconds.",
+        "description": "GETENV returns a string or an empty string if unset. TIME and DATE return formatted local strings. EPOCH is Unix milliseconds. MONO-MS is suited to elapsed timing because it uses a monotonic clock. MS waits in milliseconds.",
         "code": [
           "\"HOME\" getenv type cr",
           "date type space time type cr",

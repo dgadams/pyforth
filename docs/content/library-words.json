@@ -1,5 +1,9 @@
 {
   "words": {
+    "-rot": {
+      "description": "Move the top item below the next two",
+      "effect": "a b c -- c a b"
+    },
     "all?": {
       "description": "Test whether every item satisfies a predicate",
       "effect": "seq xt -- flag"
@@ -20,33 +24,13 @@
       "description": "Define a zero-filled list of n items",
       "effect": "n \"name\" --"
     },
-    "average": {
-      "description": "Return the arithmetic mean of a nonempty list",
-      "effect": "list -- mean"
-    },
-    "clamp": {
-      "description": "Limit a value to the inclusive range from lo to hi",
-      "effect": "x lo hi -- x'"
-    },
-    "cube": {
-      "description": "Raise a number to the third power",
-      "effect": "n -- n^3"
-    },
     "date": {
       "description": "Return the local date as YYYY-MM-DD",
       "effect": "-- s"
     },
-    "deg>rad": {
-      "description": "Convert degrees to radians",
-      "effect": "deg -- rad"
-    },
     "die": {
       "description": "Print a message to standard error and exit with status 1",
       "effect": "message --"
-    },
-    "empty?": {
-      "description": "Test whether a collection is empty",
-      "effect": "collection -- flag"
     },
     "enum": {
       "description": "Define a constant with the current value and return the next value",
@@ -55,10 +39,6 @@
     "enumerate": {
       "description": "Return index/value tuples",
       "effect": "seq -- pairs"
-    },
-    "even?": {
-      "description": "Return whether an integer is even",
-      "effect": "n -- flag"
     },
     "find": {
       "description": "Return the first matching value and a success flag",
@@ -72,10 +52,6 @@
       "description": "Flatten one level of iterables into a list",
       "effect": "seq -- list"
     },
-    "gcd": {
-      "description": "Return the greatest common divisor of two integers",
-      "effect": "n1 n2 -- gcd"
-    },
     "getenv-or": {
       "description": "Read an environment variable, using a default if empty or unset",
       "effect": "name default -- value"
@@ -84,25 +60,9 @@
       "description": "Get the last element of a sequence",
       "effect": "seq -- x"
     },
-    "lcm": {
-      "description": "Return the least common multiple of two integers",
-      "effect": "n1 n2 -- lcm"
-    },
     "lines": {
       "description": "Split a string at line boundaries",
       "effect": "str -- list"
-    },
-    "ls": {
-      "description": "List the current directory in long format",
-      "effect": "--"
-    },
-    "merged": {
-      "description": "Merge dictionaries into a new dictionary",
-      "effect": "dict1 dict2 -- dict3"
-    },
-    "odd?": {
-      "description": "Return whether an integer is odd",
-      "effect": "n -- flag"
     },
     "phi": {
       "description": "Golden ratio constant",
@@ -116,37 +76,13 @@
       "description": "Multiply the numbers in a list",
       "effect": "list -- product"
     },
-    "pwd": {
-      "description": "Print the current working directory",
-      "effect": "--"
-    },
-    "rad>deg": {
-      "description": "Convert radians to degrees",
-      "effect": "rad -- deg"
-    },
     "read-lines": {
       "description": "Read a text file into a list of lines",
       "effect": "path -- list"
     },
-    "rest": {
-      "description": "Return a sequence without its first element",
-      "effect": "seq -- seq2"
-    },
-    "sh": {
-      "description": "Run a shell command and discard its exit status",
-      "effect": "cmd --"
-    },
-    "sh?": {
-      "description": "Run a shell command and report whether it succeeded",
-      "effect": "cmd -- flag"
-    },
     "skip": {
       "description": "Skip the first n elements",
       "effect": "seq n -- seq2"
-    },
-    "sq": {
-      "description": "Square a number",
-      "effect": "n -- n^2"
     },
     "sum": {
       "description": "Add the numbers in a list",
@@ -163,14 +99,6 @@
     "unique": {
       "description": "Remove duplicates while preserving order",
       "effect": "seq -- list"
-    },
-    "unlines": {
-      "description": "Join a list of strings with newlines",
-      "effect": "list -- str"
-    },
-    "within": {
-      "description": "Return whether a value is at least lo and less than hi",
-      "effect": "n lo hi -- flag"
     },
     "zip": {
       "description": "Pair elements from two sequences",

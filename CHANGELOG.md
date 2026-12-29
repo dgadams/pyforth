@@ -1,5 +1,45 @@
 # Changelog
 
+## 0.16.0
+
+- Store source, behavior and storage together per definition. Preserve old
+  addresses, compiled references and alias help across redefinitions.
+- Reject read-only creation before touching a file. Check argument counts
+  before Python calls and stack depth before exchanging pairs with `2swap`.
+- Bind arithmetic in `sum` and `prod` when compiling the library.
+- Keep `first` and `last` in the standard library. Move `clamp`, `within`,
+  `gcd`, `lcm`, `average` and `merged` to `extras.fs`.
+- Remove `2*`, `2/`, `0<`, `0>`, `shift-args`, `tuple?`, `unloop` and
+  `unlines`. Configure `keys` as a synonym for `list`. See README for migration.
+- Check executable reference examples, dictionary metadata and line lengths.
+
+## 0.15.2
+
+- Use `0==` and `0!=` for zero comparisons. Keep `0=` and `0<>` in pyforth.conf.
+- Add `push` as a synonym for `append`. Use `-1 pop` to remove the last item.
+- Make `q` and `quit` available without a configuration file.
+- Document the interpreter's stacks, dictionary, variable storage and compiler.
+
+## 0.15.1
+
+- Simplify tokenization and escape decoding while preserving string syntax.
+- Test adjacent string words, literal names, and Unicode and octal escapes.
+
+## 0.15.0
+
+- Register implementations, stack effects, help and categories together.
+- Record branch destinations during compilation and share loop cleanup between DO and FOR.
+- Keep `phi`, `time`, `date` and `read-lines` in the standard library. Rename `slurp-file` to `read-file`.
+- Keep `q`, `quit`, `??`, `break` and `endif` in the configuration. Use `do`, `char` and `in?` in place of `?do`, `[char]` and `has-key?`.
+- Validate control structures at the end of named and anonymous definitions.
+- Prevent parsed names such as `help variable` from making a definition consume caller input.
+- Preserve compiled bindings for variables, values and deferred words. Reserve `base`.
+- Make `all?` use the same truth test as `any?`.
+- Keep `==` and `!=`. Add `-rot` and `2swap` to the library.
+- Move duplicate spellings to `pyforth.conf` and optional helpers to `extras.fs`.
+  Replace `substr` with `slice` using an exclusive end index. See the README for migration examples.
+- Add a Windows Python 3.13 CI job and refresh the reference and examples.
+
 ## 0.14.0
 
 - Add `for ... endfor` to iterate over Python iterables with `i`, `j` and `leave`.

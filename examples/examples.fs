@@ -1,3 +1,6 @@
+\ Copyright (c) 2026 dgadams
+\ SPDX-License-Identifier: MIT
+
 \ Run from the project directory with ./pyforth.py --script examples/examples.fs
 \ Assertions stop execution when a condition is false.
 
@@ -36,7 +39,7 @@ dup 2 remove len 2 == assert
 
 \ Look up and merge dictionary entries.
 {} 42 "answer" set
-dup "answer" has-key? assert
+dup "answer" in? assert
 dup "missing" 0 get-default 0 == assert
 {} 7 "other" set update
 dup "other" get 7 == assert
@@ -45,11 +48,11 @@ dup "other" get 7 == assert
 \ Skip one item and stop at another.
 0 5 0 range for
   dup 2 == if drop continue then
-  dup 4 == if drop break then
+  dup 4 == if drop leave then
   +
 endfor
 4 == assert
 
-\ BREAK also exits BEGIN loops.
-0 begin 1 + dup 3 == if break then again
+\ LEAVE also exits BEGIN loops.
+0 begin 1 + dup 3 == if leave then again
 3 == assert

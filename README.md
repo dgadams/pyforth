@@ -4,8 +4,19 @@ PyForth is a Forth-inspired interpreter written in Python. It runs interactively
 or executes `.fs` scripts. It uses Python objects on the data stack and does
 not aim for full ANS Forth or Gforth compatibility.
 
-See the [PyForth reference PDF](pyforth-reference-0.14.0.pdf) for language
-details, word descriptions, examples and the alphabetical index.
+[Reference manual](docs/pyforth-reference.pdf) · [Examples](examples/examples.fs) ·
+[Migration notes](docs/migration.md) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
+
+## Quick start
+
+From the project directory, run
+
+~~~sh
+python3 pyforth.py -e ': square dup * ; 7 square . cr' --no-repl
+~~~
+
+This prints `49`. On Windows, use `py` in place of `python3` and double
+quotes around the expression in Command Prompt.
 
 ## Requirements
 
@@ -19,7 +30,12 @@ only to build the reference PDF.
 
 Keep `pyforth.py`, `pyforth.conf` and `stdlib.fs` together in a directory.
 The configuration loads the bundled library. The interpreter can also run
-with just `pyforth.py`, using its built-in words.
+with just `pyforth.py`, using its built-in words. For additional helpers,
+keep `extras.fs` alongside the library and run `"extras.fs" require` from
+the project directory.
+
+Run only trusted scripts and configuration files. PyForth can execute
+Python code and shell commands with your account’s permissions.
 
 On Linux or macOS, open a terminal in that directory and run
 
@@ -49,8 +65,8 @@ At the interactive prompt, enter
 7 square . cr
 ~~~
 
-Type `bye` to exit. Use `.s` to inspect the stack or `help dup` for help
-on a word. See the reference PDF for the language and vocabulary.
+Use `.s` to inspect the stack and `help dup` to look up a word.
+Type `bye`, `q` or `quit` to exit.
 
 Run an expression or a script from the terminal
 
@@ -98,7 +114,9 @@ are optional. The bundled configuration loads `stdlib.fs`.
 
 ## Testing
 
-From the project root, run
+Run `python3 pyforth.py --test` for the full suite.
+The suite checks the word index and runs the reference examples in temporary
+directories with simulated input and shell commands. From the project root, run
 
 ~~~sh
 python3 -m unittest discover -s regression
@@ -108,49 +126,10 @@ On Windows, use `py` in place of `python3`. To regenerate the optional HTML
 and PDF example references after editing the tests, run
 `python3 regression/generate_examples.py`.
 
-## Building the reference PDF
+For manual builds and documentation changes, see the
+[documentation guide](docs/README.md).
 
-On macOS or Linux, run from the project root
+## License
 
-~~~sh
-./build-reference.sh
-~~~
-
-The script checks Python and ReportLab. If ReportLab is missing, it installs
-it in a local `.venv-docs` environment, which requires internet access.
-It updates and checks `docs/word-index.json` and builds the versioned PDF.
-
-For a preview at another path
-
-~~~sh
-./build-reference.sh --output /path/to/preview.pdf
-~~~
-
-This also updates the JSON index. On Windows, install ReportLab in a virtual
-environment and run the builder directly from the project root
-
-~~~powershell
-py -m venv .venv-docs
-.venv-docs\Scripts\Activate.ps1
-python -m pip install reportlab
-python docs/build_reference.py --update-index
-python docs/build_reference.py --check-index
-python docs/build_reference.py
-deactivate
-~~~
-
-### Editing the reference
-
-Documentation sources live in `docs/content/`.
-
-- `preface.json` contains the author preface.
-- `primer.json` and `guides.json` contain the introductory pages.
-- `sections.json` controls topic order, descriptions and word placement.
-- `library-words.json` contains bundled library descriptions and stack effects.
-- `word-examples.txt` contains per-word examples. Use `~NL~` for line breaks.
-
-Built-in word metadata comes from the interpreter. After changing the
-vocabulary or layout, rebuild the PDF and index. To check the index without
-writing it, run `python3 docs/build_reference.py --check-index`.
-
-See [CHANGELOG.md](CHANGELOG.md) for release notes.
+Copyright (c) 2026 dgadams. PyForth and its documentation are distributed
+under the [MIT License](LICENSE).

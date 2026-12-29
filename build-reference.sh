@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Copyright (c) 2026 dgadams
+# SPDX-License-Identifier: MIT
+
 set -euo pipefail
 
 # Run from the project root, even when invoked from another directory.

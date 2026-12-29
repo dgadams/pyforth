@@ -21,7 +21,7 @@
       },
       {
         "heading": "Startup and the prompt",
-        "description": "The interpreter loads pyforth.conf beside pyforth.py, then ~/.config/pyforth.conf if present. The bundled configuration loads stdlib.fs. At the prompt, use HELP for a word description and SEE for its definition. Ctrl+C cancels unfinished input.",
+        "description": "The interpreter loads pyforth.conf beside pyforth.py, then ~/.config/pyforth.conf if present. The bundled configuration loads stdlib.fs and compatibility aliases. Load extras.fs separately for optional helpers. Ctrl+C cancels unfinished input.",
         "code": [
           "help zip",
           "see enumerate",
@@ -95,7 +95,7 @@
         "heading": "Handle a failed operation",
         "description": "CATCH runs an execution token and returns zero on success. On error it restores the stack entries and pushes an error code or message. The example drops the restored inputs on failure.",
         "code": [
-          ": safe-div {: a b :} b 0= abort\" Division by zero\" a b // ;",
+          ": safe-div {: a b :} b 0== abort\" Division by zero\" a b // ;",
           ": try-div ['] safe-div catch",
           "  ?dup if . 2drop else . then cr ;",
           "20 4 try-div",
@@ -106,7 +106,7 @@
         "heading": "Pair and visit values",
         "description": "ZIP pairs elements up to the shorter sequence. Each pair is a tuple. FOR pushes each pair, and FORMAT expands the tuple into the fields.",
         "code": [
-          "\"abc\" 1 4 range zip",
+          "\"abc\" 4 1 range zip",
           "for \"{} -> {}\" format println endfor"
         ]
       },

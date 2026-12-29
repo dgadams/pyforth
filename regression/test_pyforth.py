@@ -1,5 +1,12 @@
+# Copyright (c) 2026 dgadams
+# SPDX-License-Identifier: MIT
+
 """Unit tests for pyforth, including the cheat sheet examples."""
 
+import ast
+import gc
+import json
+from pathlib import Path
 import contextlib
 import errno
 import io
@@ -57,6 +64,17 @@ class TestForth(unittest.TestCase):
         self.eval_line(r'"\d \z C:\\new"')
         self.assertEqual(self.f.stack, [r'\d \z C:\new'])
 
+    def test_escape_boundaries(self):
+        self.eval_line(r'"café \7777 \\n \d \N{SNOWMAN}"')
+        self.assertEqual(self.f.stack, ['café \u01ff7 \\n \\d ☃'])
+        for source in (r'"\N"', r'"\U123"', r'"\x０１"'):
+            with self.subTest(source=source), self.assertRaises(SyntaxError):
+                self.eval_line(source)
+
+    def test_adjacent_string_words_and_literal_names(self):
+        self.eval_line('s"one"s"two" char ( char "')
+        self.assertEqual(self.f.stack, ['one', 'two', 40, 34])
+
     def test_removed_escape_words(self):
         self.assertEqual(self.eval_line(r'[defined] s\" [defined] .\"'),
                          [False, False])
@@ -96,7 +114,7 @@ class TestForth(unittest.TestCase):
         self.eval_line('; 3 cube')
         self.assertFalse(self.f.compiling)
         self.assertEqual(self.f.stack, [27])
-        self.assertEqual(self.f.word_sources['cube'], ['dup', 'dup', '*', '*'])
+        self.assertEqual(self.f.words['cube'].source, ['dup', 'dup', '*', '*'])
 
     def test_multiline_interactive_blocks(self):
         self.eval_line('0 4 0 do')
@@ -107,6 +125,7 @@ class TestForth(unittest.TestCase):
         self.assertEqual(self.f.stack, [6])
 
     def test_endif_alias(self):
+        self.f.load_file(os.path.join(os.path.dirname(pyforth.__file__), 'pyforth.conf'))
         self.assertEqual(self.eval_line('true if 1 else 2 endif false if 3 else 4 endif'),
                          [1, 4])
         self.f.stack.clear()
@@ -116,6 +135,7 @@ class TestForth(unittest.TestCase):
         )
 
     def test_endif_multiline_and_help(self):
+        self.f.load_file(os.path.join(os.path.dirname(pyforth.__file__), 'pyforth.conf'))
         self.eval_line('true if')
         self.assertTrue(self.f.pending_tokens)
         self.eval_line('  7')
@@ -125,7 +145,7 @@ class TestForth(unittest.TestCase):
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
             self.eval_line('help endif')
-        self.assertIn('equivalent to THEN', out.getvalue())
+        self.assertIn('then: ( -- ) End of IF', out.getvalue())
 
     def test_conditionals_case_and_loops(self):
         src = ': fact dup 1 > if dup 1 - recurse * then ; 5 fact'
@@ -148,7 +168,7 @@ class TestForth(unittest.TestCase):
         self.assertEqual(self.eval_line(case_src), ["b", "c"])
 
     def test_exit_early_return(self):
-        src = ': check dup 0< if drop -1 exit then 2 * ; -5 check 4 check'
+        src = ': check dup 0 < if drop -1 exit then 2 * ; -5 check 4 check'
         self.assertEqual(self.eval_line(src), [-1, 8])
 
     def test_xt_defer_and_higher_order(self):
@@ -171,7 +191,7 @@ class TestForth(unittest.TestCase):
         self.f.stack.clear()
         self.assertEqual(self.eval_line('"  Hello  " strip upper'), ["HELLO"])
         self.f.stack.clear()
-        self.assertEqual(self.eval_line('"abcdef" 2 3 substr'), ["cde"])
+        self.assertEqual(self.eval_line('"abcdef" 2 5 slice'), ["cde"])
         self.f.stack.clear()
         self.assertEqual(self.eval_line('42 "val={}" format'), ["val=42"])
         self.f.stack.clear()
@@ -226,26 +246,26 @@ class TestForth(unittest.TestCase):
             self.f.run_tokens(self.f.tokenize('[] for 1'))
         self.assertEqual(self.f.loops, [])
 
-    def test_break_and_continue_in_counted_and_for_loops(self):
+    def test_leave_and_continue_in_counted_and_for_loops(self):
         self.assertEqual(self.eval_line(
-            '0 6 0 do i 2 == if continue then i 4 == if break then i + loop'), [4])
+            '0 6 0 do i 2 == if continue then i 4 == if leave then i + loop'), [4])
         self.f.stack.clear()
         self.assertEqual(self.eval_line(
             '5 0 range for dup 2 == if drop continue then '
-            'dup 4 == if drop break then endfor'), [0, 1, 3])
+            'dup 4 == if drop leave then endfor'), [0, 1, 3])
         self.assertEqual(self.f.loops, [])
 
-    def test_break_and_continue_in_stepped_loop(self):
+    def test_leave_and_continue_in_stepped_loop(self):
         self.assertEqual(self.eval_line(
             '0 6 0 do i 2 == if 2 continue then i + 2 +loop'), [4])
         self.assertEqual(self.f.loops, [])
 
-    def test_break_and_continue_in_begin_loops(self):
+    def test_leave_and_continue_in_begin_loops(self):
         for source in (
             '0 begin 1 + dup 2 == if continue then dup 4 == until',
-            '0 begin 1 + dup 2 == if continue then dup 4 == if break then again',
+            '0 begin 1 + dup 2 == if continue then dup 4 == if leave then again',
             '0 begin dup 5 < while 1 + dup 2 == if continue then '
-            'dup 4 == if break then repeat',
+            'dup 4 == if leave then repeat',
         ):
             with self.subTest(source=source):
                 self.f.stack.clear()
@@ -253,14 +273,15 @@ class TestForth(unittest.TestCase):
 
     def test_loop_control_is_local_to_innermost_loop(self):
         self.assertEqual(self.eval_line(
-            '0 3 0 do 4 0 do i 2 == if break then 1 + loop loop'), [6])
+            '0 3 0 do 4 0 do i 2 == if leave then 1 + loop loop'), [6])
         self.assertEqual(self.f.loops, [])
         self.f.stack.clear()
         self.assertEqual(self.eval_line(
-            '0 3 0 do begin 1 + break again i + loop'), [6])
+            '0 3 0 do begin 1 + leave again i + loop'), [6])
         self.assertEqual(self.f.loops, [])
 
     def test_loop_control_through_word_and_catch(self):
+        self.f.load_file(os.path.join(os.path.dirname(pyforth.__file__), 'pyforth.conf'))
         self.assertEqual(self.eval_line(
             ": skip continue ; : stop break ; "
             "0 5 0 do i 1 == if ['] skip catch then "
@@ -285,20 +306,20 @@ class TestForth(unittest.TestCase):
                          [['z', 'a', 'b', 'c']])
 
     def test_tuples_and_comments(self):
-        self.assertEqual(self.eval_line('() ( empty tuple ) tuple?'), [True])
+        self.assertEqual(self.eval_line('() ( empty tuple )'), [()])
         self.f.stack.clear()
         self.assertEqual(self.eval_line('[] 10 append 20 append tuple'), [(10, 20)])
         self.assertEqual(self.eval_line('dup len swap 1 get'), [2, 20])
         self.f.stack.clear()
         self.assertEqual(self.eval_line('"abc" tuple list'), [['a', 'b', 'c']])
         self.f.stack.clear()
-        self.assertEqual(self.eval_line('{} 42 "answer" set items for endfor tuple?'),
-                         [True])
+        self.assertEqual(self.eval_line('{} 42 "answer" set items for endfor'),
+                         [('answer', 42)])
         self.f.stack.clear()
-        self.assertEqual(self.eval_line('[] tuple?'), [False])
+        self.assertEqual(self.eval_line('[] tuple'), [()])
 
     def test_dictionary_operations(self):
-        self.assertEqual(self.eval_line('{} 42 "answer" set "answer" has-key?'), [True])
+        self.assertEqual(self.eval_line('{} 42 "answer" set "answer" in?'), [True])
         self.f.stack.clear()
         self.assertEqual(self.eval_line('{} 42 "answer" set "missing" 9 get-default'), [9])
         self.f.stack.clear()
@@ -327,10 +348,10 @@ class TestForth(unittest.TestCase):
                     SyntaxError, 'Unclosed string literal'):
                 self.eval_line(source)
 
-    def test_comments_and_unloop(self):
+    def test_comments_and_loop_exit(self):
         self.assertEqual(self.eval_line('1 ( if ) 2 \\ then'), [1, 2])
         self.f.stack.clear()
-        self.eval_line(': find 10 0 do i 3 == if i unloop exit then loop -1 ;')
+        self.eval_line(': find 10 0 do i 3 == if i exit then loop -1 ;')
         self.assertEqual(self.eval_line('find'), [3])
         self.f.stack.clear()
         self.eval_line(': n case 1 of 2 case 2 of 20 endof endcase endof '
@@ -354,11 +375,11 @@ class TestForth(unittest.TestCase):
         self.assertEqual(self.eval_line('17 5 /mod 0 ?dup 2 ?dup'),
                          [2, 3, 0, 2, 2])
         self.f.stack.clear()
-        self.assertEqual(self.eval_line('3 3 ?do i loop depth'), [0])
+        self.assertEqual(self.eval_line('3 3 do i loop depth'), [0])
 
 
     def test_core_helpers(self):
-        self.assertEqual(self.eval_line('5 1+ 1- 2* 2/ 3 min 9 max'), [9])
+        self.assertEqual(self.eval_line('5 1+ 1- 2 * 2 // 3 min 9 max'), [9])
 
     def test_python_block(self):
         for line in ('py:', '    def twice(x):', '        return x * 2',
@@ -370,12 +391,12 @@ class TestForth(unittest.TestCase):
         cases = {
             '6 3 xor  10 3 4 */  10 3 4 */mod': [5, 7, 2, 7],
             's" Hi"  char A  bl': ['Hi', 65, 32],
-            ': a [char] z ; a': [122],
+            ': a char z ; a': [122],
             ':noname 6 7 * ; execute': [42],
             's" 2 3 +" evaluate': [5],
             ": boom 9 9 5 throw ; 1 ' boom catch": [1, 5],
             ": ok 2 ; ' ok catch": [2, 0],
-            ': chk dup 0< abort" negative" ; -1 \' chk catch': [-1, -2],
+            ': chk dup 0 < abort" negative" ; -1 \' chk catch': [-1, -2],
             "' drop catch": ['Stack underflow'],
         }
         for code, expected in cases.items():
@@ -410,7 +431,7 @@ class TestForth(unittest.TestCase):
 
     def test_removed_words(self):
         names = self.f._all_word_names()
-        removed = """2swap 2over 2rot 2nip 2tuck -rot pick roll 2>r 2r> 2r@ rdepth 2constant create does> allot , here cell cells cell+ align aligned 2! 2@ 2variable fill erase move dump bounds on off <# # #s #> hold sign >number s>number? environment? u. u.r compare search /string -leading -trailing""".split()
+        removed = """2over 2rot 2nip 2tuck -rot pick roll 2>r 2r> 2r@ rdepth 2constant create does> allot , here cell cells cell+ align aligned 2! 2@ 2variable fill erase move dump bounds on off <# # #s #> hold sign >number s>number? environment? u. u.r compare search /string -leading -trailing""".split()
         self.assertEqual([w for w in removed if w in names], [])
 
     def test_fetch_and_store_need_a_variable(self):
@@ -434,10 +455,10 @@ class TestForth(unittest.TestCase):
         self.f.load_file(os.path.join(os.path.dirname(pyforth.__file__), 'stdlib.fs'))
         self.assertEqual(self.eval_line('5 0 range first 5 0 range last'), [0, 4])
         self.f.stack.clear()
-        self.assertEqual(self.eval_line('5 0 range rest 5 0 range 2 take 5 0 range 2 skip'),
+        self.assertEqual(self.eval_line('5 0 range 1 skip 5 0 range 2 take 5 0 range 2 skip'),
                          [[1, 2, 3, 4], [0, 1], [2, 3, 4]])
         self.f.stack.clear()
-        self.assertEqual(self.eval_line('5 0 range -1 take 5 0 range -1 skip [] empty?'),
+        self.assertEqual(self.eval_line('5 0 range -1 take 5 0 range -1 skip [] len 0=='),
                          [[], [0, 1, 2, 3, 4], True])
         self.f.stack.clear()
         self.assertEqual(self.eval_line('3 0 range "ab" zip'), [[(0, 'a'), (1, 'b')]])
@@ -452,10 +473,11 @@ class TestForth(unittest.TestCase):
     def test_collection_predicates_and_merge(self):
         self.f.load_file(os.path.join(os.path.dirname(pyforth.__file__), 'stdlib.fs'))
         self.assertEqual(self.eval_line(
-            "3 0 range ' 0> any? 3 0 range ' 0> all? "
-            "3 0 range ' 0> find [] ' 0> find [] ' 0> all?"),
+            "3 0 range :noname 0 > ; any? 3 0 range :noname 0 > ; all? "
+            "3 0 range :noname 0 > ; find [] :noname 0 > ; find [] :noname 0 > ; all?"),
             [True, False, 1, True, None, False, True])
         self.f.stack.clear()
+        self.f.load_file(os.path.join(os.path.dirname(pyforth.__file__), 'extras.fs'))
         self.assertEqual(self.eval_line(
             '{} 1 "a" set dup {} 2 "a" set 3 "b" set merged'),
             [{'a': 1}, {'a': 2, 'b': 3}])
@@ -491,7 +513,7 @@ class TestForth(unittest.TestCase):
 
     def test_redefinition_addresses_and_status(self):
         self.eval_line(': x 1 ; variable x')
-        self.assertNotIn('x', self.f.word_sources)
+        self.assertIsNone(self.f.words['x'].source)
         for bad in (': if ;', '1 constant then', '5 @'):
             with self.subTest(bad), self.assertRaises(
                     (SyntaxError, NameError)):
@@ -557,7 +579,7 @@ class TestForth(unittest.TestCase):
             lib = os.path.join(root, 'lib.fs')
             self.eval_line(f'"1" "{lib}" write-file')
             self.eval_line(f'"{lib}" require "{lib}" require')
-            self.eval_line(f'"hi" "{data}" write-file "{data}" slurp-file')
+            self.eval_line(f'"hi" "{data}" write-file "{data}" read-file')
             separator = '&' if os.name == 'nt' else ';'  # cmd.exe vs sh
             self.eval_line(f'"echo out{separator} exit 2" sh> $?')
         self.assertEqual(self.f.stack, [1, 'hi', 'out', 2])
@@ -745,7 +767,7 @@ class TestNewWords(unittest.TestCase):
         self.assertEqual(forth.pop(), 274)
         forth.feed_line('0 0 5 do 1 + -1 +loop')
         self.assertEqual(forth.pop(), 5)
-        forth.feed_line('0 5 5 ?do 1 + loop')
+        forth.feed_line('0 5 5 do 1 + loop')
         self.assertEqual(forth.pop(), 0)
 
     def test_epoch_milliseconds(self):
@@ -767,6 +789,7 @@ class TestLibraryAndRuntime(unittest.TestCase):
     def test_formatted_local_date_and_time(self):
         forth = Forth()
         forth.load_file(os.path.join(os.path.dirname(pyforth.__file__), 'stdlib.fs'))
+        forth.load_file(os.path.join(os.path.dirname(pyforth.__file__), 'extras.fs'))
         fixed = pyforth.time.struct_time((2024, 2, 3, 4, 5, 6, 5, 34, -1))
         with unittest.mock.patch('pyforth.time.localtime', return_value=fixed):
             forth.feed_line('hex time date decimal')
@@ -808,9 +831,11 @@ class TestLibraryAndRuntime(unittest.TestCase):
     def test_library_math_helpers(self):
         forth = Forth()
         forth.load_file(os.path.join(os.path.dirname(pyforth.__file__), 'stdlib.fs'))
+        forth.load_file(os.path.join(os.path.dirname(pyforth.__file__), 'extras.fs'))
         forth.feed_line('48 18 gcd -48 18 gcd 0 0 gcd')
         forth.feed_line('48 18 lcm -4 6 lcm 0 0 lcm 0 5 lcm')
         self.assertEqual(forth.stack, [6, 6, 0, 144, 12, 0, 0])
+        forth.load_file(os.path.join(os.path.dirname(pyforth.__file__), 'extras.fs'))
         forth.feed_line('phi phi')
         self.assertAlmostEqual(forth.stack[-1], 1.618033988749895)
         self.assertEqual(forth.stack[-2], forth.stack[-1])
@@ -818,6 +843,7 @@ class TestLibraryAndRuntime(unittest.TestCase):
     def test_average_empty_list(self):
         forth = Forth()
         forth.load_file(os.path.join(os.path.dirname(pyforth.__file__), 'stdlib.fs'))
+        forth.load_file(os.path.join(os.path.dirname(pyforth.__file__), 'extras.fs'))
         forth.feed_line("[] 2 append 4 append average [] ' average catch")
         self.assertEqual(forth.stack, [3.0, [], -2])
 
@@ -854,7 +880,7 @@ class TestLibraryAndRuntime(unittest.TestCase):
 
     def test_equal_loop_bounds(self):
         forth = Forth()
-        forth.feed_line('3 3 do 99 loop 3 3 ?do 99 loop')
+        forth.feed_line('3 3 do 99 loop')
         self.assertEqual(forth.stack, [])
         self.assertEqual(forth.loops, [])
 
@@ -926,7 +952,7 @@ STACK_EXAMPLES = [
      [1024, 9]),
     ('5 negate -3 abs',
      [-5, 3]),
-    ('5 1+ 5 1- 5 2* 5 2/',
+    ('5 1+ 5 1- 5 2 * 5 2 //',
      [6, 4, 10, 2]),
     ('3 9 min 3 9 max',
      [3, 9]),
@@ -968,7 +994,7 @@ STACK_EXAMPLES = [
      [49]),
     (': fact dup 1 > if dup 1 - recurse * then ;\n5 fact',
      [120]),
-    (': f dup 0< if drop 0 exit then 2 * ;\n-4 f 4 f',
+    (': f dup 0 < if drop 0 exit then 2 * ;\n-4 f 4 f',
      [0, 8]),
     ('100 constant max max',
      [100]),
@@ -988,13 +1014,13 @@ STACK_EXAMPLES = [
      [6]),
     (": sq dup * ; defer op ' sq is op 4 op",
      [16]),
-    ('3 0> if "pos" else "neg" then',
+    ('3 0 > if "pos" else "neg" then',
      ['pos']),
     (': kind case\n1 of "one" endof\n2 of "two" endof\n"many" endcase ;\n2 kind 9 kind',
      ['two', 'many']),
-    ('3 3 ?do i . loop depth',
+    ('3 3 do i . loop depth',
      [0]),
-    (': find 10 0 do i 3 == if i unloop exit\nthen loop -1 ; find',
+    (': find 10 0 do i 3 == if i exit\nthen loop -1 ; find',
      [3]),
     ('0 begin 1 + dup 5 == until',
      [5]),
@@ -1011,12 +1037,12 @@ STACK_EXAMPLES = [
     ('"abc" 1 get "abcdef" 1 4 slice "abc" "b" in?',
      ['b', 'bcd', True]),
     ('3 0 range 0 swap for + endfor', [3]),
-    ('{} 42 "answer" set "answer" has-key?', [True]),
+    ('{} 42 "answer" set "answer" in?', [True]),
     ('[] 1 append 2 append 1 pop', [2]),
     ('{} 1 "a" set {} 2 "b" set update values', [[1, 2]]),
     ('5 1 range',
      [[1, 2, 3, 4]]),
-    ('{} 1 "a" set keys "xy" len',
+    ('{} 1 "a" set list "xy" len',
      [['a'], 2]),
     ('"ab" "cd" + "-" 5 *',
      ['abcd', '-----']),
@@ -1030,11 +1056,11 @@ STACK_EXAMPLES = [
      ['a+b']),
     ('"a" nl + "b" + nl split',
      [['a', 'b']]),
-    ('"abcdef" 2 3 substr',
+    ('"abcdef" 2 5 slice',
      ['cde']),
     ('42 "val={}" format',
      ['val=42']),
-    ('char A : a [char] z ; a',
+    ('char A : a char z ; a',
      [65, 122]),
     ('bl s" 2 3 +" evaluate',
      [32, 5]),
@@ -1044,7 +1070,7 @@ STACK_EXAMPLES = [
      [[2]]),
     (": boom 5 throw ; ' boom catch",
      [5]),
-    (': chk dup 0< abort" negative" ; -1 \' chk catch',
+    (': chk dup 0 < abort" negative" ; -1 \' chk catch',
      [-1, -2]),
     ("' abort catch",
      [-1]),
@@ -1102,6 +1128,111 @@ class TestRegressions(unittest.TestCase):
             self.f.load_stream(io.StringIO(source), 'regression')
         return out.getvalue()
 
+    def test_zero_comparisons(self):
+        self.run_source(': check dup 0== swap 0!= ; 0 check -1 check')
+        self.assertEqual(self.f.stack, [True, False, False, True])
+        self.f.load_file(os.path.join(os.path.dirname(pyforth.__file__), 'pyforth.conf'))
+        self.run_source('clear 0 0= 0 0<> 42 0= 42 0<>')
+        self.assertEqual(self.f.stack, [True, False, False, True])
+
+    def test_standalone_exit_aliases(self):
+        for name in ('q', 'quit'):
+            self.assertIs(self.f.words[name], self.f.words['bye'])
+            with self.assertRaises(SystemExit) as err:
+                self.run_source(name)
+            self.assertEqual(err.exception.code, 0)
+
+    def test_list_push_and_pop(self):
+        self.assertIs(self.f.words['push'], self.f.words['append'])
+        self.run_source('[] 10 push 20 push dup -1 pop')
+        self.assertEqual(self.f.stack, [[10], 20])
+
+    def test_config_aliases_and_library(self):
+        aliases = 'endif break ?? 0= 0<>'.split()
+        self.assertFalse(set(aliases).intersection(self.f._all_word_names()))
+        self.f.load_file(os.path.join(os.path.dirname(pyforth.__file__), 'pyforth.conf'))
+        self.assertTrue(set(aliases).issubset(self.f._all_word_names()))
+        self.run_source(': t 5 0 do i 2 == if break endif i loop ; t '
+                        '{} 42 "k" set "k" in? char X')
+        self.assertEqual(self.f.stack, [0, 1, True, 88])
+        self.run_source('clear 1 2 3 -rot 4 2swap')
+        self.assertEqual(self.f.stack, [2, 4, 3, 1])
+        self.run_source('clear [] "" append dup :noname ; any? swap :noname ; all?')
+        self.assertEqual(self.f.stack, [False, False])
+
+    def test_parsing_arguments_are_not_definers(self):
+        self.run_source(': show help variable help char help if ; show 99')
+        self.assertEqual(self.f.stack, [99])
+
+    def test_invalid_definitions_fail_at_semicolon(self):
+        for body in ('if', 'if else else then', 'if do then loop', 'repeat',
+                     'begin repeat', 'begin while until', 'case 1 of endcase',
+                     'for loop', 'do', 'else', 'endof'):
+            for prefix in (': invalid', ':noname'):
+                with self.subTest(body=body, prefix=prefix), self.assertRaises(RuntimeError):
+                    self.run_source(f'{prefix} {body} ;')
+                self.assertNotIn('invalid', self.f.words)
+                self.assertFalse(self.f.compiling)
+
+    def test_binding_and_rollback(self):
+        self.run_source("1 value x synonym y x : old x ; : put to x ; "
+                        "2 value x 3 put old x y "
+                        "variable v 4 v ! : addr v ; variable v 5 v ! addr @ v @ "
+                        "defer d ' dup is d : call d ; : bind is d ; "
+                        "defer d ' drop is d ' negate bind 6 call 7 d")
+        self.assertEqual(self.f.stack, [3, 2, 3, 4, 5, -6])
+        self.run_source("clear marker m 9 to x 8 v ! ' dup is d m x v @ 7 d")
+        self.assertEqual(self.f.stack, [2, 5])
+
+    def test_alias_rollback_and_comparison_spelling(self):
+        self.run_source('marker m synonym done then\ntrue if 1 done m\n'
+                        '[defined] done 2 2 == 2 3 !=')
+        self.assertEqual(self.f.stack, [1, False, True, True])
+
+    def test_compiled_nested_branches_need_no_rescan(self):
+        self.run_source(': branches 3 0 do i case '
+                        '0 of 2 0 range for j + endfor endof '
+                        '1 of true if 10 else 20 then endof '
+                        '2 begin 1- dup 0== until endcase loop ;')
+        with unittest.mock.patch.object(self.f, '_link_blocks',
+                                        side_effect=AssertionError("rescanned")):
+            self.run_source('branches branches')
+        self.assertEqual(self.f.stack, [0, 1, 10, 0] * 2)
+        self.assertEqual(self.f.loops, [])
+
+    def test_registry_matches_interpreter(self):
+        self.assertEqual(set(pyforth.WORD_INFO), set(self.f._all_word_names()))
+        self.assertEqual(set(self.f.words),
+                         {name for name, (_, _, factory) in pyforth.WORD_INFO.items()
+                          if factory is not None})
+
+    def test_default_file_and_clock_words(self):
+        self.f.load_file(os.path.join(os.path.dirname(pyforth.__file__), 'pyforth.conf'))
+        for name in ('phi', 'date', 'time', 'read-lines', 'read-file'):
+            self.assertIn(name, self.f.words)
+        for name in ('?do', '[char]', 'has-key?', 'slurp-file'):
+            self.assertNotIn(name, self.f._all_word_names())
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, 'sample.txt')
+            with open(path, 'wb') as handle:
+                handle.write(b'alpha\r\n\nbeta')
+            self.f.stack.extend([path, path])
+            self.run_source('read-lines swap read-file')
+            self.assertEqual(self.f.stack, [['alpha', '', 'beta'], 'alpha\n\nbeta'])
+
+    def test_optional_helpers(self):
+        for path in ('pyforth.conf', 'extras.fs'):
+            self.f.load_file(os.path.join(os.path.dirname(pyforth.__file__), path))
+        self.run_source('3 sq 2 cube 3 odd? 4 even? 3 0 range rest [] empty?')
+        self.assertEqual(self.f.stack, [9, 8, True, True, [1, 2], True])
+
+    def test_reserved_base(self):
+        for source in ('1 constant base', ': base 1 ;', 'defer base', 'synonym base dup'):
+            with self.subTest(source=source), self.assertRaises(RuntimeError):
+                self.run_source(source)
+        self.run_source('base @')
+        self.assertEqual(self.f.stack, [10])
+
     def test_words_in_lists_category(self):
         self.assertIn('swap', self.run_source('words-in stack'))
 
@@ -1111,7 +1242,8 @@ class TestRegressions(unittest.TestCase):
         self.assertFalse(self.f.pending_tokens)
 
     def test_char_accepts_syntax_characters(self):
-        self.run_source('char ( char " : x [char] ; ; x')
+        self.f.load_file(os.path.join(os.path.dirname(pyforth.__file__), 'pyforth.conf'))
+        self.run_source('char ( char " : x char ; ; x')
         self.assertEqual(self.f.stack, [ord('('), ord('"'), ord(';')])
 
     def test_compiled_tick_inside_interactive_block(self):
@@ -1183,6 +1315,211 @@ class TestRegressions(unittest.TestCase):
         with unittest.mock.patch.dict(os.environ, {'XDG_STATE_HOME': '/state'}):
             history, _ = pyforth._history_paths()
         self.assertEqual(history, os.path.join('/state', 'pyforth', 'history'))
+
+
+class TestDictionaryAndStorage(unittest.TestCase):
+    def setUp(self):
+        self.f = Forth()
+
+    def test_old_variable_address_survives_redefinition(self):
+        self.f.feed_line('variable v 7 v ! v variable v 9 v ! v')
+        old, current = self.f.stack
+        self.assertNotEqual(old, current)
+        self.f.feed_line('2dup ==')
+        self.assertFalse(self.f.pop())
+        self.f.feed_line('swap @ swap @')
+        self.assertEqual(self.f.stack, [7, 9])
+
+    def test_synonym_and_python_share_the_original_cell(self):
+        self.f.feed_line('variable a synonym other a : old a @ ;')
+        self.f._py_namespace()['vars']['a'] = 7
+        self.f.feed_line('variable a 12 a ! 1 other +! old a @')
+        self.assertEqual(self.f.stack, [8, 12])
+        self.assertEqual(self.f.vars['other'], 8)
+
+    def test_alias_help_tracks_the_bound_definition(self):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.f.feed_line(': append 99 ; help push see push')
+            self.f.feed_line(': src dup ; synonym d src : src drop ; help d see d')
+        self.assertIn('Add x to the end', out.getvalue())
+        self.assertNotIn('99', out.getvalue())
+        self.assertEqual(out.getvalue().count(': d dup ;'), 2)
+        self.f.feed_line('[] 3 push d')
+        self.assertEqual(self.f.stack, [[3], [3]])
+
+    def test_marker_preserves_hidden_and_retained_definitions(self):
+        self.f.feed_line('1 value v : get-v v ; : set-v to v ; 2 value v')
+        self.f.feed_line("marker m 10 set-v 3 value v ' v m execute get-v v")
+        self.assertEqual(self.f.stack, [3, 1, 2])
+
+    def test_obsolete_storage_is_collectible(self):
+        for source in ('1 value x', 'variable x', 'defer x'):
+            with self.subTest(source=source):
+                f = Forth()
+                for _ in range(1000):
+                    f.feed_line(source)
+                gc.collect()
+                self.assertEqual(len(f._cells), 1)
+
+    def test_last_compiled_body_does_not_pin_replaced_cells(self):
+        self.f.feed_line('1 value v : reader v ; 2 constant v 3 constant reader')
+        gc.collect()
+        self.assertEqual(len(self.f._cells), 0)
+
+    def test_two_swap_is_atomic(self):
+        self.f.feed_line('7 >r 1 2 3')
+        with self.assertRaises(IndexError):
+            self.f.feed_line('2swap')
+        self.assertEqual(self.f.stack, [1, 2, 3])
+        self.assertEqual(self.f.rstack, [7])
+        self.f.feed_line('4 2swap')
+        self.assertEqual(self.f.stack, [3, 4, 1, 2])
+
+    def test_py_call_rejects_invalid_count_before_evaluation(self):
+        for count in (-1, 1.5, True, '1'):
+            self.f.stack[:] = [99, count, 'list']
+            with unittest.mock.patch.object(self.f, '_eval') as evaluate:
+                with self.assertRaises(ValueError):
+                    self.f.feed_line('py-call')
+                evaluate.assert_not_called()
+            self.assertEqual(self.f.stack, [99])
+
+    def test_read_only_create_never_touches_path(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / 'file'
+            for existing in (False, True):
+                if existing:
+                    path.write_bytes(b'preserve me')
+                self.f.push(str(path))
+                self.f.feed_line('r/o create-file')
+                self.assertEqual(self.f.stack, [None, errno.EINVAL])
+                self.f.stack.clear()
+                self.assertEqual(path.exists(), existing)
+                if existing:
+                    self.assertEqual(path.read_bytes(), b'preserve me')
+
+    def test_library_bindings_and_optional_helpers(self):
+        self.f.load_file(ROOT / 'pyforth.conf')
+        optional = 'clamp within gcd lcm average merged'.split()
+        for word in optional + '2* 2/ 0< 0> tuple? unloop shift-args unlines'.split():
+            self.assertFalse(self.f._word_defined(word), word)
+        self.f.feed_line('"abc" first "abc" last {} 1 "x" set keys')
+        self.assertEqual(self.f.stack, ['a', 'c', ['x']])
+        self.f.load_file(ROOT / 'extras.fs')
+        for word in optional:
+            self.assertTrue(self.f._word_defined(word), word)
+        self.f.feed_line('clear 7 1 5 clamp 2 1 3 within')
+        self.assertEqual(self.f.stack, [5, True])
+        self.f.feed_line('clear : + - ; : * - ; [] 2 push 3 push dup sum swap prod')
+        self.assertEqual(self.f.stack, [5, 6])
+
+
+ROOT = Path(pyforth.__file__).resolve().parent
+CONTENT = ROOT / 'docs' / 'content'
+
+
+class TestReference(unittest.TestCase):
+    def test_source_width_and_registration(self):
+        source = (ROOT / 'pyforth.py').read_text(encoding='utf-8')
+        for i, line in enumerate(source.splitlines(), 1):
+            self.assertLessEqual(len(line.expandtabs()), 80, f'pyforth.py:{i}')
+        # Check the source dictionary before Python overwrites repeated keys.
+        registry = next(n.value for n in ast.parse(source).body
+                        if isinstance(n, ast.Assign)
+                        and getattr(n.targets[0], 'id', '') == 'WORD_INFO')
+        names, factories = set(), {}
+        for key, entry in zip(registry.keys, registry.values):
+            name = key.value
+            self.assertNotIn(name, names)
+            names.add(name)
+            if pyforth.WORD_INFO[name][2] is None:
+                continue  # Parser syntax has no implementation factory.
+            factory = ast.dump(entry.elts[-1])
+            other = factories.setdefault(factory, name)
+            self.assertEqual(name, other, f'Use an alias for {other}')
+
+    def test_reference_coverage(self):
+        f = Forth()
+        f.load_file(ROOT / 'pyforth.conf')
+        names = set(f._all_word_names())
+        index = json.loads((CONTENT.parent / 'word-index.json').read_text())
+        self.assertEqual(set(index), names)
+        library = json.loads((CONTENT / 'library-words.json').read_text(
+            encoding='utf-8'))['words']
+        self.assertEqual(set(library), {f._resolve(n) for n in names} - DOCS.keys())
+        for name, help_text in DOCS.items():
+            self.assertRegex(help_text, r'^\([^)]*--[^)]*\) .+', name)
+        for name, entry in library.items():
+            self.assertIn('--', entry['effect'], name)
+            self.assertTrue(entry['description'], name)
+
+    def run_example(self, name, source):
+        # Sandbox relative file examples, supply keyboard input and fake
+        # shell responses. Nothing reads the user's start-up configuration.
+        f = Forth()
+        f.load_file(ROOT / 'pyforth.conf')
+        f.args = ['tool.fs', 'notes.txt']
+        shell_result = subprocess.CompletedProcess([], 0, 'hello\n')
+        output = io.StringIO()
+        with tempfile.TemporaryDirectory() as folder, contextlib.ExitStack() as ctx:
+            ctx.callback(os.chdir, os.getcwd())
+            os.chdir(folder)
+            shutil.copyfile(ROOT / 'stdlib.fs', 'stdlib.fs')
+            Path('notes.txt').write_text('one\ntwo\n')
+            ctx.enter_context(contextlib.redirect_stdout(output))
+            ctx.enter_context(contextlib.redirect_stderr(io.StringIO()))
+            ctx.enter_context(unittest.mock.patch('sys.stdin', io.StringIO('A\n')))
+            ctx.enter_context(unittest.mock.patch.dict(os.environ))
+            ctx.enter_context(unittest.mock.patch.object(f, '_shell',
+                                                          return_value=shell_result))
+            exit_status = None
+            try:
+                f.load_stream(io.StringIO(source), name)
+            except SystemExit as err:
+                exit_status = err.code
+            expected = {'die': 1, '(bye)': 0, 'q': 0, 'quit': 0, 'bye': 0,
+                        'Startup and the prompt': 0, 'Exit the prompt': 0}
+            self.assertEqual(exit_status, expected.get(name))
+            self.assertFalse(f.loops)
+            self.assertFalse(f.rstack)
+        return f.stack, output.getvalue()
+
+    def test_word_examples(self):
+        lines = (CONTENT / 'word-examples.txt').read_text(encoding='utf-8')
+        seen = set()
+        for line in lines.splitlines():
+            word, source = line.split('|', 1)
+            self.assertNotIn(word, seen)
+            seen.add(word)
+            with self.subTest(word=word):
+                stack, _ = self.run_example(word, source.replace('~NL~', '\n'))
+                if word in ('again', 'begin', 'until'):
+                    self.assertEqual(stack, [3])
+        f = Forth()
+        f.load_file(ROOT / 'pyforth.conf')
+        self.assertEqual(seen, set(f._all_word_names()))
+
+    def test_topic_and_guide_examples(self):
+        for file in ('sections', 'primer', 'guides'):
+            pages = json.loads((CONTENT / (file + '.json')).read_text(
+                encoding='utf-8'))
+            for page in pages:
+                if file == 'sections':
+                    with self.subTest(topic=page['title']):
+                        self.run_example(page['title'], page['example'])
+                    continue
+                for section in page['sections']:
+                    # Terminal commands are instructions, not Forth source.
+                    source = '\n'.join(line for line in section['code']
+                                       if not line.startswith(('python3 ', 'py ', 'cd ')))
+                    if source:
+                        name = section['heading']
+                        with self.subTest(section=name):
+                            _, output = self.run_example(name, source)
+                            if name == 'Pair and visit values':
+                                self.assertEqual(output.splitlines(),
+                                                 ['a -> 1', 'b -> 2', 'c -> 3'])
 
 
 if __name__ == "__main__":

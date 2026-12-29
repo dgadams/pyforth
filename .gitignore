@@ -6,3 +6,11 @@ __pycache__/
 
 # macOS metadata
 .DS_Store
+
+# Local test and documentation output
+.pytest_cache/
+.coverage
+htmlcov/
+regression/pyforth-examples.html
+regression/pyforth-examples.pdf
+pyforth-example.tmp

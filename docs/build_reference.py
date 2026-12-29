@@ -1,3 +1,6 @@
+# Copyright (c) 2026 dgadams
+# SPDX-License-Identifier: MIT
+
 """Build the task-based PyForth reference. Requires ReportLab."""
 from pathlib import Path
 import argparse
@@ -19,6 +22,7 @@ LIBRARY_WORDS = load_content('library-words.json')
 PRIMER = load_content('primer.json')
 GUIDE_PAGES = load_content('guides.json')
 PREFACE = load_content('preface.json')
+LICENSE = (ROOT / 'LICENSE').read_text(encoding='utf-8').strip().split('\n\n')
 from pyforth import VERSION
 
 def entries():
@@ -341,7 +345,9 @@ def build(output):
     global c
     c = canvas.Canvas(str(output), pagesize=(W, H), pageCompression=1)
     c.setTitle(f'PyForth {VERSION} | Reference')
-    c.setAuthor('PyForth')
+    c.setAuthor('dgadams')
+    c.setCreator('PyForth documentation builder')
+    c.setSubject('Language guide, word reference and MIT License')
     dest('cover', 'PyForth reference')
     color(navy)
     c.rect(0, 0, 612, 792, fill=1, stroke=0)
@@ -352,6 +358,8 @@ def build(output):
     line(44, 471, 568, 471, '#507287')
     txt(44, 425, 'A task-based reference for the interpreter,', 'Helvetica', 15, '#ffffff')
     txt(44, 402, 'bundled library and language syntax.', 'Helvetica', 15, '#ffffff')
+    txt(44, 54, f'{LICENSE[1]}  /  {LICENSE[0]}', 'Helvetica', 10, '#a9d9d7')
+    c.linkRect('', 'license', (44, 49, 260, 68), thickness=0)
     txt(44, 81, 'Primer  /  User guide  /  Word reference  /  A-Z index', 'Helvetica', 11, '#a9d9d7')
     end()
     dest('preface', PREFACE['title'])
@@ -371,14 +379,17 @@ def build(output):
                    for i, page in enumerate(GUIDE_PAGES)]
     navigation += [(title, starts[i], f's{i}')
                    for i, (title, *_) in enumerate(sections2)]
-    navigation += [('Alphabetical word index', index_start, 'index')]
+    per = 111
+    license_page = index_start + (len(data) + per - 1) // per
+    navigation += [('Alphabetical word index', index_start, 'index'),
+                   (LICENSE[0], license_page, 'license')]
     for title, page_number, target in navigation:
         txt(42, y, title, 'Helvetica-Bold', 11, navy)
         txt(539, y, str(page_number), 'Helvetica', 10, teal)
         c.linkRect('', target, (36, y - 6, 576, y + 13), relative=0, thickness=0)
         line(36, y - 9, 576, y - 9)
-        y -= 27
-    para(36, 105, 'D = data stack, R = return stack, Ex = example. Blue boxes show inputs, green boxes show outputs. The top of each stack is on the right.', size=10, leading=14, fill=muted)
+        y -= 23
+    para(36, 92, 'D = data stack, R = return stack, Ex = example. Blue boxes show inputs, green boxes show outputs. The top of each stack is on the right.', size=10, leading=14, fill=muted)
     end()
     render_primer()
     render_guides()
@@ -414,7 +425,6 @@ def build(output):
                 raise ValueError(f'{title} exceeds the page height on page {n}')
             end()
     words = sorted(data, key=lambda x: (x.lower(), x))
-    per = 111
     for offset in range(0, len(words), per):
         n = index_start + offset // per
         if offset == 0:
@@ -430,11 +440,20 @@ def build(output):
             txt(x + 145, y, str(wordpage[w]), 'Helvetica', 9, teal)
             c.linkRect('', f'page{wordpage[w]}', (x, y - 3, x + 170, y + 10), relative=0, thickness=0)
         end()
+    dest('license', LICENSE[0])
+    frame(license_page, LICENSE[0], 'Redistribution')
+    txt(36, 636, LICENSE[1], 'Helvetica-Bold', 12, teal)
+    y = 596
+    for paragraph in LICENSE[2:]:
+        y = para(36, y, paragraph, size=11, leading=17) - 18
+    if y < 48:
+        raise ValueError('License exceeds one page')
+    end()
     c.save()
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--output', type=Path, default=ROOT / f'pyforth-reference-{VERSION}.pdf')
+    parser.add_argument('--output', type=Path, default=ROOT / 'docs' / 'pyforth-reference.pdf')
     index_options = parser.add_mutually_exclusive_group()
     index_options.add_argument('--update-index', action='store_true', help='Write the word index')
     index_options.add_argument('--check-index', action='store_true', help='Check the word index')

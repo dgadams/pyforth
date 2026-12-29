@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 dgadams
+# SPDX-License-Identifier: MIT
+
 """Generate printable HTML and PDF references from tested Forth examples.
 
 Run python3 regression/generate_examples.py from the project directory after editing
