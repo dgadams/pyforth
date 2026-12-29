@@ -2,27 +2,54 @@
 \ Assertions stop execution when a condition is false.
 
 : square dup * ;
-5 square 25 = assert
+5 square 25 == assert
 
 \ Set the base for both integer input and output.
 decimal 255 hex . decimal cr
 
-\ Build a string one digit at a time using pictured output.
-: digits <# #s #> ;
+\ Convert between numbers and text in a given base.
 255 16 to-base type cr
-hex FF digits type decimal cr
+s" FF" 16 base-to 255 == assert
 
-\ Read digits until a character is not valid in the current base.
-0 s" 123xyz" >number .s cr 2drop
+\ Keep a running total in a variable.
+variable total
+12 total ! 34 total +!
+total @ 46 == assert
 
-\ Parse a string and check the success flag.
-s" 42" s>number? assert 42 = assert
-
-\ Store and retrieve two cells.
-create pair 0 , 0 ,
-12 34 pair 2!
-pair 2@ + 46 = assert
-pair 2 dump
+\ Lists take the place of cell memory.
+[] 12 append 34 append
+dup 0 get swap 1 get + 46 == assert
 
 \ List a group of related words.
 words-in number
+
+\ Visit each item with its zero-based index.
+variable sum-items
+0 sum-items !
+5 0 range for sum-items +! endfor
+sum-items @ 10 == assert
+
+\ Edit and inspect a list.
+[] 1 append 3 append 1 2 insert
+dup 1 get 2 == assert
+dup 2 remove len 2 == assert
+
+\ Look up and merge dictionary entries.
+{} 42 "answer" set
+dup "answer" has-key? assert
+dup "missing" 0 get-default 0 == assert
+{} 7 "other" set update
+dup "other" get 7 == assert
+"answer" delete "other" get 7 == assert
+
+\ Skip one item and stop at another.
+0 5 0 range for
+  dup 2 == if drop continue then
+  dup 4 == if drop break then
+  +
+endfor
+4 == assert
+
+\ BREAK also exits BEGIN loops.
+0 begin 1 + dup 3 == if break then again
+3 == assert

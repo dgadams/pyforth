@@ -1,8 +1,10 @@
 # PyForth
 
+Version 0.14.0
+
 ## Author Preface
 
-PyForth began as a small question: what would it be like to build a Forth-like language in Python? It is a deliberately playful project, with roots in a language I wrote for a computer I built as part of my master's thesis in 1983.
+PyForth began as a small question: what would it be like to build a Forth-like language in Python? It is a deliberately playful and I'd say stupid project, with roots in a language I wrote for a computer I built as part of my master's thesis in 1983.
 
 Python made the experiment a natural fit. Lists can hold objects on a stack, dictionaries can store words, and regular expressions make a useful starting point for tokenizing source. I was particularly interested in using one data stack for different kinds of Python values.
 
@@ -19,14 +21,16 @@ I hope you enjoy exploring it.
 - [Requirements](#requirements)
 - [Installation](#installation)
 - [Quick start](#quick-start)
+- [Windows notes](#windows-notes)
 - [Command-line usage](#command-line-usage)
 - [Stack notation](#stack-notation)
 - [Arguments](#arguments)
 - [Environment variables](#environment-variables)
 - [Differences from Gforth](#differences-from-gforth)
-- [Escaped strings](#escaped-strings)
+- [Strings and escapes](#strings-and-escapes)
+- [Variables, values and lists](#variables-values-and-lists)
 - [Local date and time](#local-date-and-time)
-- [Timing, paths and strings](#timing-paths-and-strings)
+- [Paths and strings](#paths-and-strings)
 - [Language examples](#language-examples)
   - [Definitions and control flow](#definitions-and-control-flow)
   - [Python objects and math](#python-objects-and-math)
@@ -38,7 +42,7 @@ I hope you enjoy exploring it.
 - [Project files](#project-files)
 - [Testing and development](#testing-and-development)
 - [Cheat sheet guide](#cheat-sheet-guide)
-- [Rebuilding the cheat sheet](#rebuilding-the-cheat-sheet)
+- [Cheat sheet development](#cheat-sheet-development)
 
 ## Overview
 
@@ -47,22 +51,25 @@ An interactive Forth-inspired interpreter written in Python. PyForth combines a 
 ## Requirements
 
 - Python 3.9 or newer
-- A Unix-like environment with `readline`, `termios`, and `tty` available
+- macOS, Linux, another Unix-like system, or native Windows
 
-PyForth targets macOS, Linux and Unix-like systems with the terminal modules
-listed above. Native Windows Python lacks `termios` and `tty`. On Windows,
-use a Linux environment such as WSL. Shell shortcuts such as `ls` and `pwd`
-also expect Unix commands.
+See [Windows notes](#windows-notes) for the differences on Windows.
 
 The interpreter uses the Python standard library. No third-party packages are required.
 
 ## Installation
 
 Only `pyforth.py` is required to run PyForth with Python 3.9 or newer on a
-supported Unix-like system. Copy it to any directory and run
+supported system. Copy it to any directory and run
 
 ~~~sh
 python3 pyforth.py
+~~~
+
+On Windows, run
+
+~~~powershell
+py pyforth.py
 ~~~
 
 For the full bundled experience, I recommend keeping `pyforth.conf` and
@@ -100,6 +107,39 @@ python3 pyforth.py -e '2 3 + . cr' --no-repl
 python3 pyforth.py --script test/examples.fs
 python3 pyforth.py --help
 ~~~
+
+## Windows notes
+
+PyForth runs natively on Windows; WSL is not required. Where this README shows
+`python3`, use `py`.
+
+~~~powershell
+py pyforth.py
+py pyforth.py -e '2 3 + . cr' --no-repl
+py pyforth.py --script test/examples.fs
+py pyforth.py --test
+~~~
+
+- **Quoting:** `cmd.exe` does not treat single quotes as quotes, so use
+  `-e "2 3 + . cr"` there. Quoting a Forth string inside `-e` differs between
+  `cmd.exe` and PowerShell; put longer code in a `.fs` file.
+- **History and completion:** Windows Python has no `readline` module, so there
+  is no Tab completion or saved history. The console's own line editing still
+  recalls lines within a session.
+- **Leaving the prompt:** type `bye`, or press Ctrl-Z and then Enter.
+- **Status bar:** PyForth keeps a blank line between the prompt and the bar.
+  A resized window is picked up at the next prompt.
+- **Keys:** `key` reports arrow and function keys as two codes.
+- **Shell words:** `system`, `sh`, `sh?` and `sh>` use `cmd.exe`, so Unix
+  commands and `;` separators may not work. The `ls` and `pwd` helpers expect
+  Unix commands.
+- **Scripts:** run them with `--script`; `chmod` and the `env -S` shebang
+  line are for Unix-like systems.
+- **Startup files:** the per-user file is
+  `%USERPROFILE%\.config\pyforth.conf`.
+- **Redirected output:** add `--no-repl` to an `-e` command, or the prompt
+  waits for input. PyForth writes UTF-8, but Windows PowerShell 5.1 may
+  re-encode redirected output and garble non-ASCII characters.
 
 ## Command-line usage
 
@@ -174,7 +214,9 @@ Read a variable with `getenv`. An unset variable returns an empty string. The st
 "APP_MODE" "development" getenv-or type cr
 ```
 
-Set a value for a single invocation in a POSIX shell.
+Set a value for a single invocation in a POSIX shell. On Windows, set
+`$env:APP_MODE = "demo"` in PowerShell or `set APP_MODE=demo` in `cmd.exe`
+first; the value stays set for that window.
 
 ```sh
 APP_MODE=demo python3 pyforth.py --script tool.fs
@@ -204,22 +246,28 @@ Changes apply to the running PyForth process and commands it launches. They do n
 | Script execution | `--script FILE [ARGS...]` exits after the script | Files and `-e` expressions are processed in order; `-e bye` exits |
 | Source lookup | `include` and `require` resolve relative to the including file | `GFORTHPATH` controls image and source searches |
 
+PyForth leaves out cell memory (`create`, `does>`, `allot`), pictured numeric
+output, address-style string words, and some extra stack and number-conversion
+words. Use variables, lists, locals, `to-base`, `base-to` and `format` instead.
+
 PyForth also provides `setenv` and `unsetenv`. When porting code, review stack effects and string representations as well as word names.
 
 Gforth references [command-line arguments](https://gforth.org/manual/OS-command-line-arguments.html), [environment lookup](https://gforth.org/manual/Passing-Commands-to-the-OS.html), [environment variables](https://gforth.org/manual/Environment-variables.html), and [invocation](https://gforth.org/manual/1.0/Invoking-Gforth.html).
 
-## Escaped strings
+## Strings and escapes
 
-Ordinary `"text"`, `s" text"` and `." text"` preserve backslashes literally. Use
-`s\" text"` to push a string with escapes, or `.\" text"` to print one.
-A single space after the opening word is skipped, as with `s"`. Escaped
-strings must end on the same source line.
+`"text"`, `s" text"`, `." text"`, `abort" text"` and `.( text)` all take
+Python-style escapes. `"text"` and `s" text"` push a string, `."` and `.(`
+print it, and `abort"` uses it as an error message.
+
+`"text"` keeps every space between the quotes. After `s"`, `."`, `abort"`
+and `.(`, one space is skipped. Strings must end on the same source line.
 
 ~~~forth
-s\" Hello\nWorld" type cr
-.\" Name:\t\"Doug\"\n"
-: greeting s\" Hi\u0021" ;
-greeting type
+"Hello\nWorld" type cr
+." Name:\t\"Doug\"\n"
+: greeting "Hi\u0021" ;
+greeting type cr
 ~~~
 
 | Escape | Meaning |
@@ -234,16 +282,137 @@ greeting type
 | `\r` | Carriage return |
 | `\t` | Horizontal tab |
 | `\v` | Vertical tab |
-| `\ooo` | One to three octal digits, value 000–377. `\0` is NUL. |
+| `\ooo` | One to three octal digits. `\0` is NUL. |
 | `\xHH` | Exactly two hexadecimal digits |
 | `\uHHHH` | Exactly four hexadecimal digits |
 | `\UHHHHHHHH` | Exactly eight hexadecimal digits |
 | `\N{name}` | Unicode character by name, such as `\N{SNOWMAN}` |
 
 Numeric escapes produce Unicode characters. Surrogates and values above
-U+10FFFF are rejected. Unknown, incomplete and out-of-range escapes raise a
-syntax error, including in definitions. Use `\\` for a literal backslash.
+U+10FFFF are rejected. As in Python, an unknown escape such as `\d` is kept
+as written. An incomplete escape is a syntax error. Write `\\` for a literal
+backslash, especially in Windows paths: `"C:\\new"`.
 Python-style line continuation is not supported.
+
+## Variables, values and lists
+
+A `variable` is read with `@` and changed with `!` or `+!`. These three words
+work only with variables. A `value` pushes its contents when named and is
+changed with `to`. Lists and dictionaries hold collections.
+
+~~~forth
+variable total 12 total ! 34 total +! total @ . cr
+10 value limit 25 to limit limit . cr
+3 array v  v 42 1 set drop  v . cr
+~~~
+
+This prints `46`, `25` and `[0, 42, 0]`. `array` is defined in `stdlib.fs`.
+It makes a zero-filled list; use `get` and `set` to read and change items.
+
+### Iterating and editing collections
+
+`for ... endfor` consumes an iterable and pushes each item before running
+the body. Lists and strings yield elements; dictionaries yield keys.
+`i` gives the zero-based position, `j` the enclosing loop index, and
+`break` or `leave` exits the current loop. `continue` skips the rest of
+the current iteration. Both work with `do`, `for` and `begin` loops.
+Use `keys`, `values` or `items` to choose what to visit in a dictionary.
+
+~~~forth
+3 0 range for i . . cr endfor
+{} 42 "answer" set 7 "other" set keys for type cr endfor
+~~~
+
+For example, this prints 0, 1 and 3.
+
+~~~forth
+5 0 range for
+  dup 2 == if drop continue then
+  dup 4 == if drop break then
+  .
+endfor
+~~~
+
+In a `+loop`, put the step on the stack before `continue`. The loop
+consumes it as usual. In a `begin ... until` loop, `continue` returns
+to the start without evaluating the remaining body or the `until` flag.
+
+| Word | Stack effect | Purpose |
+| --- | --- | --- |
+| `extend` | `( list iterable -- list )` | Append all items in place |
+| `insert` | `( list index x -- list )` | Insert an item in place |
+| `remove` | `( list x -- list )` | Remove the first matching item |
+| `pop` | `( list index -- x )` | Remove and return an item |
+| `index`, `count` | `( list x -- n )` | Find the first position or count matches |
+| `keys`, `values`, `items` | `( dict -- list )` | Return keys, values or pairs |
+| `has-key?` | `( dict key -- flag )` | Test for a key |
+| `get-default` | `( dict key default -- value )` | Look up a key with a fallback |
+| `delete` | `( collection key -- collection )` | Delete a key or index in place |
+| `update` | `( dict other -- dict )` | Merge entries in place |
+| `copy` | `( collection -- copy )` | Make a shallow copy |
+| `list`, `dict` | `( iterable -- collection )` | Convert elements or key/value pairs |
+
+### Ranges
+
+`range` takes `( end start -- list )` and excludes the end.
+`range-step` takes `( start stop step -- list )`, matching Python's
+argument order. A negative step counts down. A zero step raises an error.
+
+~~~forth
+20 0 range . cr           \ 0 through 19
+0 20 2 range-step . cr     \ Even numbers
+1 20 2 range-step . cr     \ Odd numbers
+9 -1 -2 range-step . cr    \ 9, 7, 5, 3, 1
+~~~
+
+### Collection helpers in the standard library
+
+The bundled `stdlib.fs` adds these words to the built-in collection words.
+
+| Word | Stack effect | Purpose |
+| --- | --- | --- |
+| `empty?` | `( collection -- flag )` | Test for an empty collection |
+| `first`, `last` | `( seq -- x )` | Read an endpoint of a nonempty sequence |
+| `rest` | `( seq -- seq2 )` | Slice after the first element |
+| `take`, `skip` | `( seq n -- seq2 )` | Take or skip the first n elements |
+| `zip` | `( a b -- pairs )` | Pair elements up to the shorter length |
+| `enumerate` | `( seq -- pairs )` | Return zero-based index/value tuples |
+| `flatten` | `( seq -- list )` | Flatten one level of iterables |
+| `unique` | `( seq -- list )` | Keep the first occurrence of each value |
+| `merged` | `( dict1 dict2 -- dict3 )` | Merge into a new dictionary |
+| `any?`, `all?` | `( seq xt -- flag )` | Test a predicate on items |
+| `find` | `( seq xt -- value found? )` | Find the first match or return `none false` |
+
+`take` and `skip` treat negative counts as zero. `merged` gives the second
+dictionary precedence for duplicate keys. The predicate words stop as soon
+as the result is known. Their execution token should consume one item and
+return a truth value.
+
+~~~forth
+"abc" enumerate for
+  dup 0 get . 1 get . cr
+endfor
+3 0 range ' 0> find . . cr
+~~~
+
+### Tuples
+
+Use `()` for an empty tuple or `tuple` to convert an iterable.
+`tuple?` checks the type. Tuples support `get`, `len` and `for`.
+
+~~~forth
+[] 10 append 20 append tuple
+dup tuple? . cr
+dup 0 get . cr
+list 1 30 insert . cr
+~~~
+
+Tuples are immutable. Convert one to a list to edit its elements.
+Dictionary `items` returns a list of key/value tuples.
+
+Parenthesized comments such as `( a comment )` remain supported.
+The word `()` has no space after the opening parenthesis and pushes an
+empty tuple. Use `tuple` for nonempty tuples.
 
 ## Local date and time
 
@@ -254,33 +423,36 @@ time type cr   \ Local time, e.g. 04:05:06
 date type cr   \ Local date, e.g. 2024-02-03
 ~~~
 
-Both use the host's local time zone. TIME uses 24-hour time with seconds.
-DATE uses YYYY-MM-DD. Each word reads the clock independently. Use
-TIME&DATE when you need all six components from one instant.
+Both use the host's local time zone. `time` uses 24-hour time with seconds.
+`date` uses YYYY-MM-DD. Each word reads the clock independently. Use
+`time&date` for seconds, minutes, hours, day, month and year from one instant.
 
-EPOCH returns integer milliseconds since 1970-01-01 00:00:00 UTC.
-It uses the wall clock, which can be adjusted while a program runs.
+### Timing and delays
+
+| Word | Stack effect | Purpose |
+| --- | --- | --- |
+| `epoch` | `( -- ms )` | Wall-clock Unix time in integer milliseconds |
+| `ms` | `( n -- )` | Wait for n milliseconds |
+| `mono-ms` | `( -- ms )` | Read a monotonic clock in milliseconds |
+
+Use `mono-ms` for elapsed time. Its origin is unspecified, so compare readings
+from the same clock. The wall clock used by `epoch` can be adjusted while a
+program runs.
 
 ~~~forth
-epoch                  \ Save start time on the stack
-100 ms
-epoch swap - . cr      \ Elapsed milliseconds
+mono-ms 100 ms mono-ms swap - . cr  \ Elapsed milliseconds
+epoch 100 ms epoch swap - . cr      \ Wall-clock difference
 ~~~
 
 For monotonic nanosecond readings, use `"__import__('time').monotonic_ns()" py-eval`.
 
-## Timing, paths and strings
+## Paths and strings
 
 ~~~forth
-mono-ms 100 ms mono-ms swap - . cr
 "." "notes.txt" path-join type cr
 "notes.fs" ".fs" ends-with? . cr
 [] 1 append 2 append 0 ' + reduce . cr
 ~~~
-
-`mono-ms` returns monotonic milliseconds for elapsed timing. Its origin is
-unspecified, so compare readings from the same clock. `epoch` returns
-wall-clock Unix milliseconds.
 
 `starts-with?` and `ends-with?` are case-sensitive. `path-join` follows
 the host operating system's path rules. `file-exists?` tests for a regular
@@ -341,6 +513,8 @@ Use `--script` to pass command-line arguments. The standard library's `args` ret
 
 ### Executable scripts
 
+This applies to Unix-like systems. On Windows, use `--script`.
+
 Create `example.fs` with these contents.
 
 ~~~forth
@@ -359,7 +533,8 @@ This prints `25`. The `pyforth.py` executable must be on your `PATH`, and the bu
 
 ## Startup configuration
 
-At startup, PyForth loads `pyforth.conf` beside the interpreter, followed by `~/.config/pyforth.conf` if present. Both files are optional and contain Forth source. PyForth can run without either file.
+At startup, PyForth loads `pyforth.conf` beside the interpreter, followed by `~/.config/pyforth.conf` if present (on Windows,
+`%USERPROFILE%\.config\pyforth.conf`). Both files are optional and contain Forth source. PyForth can run without either file.
 
 The bundled configuration loads `stdlib.fs` and defines convenience aliases. Keep `stdlib.fs` beside `pyforth.conf`. Relative `include` and `require` paths are resolved from the including source file. `require` loads a file only once.
 
@@ -376,7 +551,7 @@ words-like sqrt
 
 Use `see square` after defining `square` to inspect its definition.
 
-PyForth supports colon definitions, locals, recursion, conditionals, loops, defining words, execution tokens, and exception handling. Python strings, lists, dictionaries, booleans, and numbers share the data stack. Cells in the data space hold Python objects, and integer arithmetic has arbitrary precision.
+PyForth supports colon definitions, locals, recursion, conditionals, loops, defining words, execution tokens, and exception handling. Python strings, lists, dictionaries, booleans, and numbers share the data stack. Variables hold any Python object, and integer arithmetic has arbitrary precision.
 
 The compiled tick, `[']`, captures the word's execution token when the definition is compiled. The word must already be defined; later redefinitions do not change that token.
 
@@ -402,22 +577,22 @@ This prints `5`. On an error, `catch` restores the stack entries. Changes to mut
 
 | File | Purpose |
 | --- | --- |
+| [docs/primer.py](docs/primer.py) | Beginner primer content |
 | [docs/preface.txt](docs/preface.txt) | Author preface, also included in the README and PyForth cheat sheet |
 | [pyforth.py](pyforth.py) | Interpreter, REPL, and command-line interface |
 | [stdlib.fs](stdlib.fs) | Forth utility library |
 | [pyforth.conf](pyforth.conf) | Bundled startup configuration |
 | [test/examples.fs](test/examples.fs) | Runnable examples and assertions |
 | [test/test_pyforth.py](test/test_pyforth.py) | Unit and example tests |
-| [pyforth-cheat-sheet.pdf](pyforth-cheat-sheet.pdf) | PyForth title page, four-page beginner primer, linked contents, alphabetical word index and glossary |
+| [pyforth-cheat-sheet.pdf](pyforth-cheat-sheet.pdf) | Versioned cover, author preface, beginner primer, task reference and A–Z index |
 | `test/pyforth-examples.pdf` | Generated PDF examples, created on demand |
 | `test/pyforth-examples.html` | Generated HTML examples, created on demand |
 | [test/generate_examples.py](test/generate_examples.py) | Regenerates the example references |
-| [docs/forth-syntax-cheat-sheet.pdf](docs/forth-syntax-cheat-sheet.pdf) | General Forth syntax reference |
-| [docs/word-examples.txt](docs/word-examples.txt) | Examples used in the PyForth glossary |
-| [docs/build_word_glossary.py](docs/build_word_glossary.py) | Generates glossary pages |
-| [docs/cheat-sheet.qdf](docs/cheat-sheet.qdf) | Editable cheat-sheet PDF source in QDF format |
+| [docs/word-examples.txt](docs/word-examples.txt) | Per-word examples for the reference |
+| [docs/build_word_glossary.py](docs/build_word_glossary.py) | Vocabulary descriptions, stack effects and examples |
+| [docs/cheat-sheet.qdf](docs/cheat-sheet.qdf) | Source for the earlier QDF layout |
 | [docs/build_cheat_sheet.py](docs/build_cheat_sheet.py) | Builds the cheat sheet, bookmarks and contents links |
-| [docs/build_preface.py](docs/build_preface.py) | Renders the author preface for page 2 |
+| [docs/build_preface.py](docs/build_preface.py) | Preface renderer for the earlier QDF layout |
 | [docs/update_word_index.py](docs/update_word_index.py) | Regenerates and checks the word index |
 | [docs/word-index.json](docs/word-index.json) | Word-to-page references for the index |
 
@@ -445,43 +620,43 @@ python3 -m unittest discover -s test
 
 ## Cheat sheet guide
 
-The PDF begins with the title page, the author preface from [docs/preface.txt](docs/preface.txt),
-and linked contents on pages 1, 2, and 3 respectively. The four-page primer
-on pages 4–7 introduces the stack, definitions and control flow, strings and
-collections, and everyday scripting. Getting started begins on page 8.
-The alphabetical word index appears on pages 28–30. The word glossary starts on
-page 31 and gives a short description of every built-in word, syntax form,
-bundled library word and startup alias. Each entry includes a stack diagram.
-The boxes show items from bottom to top, and the arrow shows the stack before
-and after the word runs. D labels the data stack and R labels the return stack.
-Ex introduces a short example for each word.
+The PDF starts with the cover, author preface and linked contents on pages
+1–3. The four-page beginner primer on pages 4–7 introduces the data stack,
+definitions and control flow, strings and collections, and everyday scripts.
 
-## Rebuilding the cheat sheet
+The task-based reference begins on page 8. Each word has a description,
+data-stack effect, a return-stack effect where applicable, and an example.
+D labels the data stack, R the return stack and Ex the example. Blue boxes
+show inputs and green boxes show outputs. The arrow points from the stack
+before the word runs to the stack afterward. The top item is on the right.
 
-The interpreter and tests need only Python. Rebuilding the PDF additionally requires `qpdf` and its `fix-qdf` utility on your `PATH`.
+The date, time and timing section begins on page 44 and groups `ms`,
+`mono-ms` and `epoch` with the local clock words. The alphabetical index
+begins on page 52. Select a word or its page number to open the reference entry.
 
-Edit `docs/cheat-sheet.qdf` in a text editor, then run
+## Cheat sheet development
 
-```sh
+The task-based PDF is built with Python and ReportLab. Install ReportLab in
+your Python environment, then run the following commands from the project root.
+
+~~~sh
+python3 -m pip install reportlab
+python3 docs/update_word_index.py
+python3 docs/update_word_index.py --check
 python3 docs/build_cheat_sheet.py
-```
+~~~
 
-The glossary is generated during the build from the interpreter help in
-`WORD_INFO` and the library descriptions and stack effects in
-`docs/build_word_glossary.py`. Update both when adding bundled words. Examples for every word live in
-`docs/word-examples.txt`. Each line contains the word, a pipe, and the example
-source. Use `~NL~` for a line break in an example. Run examples from the
-project directory. File examples may create or replace `pyforth-example.tmp`,
-and exit examples end the interpreter. For argument examples, run a script
-with arguments such as `python3 pyforth.py --script test/examples.fs hello world`.
+To preview without replacing the checked-in PDF, use
+`python3 docs/build_cheat_sheet.py --output /path/to/preview.pdf`.
 
-The word index is generated from the bundled vocabulary and
-`docs/word-index.json`. After adding a word, assign its reference page with
-`python3 docs/update_word_index.py --set 'word=22'`. Edit the JSON to remove
-obsolete names or change references. Run `python3 docs/update_word_index.py
---check` to check for drift, then rebuild the PDF. The index currently fits
-three pages and reports when it is full.
+Edit `docs/preface.txt` for the PDF preface and keep the README preface in sync.
+Topic order, examples and word groupings live in `docs/build_cheat_sheet.py`.
+The primer content is in `docs/primer.py` and per-word examples are in
+`docs/word-examples.txt`.
+The builder reads vocabulary descriptions and stack effects from
+`docs/build_word_glossary.py` and the interpreter. After changing the
+vocabulary or layout, regenerate `docs/word-index.json` and rebuild the PDF.
+The index page numbers are calculated from the layout.
 
-The build inserts the preface after the title page and adjusts printed page numbers.
-The word index references the page numbers in the finished PDF. The QDF file
-contains PDF drawing commands for the reference pages. Text appears in `(text) Tj` expressions, and coordinates use points measured from the bottom-left of the page. Escape literal parentheses and backslashes inside PDF strings. The build script repairs offsets and adds the bookmarks listed in `BOOKMARKS` and the contents links listed in `CONTENTS_PAGES`. Update the contents and page references when changing the layout, then regenerate the word index. To preview without replacing the checked-in PDF, pass `--output /path/to/preview.pdf`.
+The QDF source and its preface renderer remain in `docs/` for reference to
+the earlier layout. They are unused by the current PDF build.

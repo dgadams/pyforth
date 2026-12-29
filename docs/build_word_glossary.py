@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""Build alphabetical glossary pages from PyForth's help and bundled library."""
+"""Vocabulary descriptions, stack effects and examples for the cheat sheet.
+
+The QDF glossary renderer is retained for the earlier layout."""
 
 import re
 import sys
@@ -10,12 +12,25 @@ ROOT = Path(__file__).resolve().parent.parent
 
 # Words defined in stdlib.fs or pyforth.conf have no entry in WORD_INFO.
 LIBRARY_HELP = {
+    'all?': 'Test whether every item satisfies a predicate',
+    'any?': 'Test whether any item satisfies a predicate',
+    'empty?': 'Test whether a collection is empty',
+    'enumerate': 'Return index/value tuples',
+    'find': 'Return the first matching value and a success flag',
+    'first': 'Get the first element of a sequence',
+    'flatten': 'Flatten one level of iterables into a list',
+    'last': 'Get the last element of a sequence',
+    'merged': 'Merge dictionaries into a new dictionary',
+    'rest': 'Return a sequence without its first element',
+    'skip': 'Skip the first n elements',
+    'take': 'Take the first n elements',
+    'unique': 'Remove duplicates while preserving order',
+    'zip': 'Pair elements from two sequences',
     'append-line': 'Append a value and a newline to a text file',
     'args': 'Return script arguments as a list, excluding the program name',
-    'array': 'Create a zero-initialized array indexed by cell number',
+    'array': 'Define a zero-filled list of n items',
     'average': 'Return the arithmetic mean of a nonempty list',
     'clamp': 'Limit a value to the inclusive range from lo to hi',
-    'counter': 'Create a word that returns and increments a counter',
     'cube': 'Raise a number to the third power',
     'date': 'Return the local date as YYYY-MM-DD',
     'deg>rad': 'Convert degrees to radians',
@@ -45,12 +60,25 @@ LIBRARY_HELP = {
 
 # Stack effects for the words in stdlib.fs and pyforth.conf.
 LIBRARY_EFFECTS = {
+    'all?': 'seq xt -- flag',
+    'any?': 'seq xt -- flag',
+    'empty?': 'collection -- flag',
+    'enumerate': 'seq -- pairs',
+    'find': 'seq xt -- value found?',
+    'first': 'seq -- x',
+    'flatten': 'seq -- list',
+    'last': 'seq -- x',
+    'merged': 'dict1 dict2 -- dict3',
+    'rest': 'seq -- seq2',
+    'skip': 'seq n -- seq2',
+    'take': 'seq n -- seq2',
+    'unique': 'seq -- list',
+    'zip': 'a b -- pairs',
     'append-line': 'x path --',
     'args': '-- list',
-    'array': 'n --',
+    'array': 'n "name" --',
     'average': 'list -- mean',
     'clamp': 'x lo hi -- x\u0027',
-    'counter': 'start --',
     'cube': 'n -- n^3',
     'date': '-- s',
     'deg>rad': 'deg -- rad',
@@ -81,11 +109,8 @@ LIBRARY_EFFECTS = {
 
 RETURN_EFFECTS = {
     '>r': '-- a',
-    '2>r': '-- a b',
     'r>': 'a --',
-    '2r>': 'a b --',
     'r@': 'a -- a',
-    '2r@': 'a b -- a b',
 }
 
 

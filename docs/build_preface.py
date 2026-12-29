@@ -1,4 +1,4 @@
-"""Render the author preface as a single PDF page for the cheat sheet."""
+"""Legacy preface renderer for the earlier QDF layout. The current builder reads preface.txt directly."""
 from pathlib import Path
 import textwrap
 

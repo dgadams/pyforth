@@ -1,5 +1,11 @@
 #!/usr/bin/env python3
-"""Interactive Forth interpreter in Python with mixed types & shell hooks."""
+"""Interactive Forth interpreter in Python with mixed types & shell hooks.
+
+Sections, each under a banner comment you can search for:
+  version and vocabulary, strings and tokenizer, operator tables, word help,
+  platform helpers, terminal and REPL, exceptions, numbers, the interpreter
+  (subdivided by topic), command line.
+"""
 
 import atexit
 import contextlib
@@ -9,27 +15,40 @@ import math
 import operator
 import os
 import re
-import readline
 import shutil
 import signal
 import subprocess
 import sys
-import termios
 import textwrap
 import time
-import tty
 import unittest
 import unicodedata
 from pathlib import Path
 
-VERSION = "0.11.1"
+# Optional on some platforms (notably native Windows).
+try:
+    import readline
+except ImportError:
+    readline = None
+try:
+    import termios
+    import tty
+except ImportError:
+    termios = tty = None
+    import msvcrt
+
+# ----------------------------------------------------------------------
+# Version and parser vocabulary
+# ----------------------------------------------------------------------
+
+VERSION = "0.14.0"
 
 
 # Words that only have meaning inside the parser, for WORDS and completion.
 SYNTAX = (
     ':', ';', '(', '\\', '."', 'py:', ';py', "[']", ':noname', 's"',
-    'abort"', r's\"', r'.\"', '.(', 'char', '[char]', 'recurse', 'does>', 'else', 'then', 'endif',
-    'loop', '+loop', 'while', 'repeat', 'until', 'again', 'of', 'endof',
+    'abort"', '.(', 'char', '[char]', 'recurse', 'else', 'then', 'endif',
+    'loop', '+loop', 'endfor', 'while', 'repeat', 'until', 'again', 'of', 'endof',
     'endcase', '{:', ':}', '[defined]', '[undefined]',
 )
 
@@ -39,6 +58,7 @@ BLOCK_OPENERS = {
     'if': ('then', 'endif'),
     'do': ('loop', '+loop'),
     '?do': ('loop', '+loop'),
+    'for': ('endfor',),
     'begin': ('until', 'again', 'repeat'),
     'case': ('endcase',),
 }
@@ -47,43 +67,60 @@ BLOCK_OPENERS = {
 BLOCK_CLOSERS = {c for closers in BLOCK_OPENERS.values() for c in closers}
 
 
+# Syntax words that read a following name and are not dictionary entries.
+# Dictionary parsing words advertise the same thing with their .names count.
+PARSE_SKIP = {
+    'char': 1, '[char]': 1, "[']": 1,
+    '[defined]': 1, '[undefined]': 1,
+}
+
+
+# The token after one of these is a plain name, even if it looks like a
+# comment or string opener.
+NAME_WORDS = {*PARSE_SKIP, 'help', 'see', 'words-like'}
+
+
+# ----------------------------------------------------------------------
+# String literals and tokenizer patterns
+# ----------------------------------------------------------------------
+
+# A quoted body: a backslash always takes the next character, so \" stays
+# inside the string.
+QUOTED = r'"(?:\\[\s\S]|[^"\\])*"'
+
 # Match quoted text and comments before ordinary words.
 TOKEN_PATTERN = re.compile(
-    r'(?<!\S)(?i:s|\.)\\"(?:\\[^\r\n]|[^"\\\r\n])*"'
-    r'|(?<!\S)(?i:\.|s|abort)"[^"]*"'
-    r'|(?<!\S)\.\([^)]*\)|"[^"]*"'
-    r'|(?<!\S)\(\s[^)]*\)|(?<!\S)\\.*|\S+'
+    r'(?<!\S)(?i:\.|s|abort)' + QUOTED
+    + r'|(?<!\S)\.\([^)]*\)|' + QUOTED
+    + r'|(?<!\S)\(\s[^)]*\)|(?<!\S)\\.*|\S+'
 )
+WORD_PATTERN = re.compile(r'\S+')
+STRING_PATTERN = re.compile(r'(?i:\.|s|abort)?' + QUOTED)
+
+ESCAPES = {'\\': '\\', '"': '"', "'": "'", 'a': '\a', 'b': '\b',
+           'f': '\f', 'n': '\n', 'r': '\r', 't': '\t', 'v': '\v'}
 
 
-def decode_escaped_string(raw):
-    """Decode a single S\" or .\" literal using Python-style escapes."""
-    text = raw[3:-1].removeprefix(' ')
-    escapes = {'\\': '\\', '"': '"', "'": "'", 'a': '\a', 'b': '\b',
-               'f': '\f', 'n': '\n', 'r': '\r', 't': '\t', 'v': '\v'}
+def decode_escapes(text):
+    """Apply Python's string escapes; unknown ones are kept as written."""
     result = []
     i = 0
     while i < len(text):
         char = text[i]
         i += 1
-        if char != '\\':
+        if char != '\\' or i == len(text):
             result.append(char)
             continue
-        if i == len(text):
-            raise SyntaxError('Incomplete string escape')
         code = text[i]
         i += 1
-        if code in escapes:
-            result.append(escapes[code])
+        if code in ESCAPES:
+            result.append(ESCAPES[code])
         elif code in '01234567':
             digits = code
             while i < len(text) and len(digits) < 3 and text[i] in '01234567':
                 digits += text[i]
                 i += 1
-            value = int(digits, 8)
-            if value > 0o377:
-                raise SyntaxError('Octal string escape exceeds 377')
-            result.append(chr(value))
+            result.append(chr(int(digits, 8)))
         elif code in 'xuU':
             size = {'x': 2, 'u': 4, 'U': 8}[code]
             digits = text[i:i + size]
@@ -105,19 +142,30 @@ def decode_escaped_string(raw):
                 raise SyntaxError(f'Unknown Unicode character name: {name}') from None
             i = end + 1
         else:
-            raise SyntaxError(f'Unknown string escape: \\{code}')
+            result.append('\\' + code)  # as Python does
     return ''.join(result)
 
+
+def string_value(token):
+    """Decoded text of a "..", s", .", abort" or .( token."""
+    if token.startswith('"'):
+        return decode_escapes(token[1:-1])
+    # After a string word, one space is the delimiter, not part of the text.
+    start = 2 if token.startswith('.(') else token.index('"') + 1
+    return decode_escapes(token[start:-1].removeprefix(' '))
+
+
+# ----------------------------------------------------------------------
+# Stack shuffles and operator tables
+# ----------------------------------------------------------------------
 
 # name: (items taken, order they are pushed back; 0 is the deepest)
 SHUFFLES = {
     'dup': (1, (0, 0)), 'drop': (1, ()), 'swap': (2, (1, 0)),
     'over': (2, (0, 1, 0)), 'rot': (3, (1, 2, 0)), 'nip': (2, (1,)),
     'tuck': (2, (1, 0, 1)), '2dup': (2, (0, 1, 0, 1)), '2drop': (2, ()),
-    '-rot': (3, (2, 0, 1)), '2swap': (4, (2, 3, 0, 1)),
-    '2over': (4, (0, 1, 2, 3, 0, 1)),
-    '2rot': (6, (2, 3, 4, 5, 0, 1)),
-    '2nip': (4, (2, 3)), '2tuck': (4, (2, 3, 0, 1, 2, 3)),
+    
+    
 }
 
 
@@ -128,6 +176,17 @@ def _append(lst, item):
 
 def _set_item(container, val, key):
     container[key] = val
+    return container
+
+
+def _mutate(container, method, *args):
+    """Call a mutating collection method and return the collection."""
+    getattr(container, method)(*args)
+    return container
+
+
+def _delete(container, key):
+    del container[key]
     return container
 
 
@@ -144,13 +203,15 @@ UNARY_OPERATORS = {
     '0<>': lambda x: x != 0,
     '1+': lambda x: x + 1, '1-': lambda x: x - 1,
     '2*': lambda x: x * 2, '2/': lambda x: x // 2,
-    'cell+': lambda x: x + 1,
     'sqrt': math.sqrt, 'isqrt': math.isqrt, 'sin': math.sin, 'cos': math.cos,
     'tan': math.tan, 'asin': math.asin, 'acos': math.acos,
     'atan': math.atan, 'exp': math.exp, 'ln': math.log,
     'log10': math.log10, 'floor': math.floor, 'ceil': math.ceil,
     'round': round, 'int': int, 'float': float, 'str': str,
-    'len': len, 'keys': lambda d: list(d),
+    'len': len, 'keys': list,
+    'values': lambda d: list(d.values()), 'items': lambda d: list(d.items()),
+    'copy': lambda x: x.copy(), 'list': list, 'dict': dict,
+    'tuple': tuple, 'tuple?': lambda x: isinstance(x, tuple),
     'sort': sorted, 'reverse': lambda x: x[::-1],
     'strip': lambda x: str(x).strip(),
     'upper': lambda x: str(x).upper(),
@@ -165,11 +226,20 @@ BINARY_OPERATORS = {
     'xor': operator.xor,
     'lshift': operator.lshift, 'rshift': operator.rshift,
     '**': operator.pow,
-    '=': operator.eq, '<>': operator.ne, '<': operator.lt,
-    '>': operator.gt, '<=': operator.le, '>=': operator.ge,
+#    '=': operator.eq, '<>': operator.ne, 
+    '==': operator.eq, '!=': operator.ne, 
+    '<': operator.lt, '>': operator.gt, '<=': operator.le, '>=': operator.ge,
     'and': lambda a, b: bool(a and b),
     'or': lambda a, b: bool(a or b),
     'append': _append, 'get': operator.getitem,
+    'extend': lambda xs, ys: _mutate(xs, 'extend', ys),
+    'remove': lambda xs, x: _mutate(xs, 'remove', x),
+    'index': lambda xs, x: xs.index(x),
+    'count': lambda xs, x: xs.count(x),
+    'pop': lambda xs, i: xs.pop(i),
+    'has-key?': lambda d, key: key in d,
+    'delete': _delete,
+    'update': lambda d, other: _mutate(d, 'update', other),
     'in?': lambda seq, item: item in seq,
     'range': lambda end, start: list(range(int(start), int(end))),
     'split': lambda x, sep: str(x).split(sep),
@@ -182,6 +252,9 @@ BINARY_OPERATORS = {
 
 TERNARY_OPERATORS = {
     'set': _set_item,
+    'insert': lambda xs, i, x: _mutate(xs, 'insert', i, x),
+    'get-default': lambda d, key, default: d.get(key, default),
+    'range-step': lambda start, stop, step: list(range(start, stop, step)),
     'replace': lambda x, old, new: str(x).replace(str(old), str(new)),
     'substr': lambda x, i, n: str(x)[int(i):int(i) + int(n)],
     'slice': lambda seq, i, j: seq[int(i):int(j)],
@@ -195,21 +268,15 @@ OPERATORS = {
     for name, function in table.items()
 }
 
+# ----------------------------------------------------------------------
+# Word help and categories
+# ----------------------------------------------------------------------
+
 # Word help and WORDS-IN categories share one registry.
 WORD_INFO = {
     # Stack
-    '-rot': ('( a b c -- c a b ) Rotate top item to third place', ('stack',)),
-    '2>r': ('( a b -- ) Move a pair to the return stack', ('stack',)),
-    '2constant': ('( a b "name" -- ) Define a word returning two values', ('stack',)),
     '2drop': ('( a b -- ) Discard top pair of items', ('stack',)),
     '2dup': ('( a b -- a b a b ) Duplicate top pair of items', ('stack',)),
-    '2nip': ('( a b c d -- c d ) Drop the lower pair', ('stack',)),
-    '2over': ('( a b c d -- a b c d a b ) Copy second pair to top', ('stack',)),
-    '2r>': ('( -- a b ) Move a pair back', ('stack',)),
-    '2r@': ('( -- a b ) Copy the top return-stack pair', ('stack',)),
-    '2rot': ('( a b c d e f -- c d e f a b ) Rotate three pairs', ('stack',)),
-    '2swap': ('( a b c d -- c d a b ) Swap top two pairs', ('stack',)),
-    '2tuck': ('( a b c d -- c d a b c d ) Copy the upper pair below the lower pair', ('stack',)),
     '>r': ('( a -- ) Move top item onto return stack', ('stack',)),
     'clear': ('( ... -- ) Empty the data stack', ('stack',)),
     'depth': ('( -- n ) Push current stack item count', ('stack',)),
@@ -217,65 +284,29 @@ WORD_INFO = {
     'dup': ('( a -- a a ) Duplicate top stack item', ('stack',)),
     'nip': ('( a b -- b ) Drop second item', ('stack',)),
     'over': ('( a b -- a b a ) Copy second item to top', ('stack',)),
-    'pick': ('( ... n -- ... x ) Copy n-th item below top', ('stack',)),
     'r>': ('( -- a ) Move top item from return stack to data stack', ('stack',)),
     'r@': ('( -- a ) Copy top of return stack to data stack', ('stack',)),
-    'rdepth': ('( -- n ) Push return stack depth', ('stack',)),
-    'roll': ('( ... n -- ... x ) Rotate n-th item below top to top', ('stack',)),
     'rot': ('( a b c -- b c a ) Rotate top three items', ('stack',)),
     'swap': ('( a b -- b a ) Swap top two items', ('stack',)),
     'tuck': ('( a b -- b a b ) Copy top item below second item', ('stack',)),
 
     # Number
-    '#': ('( u -- u2 ) Append one digit and divide by BASE', ('number',)),
-    '#>': ('( n -- s ) Finish and return the output string', ('number',)),
-    '#s': ('( u -- 0 ) Append all remaining digits', ('number',)),
-    '<#': ('( -- ) Start a numeric output string', ('number',)),
-    '>number': ('( u s -- u2 rest ) Read leading digits in BASE', ('number',)),
     'base': ('( -- addr ) Address of the numeric base (2 through 36)', ('number',)),
     'base-to': ('( s base -- n ) Parse an integer in the given base', ('number',)),
     'binary': ('( -- ) Set numeric base to 2', ('number',)),
     'decimal': ('( -- ) Set numeric base to 10', ('number',)),
     'hex': ('( -- ) Set numeric base to 16', ('number',)),
-    'hold': ('( char -- ) Prepend a character to the output string', ('number',)),
     'octal': ('( -- ) Set numeric base to 8', ('number',)),
-    's>number?': ('( s -- n flag ) Parse an integer in BASE', ('number',)),
-    'sign': ('( n -- ) Prepend a minus sign if n is negative', ('number',)),
     'to-base': ('( n base -- s ) Format an integer in the given base', ('number',)),
-    'u.': ('( u -- ) Print a nonnegative integer and a space', ('number', 'output')),
-    'u.r': ('( u width -- ) Print a nonnegative integer right-aligned', ('number', 'output')),
 
     # Memory
     '!': ('( val addr -- ) Store into variable name or data-space index', ('memory',)),
     '+!': ('( n addr -- ) Increment variable or data-space cell by n', ('memory',)),
-    ',': ('( x -- ) Append x to data space', ('memory',)),
-    '2!': ('( a b addr -- ) Store two consecutive data cells', ('memory',)),
-    '2@': ('( addr -- a b ) Fetch two consecutive data cells', ('memory',)),
-    '2variable': ('( "name" -- ) Allocate two zeroed cells', ('memory',)),
     '?': ('( addr -- ) Fetch and print variable or data-space cell', ('memory',)),
     '@': ('( addr -- val ) Fetch from variable name or data-space index', ('memory',)),
-    'align': ('( -- ) Data cells are already aligned', ('memory',)),
-    'aligned': ('( addr -- addr ) Return an aligned cell address', ('memory',)),
-    'allot': ('( n -- ) Reserve n zero-filled cells in data space', ('memory',)),
-    'bounds': ('( addr n -- limit addr ) Form a cell range for DO', ('memory',)),
-    'cell': ('( -- 1 ) Push the size of a cell in cells', ('memory',)),
-    'cells': ('( n -- n ) Cells to address units (no change)', ('memory',)),
-    'create': ('( -- ) Allocate data-space address: create <name>', ('memory',)),
-    'dump': ('( addr count -- ) Print consecutive data cells', ('memory',)),
-    'erase': ('( addr n -- ) Fill n data-space cells with zero', ('memory',)),
-    'fill': ('( addr n x -- ) Fill n data-space cells with x', ('memory',)),
-    'here': ('( -- addr ) Push next free data-space index', ('memory',)),
-    'move': ('( src dst n -- ) Copy n cells, safely handling overlap', ('memory',)),
-    'off': ('( addr -- ) Store False at an address or variable', ('memory',)),
-    'on': ('( addr -- ) Store True at an address or variable', ('memory',)),
     'variable': ('( -- ) Declare variable initialized to 0: variable <name>', ('memory',)),
 
     # String
-    '-leading': ('( s -- s2 ) Remove leading spaces', ('string',)),
-    '-trailing': ('( s -- s2 ) Remove trailing spaces', ('string',)),
-    '/string': ('( s n -- suffix ) Remove n characters from the start', ('string',)),
-    'compare': ('( s1 s2 -- n ) Lexicographic comparison: -1, 0 or 1', ('string',)),
-    'search': ('( s needle -- suffix flag ) Find needle; return matching suffix or original string', ('string',)),
 
     # Input
     'accept': ('( -- s ) Read a line of input', ('input',)),
@@ -338,7 +369,7 @@ WORD_INFO = {
     '+': ('( a b -- a+b ) Add or concatenate', ()),
     '+loop': ('( step -- ) Step the index and repeat', ()),
     '-': ('( a b -- a-b ) Subtract', ()),
-    '."': ('( -- ) Print the text up to "', ()),
+    '."': ('( -- ) Print the text up to "', ('output',)),
     '.(': ('( -- ) Print text up to ): .( hi)', ()),
     '/': ('( a b -- a/b ) Divide, float result', ()),
     '//': ('( a b -- q ) Floor division', ()),
@@ -358,8 +389,10 @@ WORD_INFO = {
     ';py': ('( -- ) End and run a py: block (has stack, push, pop, vars)', ()),
     '<': ('( a b -- f ) Less than', ()),
     '<=': ('( a b -- f ) Less or equal', ()),
-    '<>': ('( a b -- f ) Not equal', ()),
-    '=': ('( a b -- f ) Equal', ()),
+#    '<>': ('( a b -- f ) Not equal', ()),
+#    '=': ('( a b -- f ) Equal', ()),
+    '!=': ('( a b -- f ) Not equal', ()),
+    '==': ('( a b -- f ) Equal', ()),
     '>': ('( a b -- f ) Greater than', ()),
     '>=': ('( a b -- f ) Greater or equal', ()),
     '?do': ('( limit start -- ) Same as DO in this dialect', ()),
@@ -386,22 +419,21 @@ WORD_INFO = {
     'case': ('( x -- ) case ... of ... endof ... endcase', ()),
     'catch': ('( xt -- 0 | code ) Run xt and trap errors', ()),
     'ceil': ('( x -- n ) Round up', ()),
-    'cell+': ('( a -- a+1 ) Next cell address', ()),
     'char': ('( -- n ) Code of the next character', ()),
     'constant': ('( x -- ) Define constant: <val> constant <name>', ()),
     'cos': ('( rad -- r ) Cosine', ()),
-    'defer': ('( -- ) Declare forward pluggable word: defer <name>', ()),
+    'defer': ('( -- ) Declare a forward word; it throws until IS: defer <name>', ()),
     'do': ('( limit start -- ) Loop toward limit, excluding it; equal bounds skip', ()),
-    'does>': ('( -- ) Attach runtime action in CREATE ... DOES> builder', ()),
     'e': ("( -- x ) Euler's number", ()),
     'each': ('( list xt -- ) Run xt for side effects on each item in list', ()),
     'else': ('( -- ) Alternative branch of IF', ()),
     'endcase': ('( -- ) End of CASE', ()),
     'endof': ('( -- ) End an OF branch', ()),
-    'environment?': ('( s -- x true | false ) Query a capability', ()),
     'execute': ('( xt -- ) Invoke execution token on top of stack', ()),
     'exit': ('( -- ) Return from the current word', ()),
     'exp': ('( x -- r ) e to the power x', ()),
+    'for': ('( iterable -- ) Push each item and run FOR ... ENDFOR', ()),
+    'endfor': ('( -- ) End a FOR loop', ()),
     'filter': ('( list xt -- list2 ) Keep items where xt leaves truthy value', ()),
     'float': ('( x -- r ) Convert to float', ()),
     'floor': ('( x -- n ) Round down', ()),
@@ -409,7 +441,7 @@ WORD_INFO = {
     'get': ('( seq key -- val ) Fetch key/index from dict, list, or str', ()),
     'help': ('( -- ) Show stack effect & docs: help <word>', ()),
     'hypot': ('( x y -- r ) Euclidean length of a two-dimensional vector', ()),
-    'i': ('( -- n ) Current loop index', ()),
+    'i': ('( -- n ) Current loop index (zero based for FOR)', ()),
     'if': ('( f -- ) if ... else ... then', ()),
     'in?': ('( seq item -- flag ) Push True if item is in seq', ()),
     'int': ('( x -- n ) Convert to integer', ()),
@@ -418,8 +450,28 @@ WORD_INFO = {
     'isqrt': ('( n -- r ) Integer square root, rounded down; n must be nonnegative', ()),
     'j': ('( -- n ) Outer loop index', ()),
     'join': ('( list sep -- s ) Join list items into string with sep', ()),
+    'values': ('( dict -- list ) Dictionary values in insertion order', ()),
+    'items': ('( dict -- list ) Dictionary key/value pairs as tuples', ()),
+    'copy': ('( collection -- copy ) Make a shallow copy of a list or dictionary', ()),
+    'list': ('( iterable -- list ) Convert an iterable to a list', ()),
+    'dict': ('( pairs -- dict ) Convert key/value pairs to a dictionary', ()),
+    'tuple': ('( iterable -- tuple ) Convert an iterable to a tuple', ()),
+    'tuple?': ('( x -- flag ) Test whether x is a tuple', ()),
+    '()': ('( -- tuple ) Push an empty tuple', ()),
+    'extend': ('( list iterable -- list ) Extend list in place', ()),
+    'insert': ('( list index x -- list ) Insert x at index in place', ()),
+    'remove': ('( list x -- list ) Remove the first matching item in place', ()),
+    'index': ('( list x -- index ) Find the first matching item', ()),
+    'count': ('( list x -- n ) Count matching items', ()),
+    'pop': ('( list index -- x ) Remove and return the item at index', ()),
+    'has-key?': ('( dict key -- flag ) Test for a dictionary key', ()),
+    'delete': ('( collection key -- collection ) Delete a key or list index in place', ()),
+    'update': ('( dict other -- dict ) Update a dictionary in place', ()),
+    'get-default': ('( dict key default -- value ) Look up a key with a fallback', ()),
     'keys': ('( dict -- list ) Dictionary keys', ()),
-    'leave': ('( -- ) Leave the current DO loop', ()),
+    'leave': ('( -- ) Exit the current loop, like BREAK', ()),
+    'break': ('( -- ) Exit the current loop', ()),
+    'continue': ('( -- ) Skip to the next iteration of the current loop', ()),
     'len': ('( seq -- n ) Length', ()),
     'ln': ('( x -- r ) Natural log', ()),
     'log10': ('( x -- r ) Base 10 log', ()),
@@ -434,7 +486,7 @@ WORD_INFO = {
     'ms': ('( n -- ) Wait n milliseconds', ()),
     'negate': ('( n -- -n ) Change sign', ()),
     'nl': ('( -- s ) Push a newline string', ()),
-    'of': ('( x y -- ) Run branch if y equals the selector', ()),
+    'of': ('( x -- ) Run branch if x equals the selector', ()),
     'or': ('( a b -- f ) Logical or', ()),
     'page': ('( -- ) Clear terminal screen and reset cursor to top', ()),
     'pi': ('( -- x ) Pi', ()),
@@ -442,6 +494,7 @@ WORD_INFO = {
     'py-eval': ('( expr -- val ) Evaluate Python expression string', ()),
     'py:': ('( -- ) Start a Python block; end it with ;py on its own line', ()),
     'range': ('( end start -- list ) Push list(range(start, end))', ()),
+    'range-step': ('( start stop step -- list ) Push a range with the given step', ()),
     'recurse': ('( -- ) Call the word being defined', ()),
     'repeat': ('( -- ) End of BEGIN ... WHILE', ()),
     'reduce': ('( list initial xt -- result ) Fold left using xt', ()),
@@ -451,9 +504,7 @@ WORD_INFO = {
     'reverse': ('( seq -- seq2 ) Reversed copy of a list or string', ()),
     'round': ('( x -- n ) Round, ties to even', ()),
     'rshift': ('( n u -- n2 ) Shift n right by u bits', ()),
-    's"': ('( -- s ) String literal: s" text"', ()),
-    r's\"': ('( -- s ) Push a string with escapes', ('string',)),
-    r'.\"': ('( -- ) Print a string with escapes', ('output',)),
+    's"': ('( -- s ) Push a string, same as "text"', ('string',)),
     'see': ('( -- ) Decompile word definition: see <word>', ()),
     'set': ('( seq val key -- seq ) Set key/index on dict or list', ()),
     'sin': ('( rad -- r ) Sine', ()),
@@ -487,15 +538,54 @@ WORD_INFO = {
 
 DOCS = {name: info[0] for name, info in WORD_INFO.items()}
 WORD_GROUPS = {
-    group: " ".join(name for name, (_, groups) in WORD_INFO.items() if group in groups)
+    group: tuple(sorted(
+        name for name, (_, groups) in WORD_INFO.items() if group in groups
+    ))
     for group in sorted({group for _, groups in WORD_INFO.values() for group in groups})
 }
 
+
+# ----------------------------------------------------------------------
+# Platform helpers
+# ----------------------------------------------------------------------
 
 def term_rows_cols():
     cols, rows = shutil.get_terminal_size((80, 24))
     return rows, cols
 
+
+def _history_paths():
+    """History file to write, and an older location to read if it is absent."""
+    state = os.environ.get('XDG_STATE_HOME') or os.path.expanduser('~/.local/state')
+    return (os.path.join(state, 'pyforth', 'history'),
+            os.path.expanduser('~/.pyforth_history'))
+
+
+def _enable_ansi():
+    """Let the older Windows console interpret escape codes; no-op elsewhere."""
+    if os.name != 'nt':
+        return
+    import ctypes
+    kernel32 = ctypes.windll.kernel32
+    handle = kernel32.GetStdHandle(-11)  # standard output
+    mode = ctypes.c_ulong()
+    if kernel32.GetConsoleMode(handle, ctypes.byref(mode)):
+        # 0x0004: ENABLE_VIRTUAL_TERMINAL_PROCESSING
+        kernel32.SetConsoleMode(handle, mode.value | 0x0004)
+
+
+def _use_utf8():
+    """Windows may default to a legacy code page for redirected streams."""
+    if os.name != 'nt':
+        return
+    for stream in (sys.stdin, sys.stdout, sys.stderr):
+        if hasattr(stream, 'reconfigure'):
+            stream.reconfigure(encoding='utf-8', errors=stream.errors)
+
+
+# ----------------------------------------------------------------------
+# Terminal, status bar and REPL
+# ----------------------------------------------------------------------
 
 class Terminal:
     """Terminal output, status bar and REPL, mixed into Forth."""
@@ -504,7 +594,13 @@ class Terminal:
         """Write program output, remembering whether a line is left open."""
         text = str(text)
         if text:
-            print(text, end='', flush=True)
+            try:
+                print(text, end='', flush=True)
+            except OSError as err:
+                # Windows reports a closed pipe as EINVAL.
+                if os.name == 'nt' and err.errno == errno.EINVAL:
+                    raise BrokenPipeError from err
+                raise
             self._midline = not text.endswith('\n')
 
     def _layout(self):
@@ -552,14 +648,7 @@ class Terminal:
         rows, cols = term_rows_cols()
         if rows <= 1:
             return
-        if self.compiling:
-            mode = "COMPILE"
-        elif self.pending_tokens:
-            mode = "BLOCK"
-        elif self.py_lines is not None:
-            mode = "PYTHON"
-        else:
-            mode = "INTERP"
+        mode = self._mode()
         stack, tail = self._stack_text(), f" [{mode}]"
         room = max(0, cols - len(tail) - 1)
         if len(stack) > room:
@@ -569,36 +658,60 @@ class Terminal:
         sys.stdout.flush()
         self._bar_row = rows
 
+    def _make_room_for_prompt(self):
+        """Windows: keep the line being typed off the status bar."""
+        if os.name != 'nt' or not self.status_enabled or not sys.stdout.isatty():
+            return
+        if self._bar_row != term_rows_cols()[0]:  # no resize signal here
+            self._clear_status()
+            self._layout()
+        # Scroll if on the last free row, then step back up: one spare line.
+        sys.stdout.write("\n\033[A")
+        sys.stdout.flush()
+
     def _completer(self, text, state):
         """Readline tab-completer for Forth dictionary words."""
         if self.py_lines is not None and not text:
             return '    ' if state == 0 else None  # Tab indents Python
         low = text.lower()
         matches = [w for w in self._all_word_names() if w.startswith(low)]
-        if state < len(matches):
-            return matches[state] + ' '
-        return None
+        return matches[state] + ' ' if state < len(matches) else None
 
     def _setup_readline(self):
         """Configure tab completion and persistent command history."""
+        if readline is None:
+            return
         readline.set_completer(self._completer)
         readline.set_completer_delims(' \t\n')
-        readline.parse_and_bind("tab: complete")
-        hist_file = os.path.expanduser("~/.pyforth_history")
+        # macOS Python may use libedit, which has its own binding syntax.
+        libedit = 'libedit' in (readline.__doc__ or '')
+        readline.parse_and_bind(
+            "bind ^I rl_complete" if libedit else "tab: complete")
+        hist_file, legacy = _history_paths()
         readline.set_history_length(1000)
         with contextlib.suppress(OSError):
-            readline.read_history_file(hist_file)
+            path = hist_file if os.path.exists(hist_file) else legacy
+            readline.read_history_file(path)
         atexit.register(self._save_history, hist_file)
 
     @staticmethod
     def _save_history(hist_file):
         with contextlib.suppress(OSError):
+            os.makedirs(os.path.dirname(hist_file), exist_ok=True)
             readline.write_history_file(hist_file)
 
+    def _mode(self):
+        """What the next line of input will be treated as."""
+        if self.compiling:
+            return "COMPILE"
+        if self.pending_tokens:
+            return "BLOCK"
+        if self.py_lines is not None:
+            return "PYTHON"
+        return "INTERP"
+
     def _prompt_str(self):
-        more = (self.compiling or self.pending_tokens
-                or self.py_lines is not None)
-        return ".. " if more else "=> "
+        return "=> " if self._mode() == "INTERP" else ".. "
 
     def _on_resize(self, _signum, _frame):
         """Move the status bar and prompt to the new bottom rows."""
@@ -607,7 +720,7 @@ class Terminal:
         self._clear_status()
         sys.stdout.write("\r\033[2K")
         self._layout()
-        buf = readline.get_line_buffer()
+        buf = readline.get_line_buffer() if readline else ''
         sys.stdout.write("\033[2K" + self._prompt_str() + buf)
         self._draw_status()
 
@@ -618,6 +731,7 @@ class Terminal:
             signal.signal(signal.SIGWINCH, self._on_resize)
         while True:
             try:
+                self._make_room_for_prompt()
                 self._draw_status()
                 try:
                     line = input(self._prompt_str())
@@ -639,6 +753,10 @@ class Terminal:
                 print(f"\nError: {err}")
                 self._reset()
 
+
+# ----------------------------------------------------------------------
+# Exceptions and word markers
+# ----------------------------------------------------------------------
 
 class _ForthExit(Exception):
     """Internal control-flow signal for EXIT."""
@@ -666,7 +784,11 @@ class _Ref(str):
 
 
 class _ForthLeave(Exception):
-    """Internal control-flow signal for LEAVE."""
+    """Internal control-flow signal for BREAK and LEAVE."""
+
+
+class _ForthContinue(Exception):
+    """Internal control-flow signal for CONTINUE."""
 
 
 def takes(count, fn):
@@ -680,13 +802,19 @@ def takes(count, fn):
 
 
 def defining(fn):
-    """Mark a word that creates a new name (CONSTANT, CREATE, ...)."""
+    """Mark a word that creates a new name (CONSTANT, VALUE, ...)."""
     word = takes(1, fn)
     word.defines = True
     return word
 
 
+# ----------------------------------------------------------------------
+# Numbers and literals
+# ----------------------------------------------------------------------
+
 DIGITS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+NUMBER_PREFIXES = {'$': 16, '#': 10, '%': 2, '0x': 16, '0b': 2, '0o': 8}
+CONSTANTS = {'true': True, 'false': False, 'none': None}
 
 
 def _check_base(base):
@@ -711,8 +839,16 @@ def _format_integer(value, base):
     return sign + "".join(reversed(digits))
 
 
+# ----------------------------------------------------------------------
+# The interpreter
+# ----------------------------------------------------------------------
+
 class Forth(Terminal):
     """Stack-based Forth interpreter supporting arbitrary Python objects."""
+
+    # ------------------------------------------------------------------
+    # Setup
+    # ------------------------------------------------------------------
 
     def __init__(self):
         # Runtime stacks and local values
@@ -722,7 +858,6 @@ class Forth(Terminal):
         self.locals = {}
         self.vars = {'base': 10}
         self.values = {}
-        self.data_space = []
 
         # Compiler and input state
         self.compiling = False
@@ -732,7 +867,6 @@ class Forth(Terminal):
         self.pending_tokens = []
         self.py_lines = None
         self.new_name = None
-        self.last_addr = None
         self.source_dirs = []
         self.required = {}
 
@@ -743,6 +877,7 @@ class Forth(Terminal):
         self.control = {
             'if': self._exec_if, 'case': self._exec_case,
             'do': self._exec_do, '?do': self._exec_do,
+            'for': self._exec_for,
             'begin': self._exec_begin,
         }
 
@@ -750,11 +885,11 @@ class Forth(Terminal):
         self.py_env = {"__builtins__": __builtins__, "math": math, "os": os}
         self.args = ['pyforth']
         self.status = 0
-        self.number_buffer = None
         self.status_enabled = True
         self._bar_row = None
         self._midline = False
         self._init_words()
+        self.builtins = dict(self.words)
 
     def _init_words(self):
         """Populate built-in dictionary words."""
@@ -769,9 +904,6 @@ class Forth(Terminal):
             'bl': lambda: self.push(32),
             '*/': self._star_slash,
             '*/mod': self._star_slash_mod,
-            '2>r': lambda: self.rstack.extend(self._take(2)),
-            '2r>': lambda: self._two_r(remove=True),
-            '2r@': self._two_r,
             '.r': self._dot_r,
             'ms': lambda: time.sleep(self.pop() / 1000),
             'key': self._key,
@@ -780,10 +912,7 @@ class Forth(Terminal):
             'throw': self._throw,
             'abort': self._abort,
             'evaluate': self._evaluate,
-            'pick': self._pick,
-            'roll': self._roll,
             'depth': lambda: self.push(len(self.stack)),
-            'rdepth': lambda: self.push(len(self.rstack)),
             'assert': self._assert,
             'clear': self.stack.clear,
             '>r': lambda: self.rstack.append(self.pop()),
@@ -793,6 +922,8 @@ class Forth(Terminal):
             'j': lambda: self._loop_index(2),
             'unloop': self._unloop,
             'leave': self._leave,
+            'break': self._leave,
+            'continue': self._continue,
             'exit': self._exit,
 
             # Numeric conversion
@@ -803,17 +934,6 @@ class Forth(Terminal):
             'binary': lambda: self._set_base(2),
             'to-base': self._to_base,
             'base-to': self._base_to,
-            'u.': self._u_dot,
-            'u.r': self._u_dot_r,
-            '<#': self._number_start,
-            '#': self._number_digit,
-            '#s': self._number_digits,
-            'hold': self._hold,
-            'sign': self._sign,
-            '#>': self._number_end,
-            '>number': self._read_number,
-            's>number?': self._string_number,
-            'environment?': self._environment,
 
             # Output and inspection
             '.': self._dot,
@@ -836,46 +956,23 @@ class Forth(Terminal):
             'marker': takes(1, self._marker),
             'variable': defining(self._variable),
             'constant': defining(self._constant),
-            '2constant': defining(self._two_constant),
-            '2variable': defining(self._two_variable),
             'value': defining(self._value),
             'to': takes(1, self._to),
-            'create': defining(self._create),
             'defer': defining(self._defer),
             'is': takes(1, self._is),
             'synonym': takes(2, self._synonym),
             "'": takes(1, self._tick),
 
             # Memory
-            '2@': self._two_fetch,
-            '2!': self._two_store,
-            'cell': lambda: self.push(1),
-            'align': lambda: None,
-            'aligned': lambda: None,
-            'dump': self._dump,
             '@': self._fetch,
             '!': self._store,
             '+!': self._add_store,
-            'bounds': self._bounds,
-            'on': lambda: self._set_flag(True),
-            'off': lambda: self._set_flag(False),
-            'fill': self._fill,
-            'erase': self._erase,
-            'move': self._move,
             '?': self._print_var,
-            ',': lambda: self.data_space.append(self.pop()),
-            'here': lambda: self.push(len(self.data_space)),
-            'allot': self._allot,
-            'cells': lambda: None,
             '[]': lambda: self.push([]),
+            '()': lambda: self.push(()),
             '{}': lambda: self.push({}),
 
             # Python strings
-            'compare': self._compare,
-            'search': self._search,
-            '/string': self._string_slice,
-            '-trailing': lambda: self.push(self.pop().rstrip(' ')),
-            '-leading': lambda: self.push(self.pop().lstrip(' ')),
 
             # Text file handles and local time
             'r/o': lambda: self.push('r/o'),
@@ -934,11 +1031,9 @@ class Forth(Terminal):
                 lambda c=count, f=fn: self.push(f(*self._take(c)))
             )
 
-    def _evaluate(self):
-        # Evaluate one string as a sequence of Forth tokens.
-        self.run_tokens(self.tokenize(str(self.pop())))
-
-    # --- Stacks and loops ---
+    # ------------------------------------------------------------------
+    # Data and return stacks
+    # ------------------------------------------------------------------
 
     def push(self, val):
         self.stack.append(val)
@@ -952,10 +1047,9 @@ class Forth(Terminal):
         """Pop `count` items, returned deepest first."""
         if len(self.stack) < count:
             raise IndexError("Stack underflow")
-        if count == 0:
-            return []
-        items = self.stack[-count:]
-        del self.stack[-count:]
+        start = len(self.stack) - count  # also correct when count is 0
+        items = self.stack[start:]
+        del self.stack[start:]
         return items
 
     def _shuffle(self, count, order):
@@ -967,6 +1061,15 @@ class Forth(Terminal):
         self.push(x)
         if x:
             self.push(x)
+
+    def _rtop(self, remove=False):
+        if not self.rstack:
+            raise IndexError("Return stack underflow")
+        return self.rstack.pop() if remove else self.rstack[-1]
+
+    # ------------------------------------------------------------------
+    # Arithmetic
+    # ------------------------------------------------------------------
 
     def _divmod(self):
         a, b = self._take(2)
@@ -982,12 +1085,32 @@ class Forth(Terminal):
         quot, rem = divmod(a * b, c)
         self.stack += [rem, quot]
 
-    def _two_r(self, remove=False):
-        if len(self.rstack) < 2:
-            raise IndexError("Return stack underflow")
-        self.stack += self.rstack[-2:]
-        if remove:
-            del self.rstack[-2:]
+    # ------------------------------------------------------------------
+    # Loop indexes, LEAVE and EXIT
+    # ------------------------------------------------------------------
+
+    def _loop_index(self, level):
+        if len(self.loops) < level:
+            raise IndexError("Loop index underflow")
+        self.push(self.loops[-level])
+
+    def _unloop(self):
+        if not self.loops:
+            raise IndexError("Loop index underflow")
+        self.loops.pop()
+
+    def _leave(self):
+        raise _ForthLeave("BREAK or LEAVE outside a loop")
+
+    def _continue(self):
+        raise _ForthContinue("CONTINUE outside a loop")
+
+    def _exit(self):
+        raise _ForthExit("EXIT outside a definition")
+
+    # ------------------------------------------------------------------
+    # Numeric base and conversion
+    # ------------------------------------------------------------------
 
     def _set_base(self, base):
         self.vars['base'] = _check_base(base)
@@ -1006,122 +1129,116 @@ class Forth(Terminal):
             return _format_integer(value, self.vars['base'])
         return str(value)
 
-    def _unsigned(self, value):
-        # Python integers have no fixed word size.
-        if type(value) is not int or value < 0:
-            raise ValueError("Expected a nonnegative integer")
-        return value
+    # ------------------------------------------------------------------
+    # Pictured numeric output
+    # ------------------------------------------------------------------
 
-    def _u_dot(self):
-        self._out(self._display(self._unsigned(self.pop())) + ' ')
-
-    def _u_dot_r(self):
-        num, width = self._take(2)
-        self._out(self._display(self._unsigned(num)).rjust(width))
-
-    # Pictured output uses one Python integer in place of a double cell.
-    def _number_start(self):
-        self.number_buffer = []
-
-    def _hold(self, char=None):
-        if self.number_buffer is None:
-            raise ValueError("Use <# before pictured output words")
-        if char is None:
-            char = chr(self.pop())
-        self.number_buffer.append(char)
-
-    def _number_digit(self):
-        num = self._unsigned(self.pop())
-        quot, digit = divmod(num, self.vars['base'])
-        self._hold(DIGITS[digit])
-        self.push(quot)
-
-    def _number_digits(self):
-        # #S emits at least one digit, including for zero.
-        while True:
-            self._number_digit()
-            if self.stack[-1] == 0:
-                return
-
-    def _sign(self):
-        if self.pop() < 0:
-            self._hold('-')
-
-    def _number_end(self):
-        self.pop()
-        if self.number_buffer is None:
-            raise ValueError("Use <# before #>")
-        self.push(''.join(reversed(self.number_buffer)))
-        self.number_buffer = None
-
-    def _read_number(self):
-        num, text = self._take(2)
-        num = self._unsigned(num)
-        text = str(text)
-        base = self.vars['base']
-        i = 0
-        for char in text:
-            digit = DIGITS.find(char.upper())
-            if digit < 0 or digit >= base:
-                break
-            num = num * base + digit
-            i += 1
-        self.stack.extend((num, text[i:]))
-
-    def _string_number(self):
-        text = str(self.pop())
-        try:
-            num = int(text, self.vars['base'])
-        except ValueError:
-            self.stack.extend((0, False))
-        else:
-            self.stack.extend((num, True))
-
-    def _environment(self):
-        # Report only capabilities with a defined meaning here.
-        capabilities = {
-            'min-base': 2,
-            'max-base': len(DIGITS),
-            'floored': True,
-            'cell': 1,
-        }
-        key = str(self.pop()).lower()
-        if key in capabilities:
-            self.stack.extend((capabilities[key], True))
-        else:
-            self.push(False)
-
-    def _assert(self):
-        if not self.pop():
-            raise ForthThrow(-256, "Assertion failed")
+    # ------------------------------------------------------------------
+    # Printing and inspection
+    # ------------------------------------------------------------------
 
     def _dot_r(self):
         num, width = self._take(2)
         self._out(self._display(num).rjust(width))
 
-    # --- Arguments and environment ---
+    def _stack_text(self):
+        items = ' '.join(self._display(x) if type(x) is int else repr(x)
+                         for x in self.stack)
+        return f"<{len(self.stack)}> {items}"
 
-    def _arg(self):
-        n = int(self.pop())
-        self.push(self.args[n] if 0 <= n < len(self.args) else '')
+    def _dot(self):
+        self._out(f"{self._display(self.pop())} ")
 
-    def _shift_args(self):
-        del self.args[1:2]
+    def _dot_s(self):
+        self._out(f"{self._stack_text()} ")
 
-    def _next_arg(self):
-        self.push(self.args[1] if len(self.args) > 1 else '')
-        self._shift_args()
+    def _typeof(self):
+        self._out(f"{type(self.pop()).__name__} ")
 
-    def _setenv(self):
-        value, name = self._take(2)
-        os.environ[str(name)] = str(value)
+    # ------------------------------------------------------------------
+    # Word lists, HELP and SEE
+    # ------------------------------------------------------------------
 
-    # --- Input and exceptions ---
+    def _all_word_names(self):
+        return sorted({*self.words, *self.control, *SYNTAX})
+
+    def _print_columns(self, names):
+        """Print word names aligned cleanly into terminal-width columns."""
+        if not names:
+            return
+        _, cols = term_rows_cols()
+        width = max(len(w) for w in names) + 2
+        per_row = max(1, cols // width)
+        for idx in range(0, len(names), per_row):
+            chunk = names[idx:idx + per_row]
+            line = ''.join(w.ljust(width) for w in chunk).rstrip()
+            self._out(line + '\n')
+
+    def _list_words(self):
+        """Print all defined dictionary words in aligned columns."""
+        self._print_columns(self._all_word_names())
+
+    def _words_like(self, pattern):
+        """Print dictionary words containing `pattern`."""
+        matches = [w for w in self._all_word_names() if pattern in w]
+        self._print_columns(matches)
+
+    def _words_in(self, category):
+        """List common words in a named category."""
+        if category not in WORD_GROUPS:
+            raise NameError(f"Unknown category: {category}")
+        self._print_columns(WORD_GROUPS[category])
+
+    def _show_help(self, name):
+        """Display stack effect and description for `name`."""
+        target = self._resolve(name)
+        builtin = self.words.get(target) is self.builtins.get(target)
+        if target in DOCS and builtin:
+            self._out(f"{target}: {DOCS[target]}\n")
+        elif target in self.word_sources:
+            body = ' '.join(self.word_sources[target])
+            self._out(f": {target} {body} ;\n")
+        elif target in self._all_word_names():
+            kind = 'built-in' if builtin else 'user-defined'
+            self._out(f"{target}: {kind} word\n")
+        else:
+            raise NameError(f"Undefined word: {name}")
+
+    def _show_see(self, name):
+        """Decompile a colon word, variable, value, or built-in primitive."""
+        original = self._resolve(name)
+        if original != name:
+            self._out(f"synonym {name} {original} ")
+        elif self._kind(name) == 'defer':
+            action = self.defers[name]
+            label = getattr(action, 'label', None) or next(
+                (w for w, xt in self.words.items() if xt is action),
+                'anonymous')
+            self._out(f"defer {name} ( action: {label} ) ")
+        elif name in self.word_sources:
+            body = ' '.join(self.word_sources[name])
+            self._out(f": {name} {body} ; ")
+        elif self._kind(name) == 'value':
+            self._out(f"{self.values[name]!r} value {name} ")
+        elif name in self.vars:
+            self._out(f"variable {name} ( value: {self.vars[name]!r} ) ")
+        elif name in self._all_word_names():
+            self._out(f"<built-in word: {name}> ")
+        else:
+            raise NameError(f"Undefined word: {name}")
+
+    # ------------------------------------------------------------------
+    # Keyboard input
+    # ------------------------------------------------------------------
 
     def _key(self):
         """KEY: push the code of one keypress, or -1 at end of input."""
         sys.stdout.flush()
-        if sys.stdin.isatty():
+        if sys.stdin.isatty() and termios is None:
+            char = msvcrt.getwch()
+            if char == '\x03':  # getwch reads Ctrl-C as an ordinary key
+                raise KeyboardInterrupt
+        elif sys.stdin.isatty():
             saved = termios.tcgetattr(sys.stdin)
             try:
                 tty.setcbreak(sys.stdin)
@@ -1140,6 +1257,14 @@ class Forth(Terminal):
             self.push('')
         self._midline = False
 
+    # ------------------------------------------------------------------
+    # Errors and exceptions
+    # ------------------------------------------------------------------
+
+    def _assert(self):
+        if not self.pop():
+            raise ForthThrow(-256, "Assertion failed")
+
     def _throw(self):
         code = self.pop()
         if code:
@@ -1154,7 +1279,7 @@ class Forth(Terminal):
         stack, rstack = self.stack.copy(), self.rstack.copy()
         try:
             xt()
-        except (_ForthExit, _ForthLeave, BrokenPipeError):
+        except (_ForthExit, _ForthLeave, _ForthContinue, BrokenPipeError):
             raise
         except Exception as err:
             # Restore stack entries without replacing the lists exposed to Python.
@@ -1165,41 +1290,9 @@ class Forth(Terminal):
         else:
             self.push(0)
 
-    def _depth_index(self):
-        n = int(self.pop())
-        if not 0 <= n < len(self.stack):
-            raise IndexError("Stack underflow")
-        return -1 - n
-
-    def _pick(self):
-        self.push(self.stack[self._depth_index()])
-
-    def _roll(self):
-        k = self._depth_index()
-        self.push(self.stack.pop(k))
-
-    def _rtop(self, remove=False):
-        if not self.rstack:
-            raise IndexError("Return stack underflow")
-        return self.rstack.pop() if remove else self.rstack[-1]
-
-    def _loop_index(self, level):
-        if len(self.loops) < level:
-            raise IndexError("Loop index underflow")
-        self.push(self.loops[-level])
-
-    def _unloop(self):
-        if not self.loops:
-            raise IndexError("Loop index underflow")
-        self.loops.pop()
-
-    def _leave(self):
-        raise _ForthLeave("LEAVE outside a DO loop")
-
-    def _exit(self):
-        raise _ForthExit("EXIT outside a definition")
-
-    # --- Defining words, marker rollback and memory ---
+    # ------------------------------------------------------------------
+    # Defining words and MARKER
+    # ------------------------------------------------------------------
 
     def _define(self, name, word, source=None):
         """Add a word, replacing any earlier definition and its source."""
@@ -1215,27 +1308,18 @@ class Forth(Terminal):
         tables = ('words', 'word_sources', 'synonyms', 'defers', 'vars',
                   'values', 'required')
         saved = {attr: dict(getattr(self, attr)) for attr in tables}
-        here = len(self.data_space)
 
         def restore():
             for attr, table in saved.items():
                 setattr(self, attr, dict(table))
-            del self.data_space[here:]
 
         self._define(name, restore)
 
     def _variable(self, name):
+        if name == 'base':  # would zero the numeric base
+            raise SyntaxError("Cannot redefine: base")
         self._define(name, lambda: self.push(name))
         self.vars[name] = 0
-
-    def _two_constant(self, name):
-        pair = self._take(2)
-        self._define(name, lambda: self.stack.extend(pair))
-
-    def _two_variable(self, name):
-        addr = len(self.data_space)
-        self.data_space.extend((0, 0))
-        self._define(name, lambda: self.push(addr))
 
     def _constant(self, name):
         val = self.pop()
@@ -1243,28 +1327,39 @@ class Forth(Terminal):
 
     def _value(self, name):
         val = self.pop()
-        self._define(name, lambda: self.push(self.values[name]))
+
+        def fetch():
+            self.push(self.values[name])
+
+        fetch.kind = 'value'
+        self._define(name, fetch)
         self.values[name] = val
 
-    def _to(self, name):
-        target = self._resolve(name)
-        if target not in self.values:
-            raise NameError(f"Not a VALUE: {target}")
-        self.values[target] = self.pop()
+    def _kind(self, name):
+        """'value', 'defer' or None."""
+        return getattr(self.words.get(name), 'kind', None)
 
-    def _create(self, name):
-        addr = self.last_addr = len(self.data_space)
-        self._define(name, lambda: self.push(addr))
+    def _to(self, name):
+        if self._kind(name) != 'value':
+            raise NameError(f"Not a VALUE: {name}")
+        self.values[self._resolve(name)] = self.pop()
 
     def _defer(self, name):
-        self._define(name, lambda: self.defers[name]())
-        self.defers[name] = lambda: None
+        def unset():
+            raise NameError(f"DEFER not set: {name}")
+
+        def run():
+            self.defers[name]()
+
+        unset.label = 'unset'
+        run.kind = 'defer'
+        self._define(name, run)
+        self.defers[name] = unset
 
     def _is(self, name):
-        target = self._resolve(name)
-        if target not in self.defers:
-            raise NameError(f"Not a DEFER word: {target}")
-        self.defers[target] = self._pop_xt()
+        if self._kind(name) != 'defer':
+            raise NameError(f"Not a DEFER word: {name}")
+        self.defers[self._resolve(name)] = self._pop_xt()
 
     def _resolve(self, name):
         """Return the original name if name is still a live synonym."""
@@ -1278,118 +1373,45 @@ class Forth(Terminal):
         self._define(new, word)
         self.synonyms[new] = (original, word)
 
-    def _allot(self):
-        n = int(self.pop())
-        if n >= 0:
-            self.data_space.extend([0] * n)
-        else:
-            del self.data_space[n:]
+    # ------------------------------------------------------------------
+    # Variables
+    # ------------------------------------------------------------------
 
-    def _cells(self, addr):
-        """An integer address is in data space, a name is a variable."""
-        if not isinstance(addr, int):
-            return self.vars
-        if not 0 <= addr < len(self.data_space):
-            raise IndexError(f"Invalid address: {addr}")
-        return self.data_space
-
-    def _pair_address(self, addr):
-        # Pair operations address consecutive cells in data space.
-        if type(addr) is not int or not 0 <= addr < len(self.data_space) - 1:
-            raise IndexError("Invalid pair address")
-        return addr
-
-    def _two_fetch(self):
-        addr = self._pair_address(self.pop())
-        # Forth stores the top item at the lower address.
-        self.stack.extend(reversed(self.data_space[addr:addr + 2]))
-
-    def _two_store(self):
-        a, b, addr = self._take(3)
-        addr = self._pair_address(addr)
-        self.data_space[addr:addr + 2] = (b, a)
-
-    def _dump(self):
-        addr, count = self._take(2)
-        if (type(addr) is not int or type(count) is not int
-                or addr < 0 or count < 0
-                or addr + count > len(self.data_space)):
-            raise IndexError("Invalid data space range")
-        for start in range(addr, addr + count, 8):
-            end = min(start + 8, addr + count)
-            cells = self.data_space[start:end]
-            values = ' '.join(self._display(x) for x in cells)
-            self._out(f"{self._display(start)}: {values}\n")
+    def _storage(self, name):
+        """Return the variable table, checking that `name` is a variable."""
+        if name not in self.vars:
+            raise NameError(f"Not a variable: {name}")
+        return self.vars
 
     def _fetch(self):
         addr = self.pop()
-        self.push(self._cells(addr)[addr])
+        self.push(self._storage(addr)[addr])
 
     def _store(self):
         val, addr = self._take(2)
         if addr == 'base':
             self._set_base(val)
         else:
-            self._cells(addr)[addr] = val
+            self._storage(addr)[addr] = val
 
     def _add_store(self):
         val, addr = self._take(2)
         if addr == 'base':
             self._set_base(self.vars['base'] + val)
         else:
-            self._cells(addr)[addr] += val
-
-    def _bounds(self):
-        addr, count = self._take(2)
-        self.stack.extend((addr + count, addr))
-
-    def _set_flag(self, value):
-        addr = self.pop()
-        self.stack.extend((value, addr))
-        self._store()
-
-    def _cell_range(self, addr, count):
-        if (type(addr) is not int or type(count) is not int
-                or addr < 0 or count < 0 or addr + count > len(self.data_space)):
-            raise IndexError("Invalid data space range")
-        return slice(addr, addr + count)
-
-    def _fill(self):
-        addr, count, value = self._take(3)
-        region = self._cell_range(addr, count)
-        self.data_space[region] = [value] * count
-
-    def _erase(self):
-        addr, count = self._take(2)
-        region = self._cell_range(addr, count)
-        self.data_space[region] = [0] * count
-
-    def _move(self):
-        src, dst, count = self._take(3)
-        source = self._cell_range(src, count)
-        target = self._cell_range(dst, count)
-        self.data_space[target] = self.data_space[source]
-
-    def _compare(self):
-        a, b = self._take(2)
-        self.push((a > b) - (a < b))
-
-    def _search(self):
-        text, needle = self._take(2)
-        pos = text.find(needle)
-        self.stack.extend((text if pos < 0 else text[pos:], pos >= 0))
-
-    def _string_slice(self):
-        text, count = self._take(2)
-        if type(count) is not int or not 0 <= count <= len(text):
-            raise ValueError("/STRING count must be within the string")
-        self.push(text[count:])
+            self._storage(addr)[addr] += val
 
     def _print_var(self):
         self._fetch()
         self._dot()
 
-    # --- Execution tokens ---
+    # ------------------------------------------------------------------
+    # Strings
+    # ------------------------------------------------------------------
+
+    # ------------------------------------------------------------------
+    # Execution tokens and list words
+    # ------------------------------------------------------------------
 
     def _tick(self, name):
         if name not in self.words:
@@ -1442,85 +1464,28 @@ class Forth(Terminal):
         for item in self.pop():
             self._apply(xt, item)
 
-    # --- I/O, status bar, introspection, files & Python interop ---
+    # ------------------------------------------------------------------
+    # Arguments and environment
+    # ------------------------------------------------------------------
 
-    def _stack_text(self):
-        items = ' '.join(self._display(x) if type(x) is int else repr(x)
-                         for x in self.stack)
-        return f"<{len(self.stack)}> {items}"
+    def _arg(self):
+        n = int(self.pop())
+        self.push(self.args[n] if 0 <= n < len(self.args) else '')
 
-    def _dot(self):
-        self._out(f"{self._display(self.pop())} ")
+    def _shift_args(self):
+        del self.args[1:2]
 
-    def _dot_s(self):
-        self._out(f"{self._stack_text()} ")
+    def _next_arg(self):
+        self.push(self.args[1] if len(self.args) > 1 else '')
+        self._shift_args()
 
-    def _typeof(self):
-        self._out(f"{type(self.pop()).__name__} ")
+    def _setenv(self):
+        value, name = self._take(2)
+        os.environ[str(name)] = str(value)
 
-    def _all_word_names(self):
-        return sorted({*self.words, *self.control, *SYNTAX})
-
-    def _print_columns(self, names):
-        """Print word names aligned cleanly into terminal-width columns."""
-        if not names:
-            return
-        _, cols = term_rows_cols()
-        width = max(len(w) for w in names) + 2
-        per_row = max(1, cols // width)
-        for idx in range(0, len(names), per_row):
-            chunk = names[idx:idx + per_row]
-            line = ''.join(w.ljust(width) for w in chunk).rstrip()
-            self._out(line + '\n')
-
-    def _list_words(self):
-        """Print all defined dictionary words in aligned columns."""
-        self._print_columns(self._all_word_names())
-
-    def _words_like(self, pattern):
-        """Print dictionary words containing `pattern`."""
-        matches = [w for w in self._all_word_names() if pattern in w]
-        self._print_columns(matches)
-
-    def _words_in(self, category):
-        """List common words in a named category."""
-        if category not in WORD_GROUPS:
-            raise NameError(f"Unknown category: {category}")
-        self._print_columns(sorted(WORD_GROUPS[category].split()))
-
-    def _show_help(self, name):
-        """Display stack effect and description for `name`."""
-        target = self._resolve(name)
-        if target in DOCS:
-            self._out(f"{target}: {DOCS[target]}\n")
-        elif target in self.word_sources:
-            body = ' '.join(self.word_sources[target])
-            self._out(f": {target} {body} ;\n")
-        elif target in self._all_word_names():
-            self._out(f"{target}: built-in word\n")
-        else:
-            raise NameError(f"Undefined word: {name}")
-
-    def _show_see(self, name):
-        """Decompile a colon word, variable, value, or built-in primitive."""
-        original = self._resolve(name)
-        if original != name:
-            self._out(f"synonym {name} {original} ")
-        elif name in self.defers:
-            self._out(f"defer {name} ( action: {self.defers[name]!r} ) ")
-        elif name in self.word_sources:
-            body = ' '.join(self.word_sources[name])
-            self._out(f": {name} {body} ; ")
-        elif name in self.vars:
-            val = self.vars[name]
-            self._out(f"variable {name} ( value: {val!r} ) ")
-        elif name in self.values:
-            val = self.values[name]
-            self._out(f"{val!r} value {name} ")
-        elif name in self._all_word_names():
-            self._out(f"<built-in word: {name}> ")
-        else:
-            raise NameError(f"Undefined word: {name}")
+    # ------------------------------------------------------------------
+    # Loading source files
+    # ------------------------------------------------------------------
 
     def _source_path(self):
         """Pop a source file name, relative to the including file."""
@@ -1539,7 +1504,49 @@ class Forth(Terminal):
         if os.path.realpath(path) not in self.required:
             self.load_file(path)
 
-    # --- Shell, files and error output ---
+    def load_stream(self, stream, name="<stdin>"):
+        """Run a text stream and report errors with source locations."""
+        for lineno, line in enumerate(iter(stream.readline, ''), 1):
+            if lineno == 1 and line.startswith('#!'):
+                continue
+            try:
+                self.feed_line(line)
+            except ForthThrow as err:
+                if name != "<stdin>":
+                    # Re-raise as is, to keep the code for an enclosing CATCH.
+                    err.location = err.location or f"{name}:{lineno}"
+                    raise
+                self._cancel_input()
+                raise RuntimeError(f"{name}:{lineno}: {err}") from err
+            except BrokenPipeError:
+                raise
+            except Exception as err:
+                self._cancel_input()
+                raise RuntimeError(f"{name}:{lineno}: {err}") from err
+        if self.compiling or self.pending_tokens or self.py_lines is not None:
+            self._cancel_input()
+            raise SyntaxError(f"Unclosed block or definition in {name}")
+
+    def load_file(self, path):
+        """Run a Forth source file, reporting the line of any error."""
+        with open(path, encoding='utf-8') as handle:
+            key = os.path.realpath(path)
+            seen = key in self.required
+            self.required[key] = True
+            # Restore the parent directory even if the file fails.
+            self.source_dirs.append(os.path.dirname(os.path.abspath(path)))
+            try:
+                self.load_stream(handle, path)
+            except Exception:
+                if not seen:
+                    self.required.pop(key, None)  # allow another try
+                raise
+            finally:
+                self.source_dirs.pop()
+
+    # ------------------------------------------------------------------
+    # Shell and error output
+    # ------------------------------------------------------------------
 
     def _shell(self, command, **options):
         result = subprocess.run(str(command), shell=True, **options)
@@ -1550,6 +1557,14 @@ class Forth(Terminal):
         result = self._shell(self.pop(), stdout=subprocess.PIPE, text=True,
                              errors='replace')
         self.push(result.stdout.rstrip('\n'))
+
+    def _err(self, text):
+        sys.stdout.flush()
+        print(text, end='', file=sys.stderr, flush=True)
+
+    # ------------------------------------------------------------------
+    # Files and time
+    # ------------------------------------------------------------------
 
     def _slurp_file(self):
         path = Path(str(self.pop())).expanduser()
@@ -1591,41 +1606,40 @@ class Forth(Terminal):
         else:
             self.stack.extend((handle, 0))
 
-    def _close_file(self):
-        handle = self.pop()
+    def _push_ior(self, action):
+        """Run a file operation and push 0, or an error code."""
         try:
-            handle.close()
-        except (OSError, ValueError) as err:
+            action()
+        except (AttributeError, OSError, ValueError) as err:
             self.push(self._file_ior(err))
         else:
             self.push(0)
+
+    def _close_file(self):
+        handle = self.pop()
+        self._push_ior(lambda: handle.close())
 
     def _read_line(self):
         handle = self.pop()
         try:
             line = handle.readline()
-        except (OSError, ValueError) as err:
+        except (AttributeError, OSError, ValueError) as err:
             self.stack.extend(('', False, self._file_ior(err)))
         else:
             self.stack.extend((line.removesuffix('\n'), line != '', 0))
 
     def _write_line(self):
         line, handle = self._take(2)
-        try:
-            handle.write(str(line) + '\n')
-        except (OSError, ValueError) as err:
-            self.push(self._file_ior(err))
-        else:
-            self.push(0)
+        self._push_ior(lambda: handle.write(f"{line}\n"))
 
     def _time_date(self):
         now = time.localtime()
         self.stack.extend((now.tm_sec, now.tm_min, now.tm_hour,
                            now.tm_mday, now.tm_mon, now.tm_year))
 
-    def _err(self, text):
-        sys.stdout.flush()
-        print(text, end='', file=sys.stderr, flush=True)
+    # ------------------------------------------------------------------
+    # Python interop
+    # ------------------------------------------------------------------
 
     def _py_namespace(self):
         """Globals shared by py: blocks, py-eval and py-call."""
@@ -1646,58 +1660,49 @@ class Forth(Terminal):
         if res is not None:
             self.push(res)
 
-    # --- Parser and compiler ---
+    # ------------------------------------------------------------------
+    # Parser
+    # ------------------------------------------------------------------
 
     def tokenize(self, line):
         """Split a line into tokens, keeping strings and dropping comments."""
-        name_words = {'help', 'see', 'words-like', '[defined]', '[undefined]', "'", "[']"}
         tokens = []
         pos = 0
+        name_next = False
         while (match := TOKEN_PATTERN.search(line, pos)) is not None:
-            token = match.group()
-            start, pos = match.span()
-            if token.startswith('\\') or (len(token) > 1 and token[0] == '('
-                                              and token[1].isspace()):
-                continue
-
-            # A syntax name after HELP, etc. is not a string literal.
-            is_name = bool(tokens and tokens[-1].lower() in name_words)
-            prefix = line[start:start + 3]
-            if (is_name and prefix.lower() in (r's\"', r'.\"')
-                    and (start + 3 == len(line) or line[start + 3].isspace())):
-                token = prefix
-                pos = start + 3
-            elif not is_name and token[:3].lower() in (r's\"', r'.\"'):
-                if len(token) < 4 or token[-1] != '"':
-                    raise SyntaxError('Unclosed escaped string')
-                decode_escaped_string(token)  # Validate during compilation too.
-            elif not is_name and token.lower().startswith(('s"', '."', 'abort"', '"')):
-                if not re.fullmatch(r'(?i:(?:s|\.|abort)"[^"]*"|"[^"]*")', token):
-                    raise SyntaxError('Unclosed string literal')
+            if name_next:  # CHAR ( and HELP s" take the bare word
+                match = WORD_PATTERN.match(line, match.start())
+            token, pos = match.group(), match.end()
+            lower = token.lower()
+            if not name_next:
+                if token.startswith('\\') or re.match(r'\(\s', token):
+                    continue
+                if token == '(':
+                    raise SyntaxError("Unclosed '(' comment")
+                if lower.startswith(('s"', '."', 'abort"', '"')):
+                    if not STRING_PATTERN.fullmatch(token):
+                        raise SyntaxError('Unclosed string literal')
+                    string_value(token)  # Report bad escapes while compiling.
             tokens.append(token)
-
-        if '(' in tokens:
-            raise SyntaxError("Unclosed '(' comment")
+            name_next = not name_next and lower in NAME_WORDS
         return tokens
 
     def parse_literal(self, tok):
         """Convert a literal using BASE or an explicit numeric prefix."""
         if len(tok) >= 2 and tok[0] == tok[-1] == '"':
-            return tok[1:-1]
-        constants = {'true': True, 'false': False, 'none': None}
-        if tok.lower() in constants:
-            return constants[tok.lower()]
+            return string_value(tok)
+        if tok.lower() in CONSTANTS:
+            return CONSTANTS[tok.lower()]
         base = self.vars['base']
         sign = ''
         number = tok
         if number[:1] in ('+', '-'):
             sign, number = number[0], number[1:]
-        prefixes = {'$': 16, '#': 10, '%': 2, '0x': 16, '0b': 2, '0o': 8}
         prefix = next(
-            (p for p in prefixes if number.lower().startswith(p)), None
+            (p for p in NUMBER_PREFIXES if number.lower().startswith(p)), None
         )
         if prefix is not None:
-            base = prefixes[prefix]
+            base = NUMBER_PREFIXES[prefix]
             number = number[len(prefix):]
         try:
             if sign and number[:1] in ('+', '-'):
@@ -1729,52 +1734,22 @@ class Forth(Terminal):
             self.py_lines = None
             exec(compile(source, '<py:>', 'exec'), self._py_namespace())
 
-    def load_stream(self, stream, name="<stdin>"):
-        """Run a text stream and report errors with source locations."""
-        for lineno, line in enumerate(iter(stream.readline, ''), 1):
-            if lineno == 1 and line.startswith('#!'):
-                continue
-            try:
-                self.feed_line(line)
-            except ForthThrow as err:
-                if name != "<stdin>":
-                    # Re-raise as is, to keep the code for an enclosing CATCH.
-                    err.location = err.location or f"{name}:{lineno}"
-                    raise
-                self._reset()
-                raise RuntimeError(f"{name}:{lineno}: {err}") from err
-            except BrokenPipeError:
-                raise
-            except Exception as err:
-                self._reset()
-                raise RuntimeError(f"{name}:{lineno}: {err}") from err
-        if self.compiling or self.pending_tokens or self.py_lines is not None:
-            self._reset()
-            raise SyntaxError(f"Unclosed block or definition in {name}")
-
-    def load_file(self, path):
-        """Run a Forth source file, reporting the line of any error."""
-        with open(path, encoding='utf-8') as handle:
-            key = os.path.realpath(path)
-            seen = key in self.required
-            self.required[key] = True
-            # Restore the parent directory even if the file fails.
-            self.source_dirs.append(os.path.dirname(os.path.abspath(path)))
-            try:
-                self.load_stream(handle, path)
-            except Exception:
-                if not seen:
-                    self.required.pop(key, None)  # allow another try
-                raise
-            finally:
-                self.source_dirs.pop()
+    def _structure(self, tokens, start=0):
+        """Yield (index, word), skipping names read by parsing words."""
+        i = start
+        while i < len(tokens):
+            tok = tokens[i].lower()
+            yield i, tok
+            word = getattr(tokens[i], 'word', None) or self.words.get(tok)
+            # Defining words may take their name from the caller instead.
+            names = 0 if getattr(word, 'defines', False) else getattr(word, 'names', 0)
+            i += 1 + PARSE_SKIP.get(tok, names)
 
     def _open_block_depth(self, tokens):
         """Return nesting depth of unclosed IF/DO/BEGIN/CASE blocks."""
         stack = []
         in_colon = self.compiling
-        for raw in tokens:
-            t = raw.lower()
+        for _, t in self._structure(tokens):
             if in_colon:
                 if t == ';':
                     in_colon = False
@@ -1801,23 +1776,22 @@ class Forth(Terminal):
         else:
             self.run_tokens(tokens)
 
-    def _call(self, body):
-        """Run a definition with its own locals, honouring EXIT."""
-        outer_locals, self.locals = self.locals, {}
-        try:
-            self.run_tokens(body)
-        except _ForthExit:
-            pass
-        finally:
-            self.locals = outer_locals
+    # ------------------------------------------------------------------
+    # Compiler
+    # ------------------------------------------------------------------
 
     def _word_defined(self, name):
-        return name.lower() in self._all_word_names() or name.lower() in ('true', 'false', 'none')
+        name = name.lower()
+        return name in CONSTANTS or name in self._all_word_names()
 
     def _defined_token(self, tok, tokens, i):
         if i >= len(tokens):
             raise SyntaxError(f"Missing name after {tok.upper()}")
         return self._word_defined(tokens[i]) == (tok == '[defined]')
+
+    def _literal(self, source, value):
+        """A compiled token that pushes a value fixed at compile time."""
+        return _Ref(source, lambda: self.push(value))
 
     def _compile(self, raw, tokens, i):
         """Add one token to the open definition; return the next index."""
@@ -1827,7 +1801,11 @@ class Forth(Terminal):
             self.local_names = set()
         elif tok in ('[defined]', '[undefined]'):
             flag = self._defined_token(tok, tokens, i)
-            self.current_def.append(_Ref(f"{raw} {tokens[i]}", lambda: self.push(flag)))
+            self.current_def.append(self._literal(f"{raw} {tokens[i]}", flag))
+            i += 1
+        elif tok in ('char', '[char]') and i < len(tokens):
+            code = ord(tokens[i][0])
+            self.current_def.append(self._literal(f"{raw} {tokens[i]}", code))
             i += 1
         elif tok == '{:':
             i = self._compile_locals(tokens, i)
@@ -1856,8 +1834,7 @@ class Forth(Terminal):
             if name not in self.words:
                 raise NameError(f"Undefined word: {name}")
             word = self.words[name]
-            self.current_def.append(
-                _Ref(f"{raw} {tokens[i]}", lambda: self.push(word)))
+            self.current_def.append(self._literal(f"{raw} {tokens[i]}", word))
             i += 1
         else:
             item = raw
@@ -1869,8 +1846,7 @@ class Forth(Terminal):
                 item = _Ref(raw, self.words[tok])
             else:
                 try:
-                    value = self.parse_literal(raw)
-                    item = _Ref(raw, lambda: self.push(value))
+                    item = self._literal(raw, self.parse_literal(raw))
                 except NameError:
                     pass  # Keep forward references and syntax as words.
             self.current_def.append(item)
@@ -1908,19 +1884,12 @@ class Forth(Terminal):
             self.compiling = False
             self.current_word = None
             return
-        lowered = [t.lower() for t in body]
-        code, does = body, None
-        if 'does>' in lowered:
-            k = lowered.index('does>')
-            code, does = body[:k], body[k + 1:]
         defines = any(
             getattr(getattr(t, 'word', None) or self.words.get(t.lower()),
                     'defines', False)
-            for t in code)
-        if does is not None and not defines:
-            raise SyntaxError("DOES> requires CREATE")
+            for t in body)
         if defines:
-            word = self._defining_word(code, does)
+            word = self._defining_word(body)
         else:
             word = lambda: self._call(body)
         self._define(name, word, body)
@@ -1930,28 +1899,24 @@ class Forth(Terminal):
         self.compiling = False
         self.current_word = None
 
-    def _defining_word(self, code, does):
+    def _defining_word(self, body):
         """A definition that names what it creates from its caller's input."""
         def builder(name):
             outer, self.new_name = self.new_name, name
             try:
-                self._call(code)
-                if does is not None:
-                    self._attach(name, does)
+                self._call(body)
             finally:
                 self.new_name = outer
 
         return defining(builder)
 
-    def _attach(self, name, does):
-        """DOES>: run `does` after the created word pushes its address."""
-        created, addr = self.words[name], self.last_addr
+    # ------------------------------------------------------------------
+    # Interpreter
+    # ------------------------------------------------------------------
 
-        def instance():
-            created()
-            self._call(does)
-
-        self._define(name, instance, [str(addr), *does])
+    def _evaluate(self):
+        # Evaluate one string as a sequence of Forth tokens.
+        self.run_tokens(self.tokenize(str(self.pop())))
 
     def run_tokens(self, tokens):
         """Interpret or compile a list of tokens."""
@@ -1966,23 +1931,16 @@ class Forth(Terminal):
                 self.compiling = True
                 self.current_word = None
                 self.current_def = []
-            elif tok[:3] in (r's\"', r'.\"'):
-                value = decode_escaped_string(raw)
-                if tok[:3] == r'.\"':
-                    self._out(value)
-                else:
-                    self.push(value)
             elif tok.startswith(('."', 's"', 'abort"')) and tok[-1] == '"':
-                word, text = raw[:-1].split('"', 1)
-                text = text.removeprefix(' ')
+                word, text = tok.split('"', 1)[0], string_value(raw)
                 if word == '.':
                     self._out(text)
-                elif word.lower() == 's':
+                elif word == 's':
                     self.push(text)
                 elif self.pop():
                     raise ForthThrow(-2, text)
             elif tok.startswith('.(') and tok[-1] == ')':
-                self._out(raw[2:-1].removeprefix(' '))
+                self._out(string_value(raw))
             elif tok in ('char', '[char]'):
                 if i >= len(tokens):
                     raise SyntaxError(f"Missing character after {tok.upper()}")
@@ -1995,6 +1953,11 @@ class Forth(Terminal):
                 self.current_def = []
             elif tok in ('[defined]', '[undefined]'):
                 self.push(self._defined_token(tok, tokens, i))
+                i += 1
+            elif tok == "[']":  # inside an interactive IF, DO, ...
+                if i >= len(tokens):
+                    raise SyntaxError("Missing name after [']")
+                self._tick(tokens[i].lower())
                 i += 1
             elif tok in self.control:
                 i = self.control[tok](tokens, i)
@@ -2011,13 +1974,39 @@ class Forth(Terminal):
             else:
                 self.push(self.parse_literal(raw))
 
-    # --- Control flow ---
+    def _call(self, body):
+        """Run a definition with its own locals, honouring EXIT."""
+        outer_locals, self.locals = self.locals, {}
+        try:
+            self.run_tokens(body)
+        except _ForthExit:
+            pass
+        finally:
+            self.locals = outer_locals
+
+    def _cancel_input(self):
+        """Drop an unfinished definition or block; keep the stacks."""
+        self.compiling = False
+        self.current_word = None
+        self.pending_tokens.clear()
+        self.py_lines = None
+
+    def _reset(self):
+        """Discard interpreter state after an error or interrupt."""
+        self.stack.clear()
+        self.rstack.clear()
+        self._cancel_input()
+        self.new_name = None
+        self.loops.clear()
+
+    # ------------------------------------------------------------------
+    # Control flow
+    # ------------------------------------------------------------------
 
     def _scan(self, tokens, start, opener, closers, middle=None):
         """Find a block's first top-level `middle` word and its closer."""
         depth, mid = 1, None
-        for idx in range(start, len(tokens)):
-            t = tokens[idx].lower()
+        for idx, t in self._structure(tokens, start):
             # DO and ?DO share LOOP and +LOOP.
             t = 'do' if t == '?do' else t
             if t == opener:
@@ -2073,79 +2062,64 @@ class Forth(Terminal):
                 self.run_tokens(body)
             except _ForthLeave:
                 break
+            except _ForthContinue:
+                pass
             finally:
                 del self.loops[depth:]
             step = self.pop() if stepped else 1
             # Python integers do not wrap around at a fixed cell size.
             if type(step) is not int or step == 0:
                 raise ValueError("LOOP step must be a nonzero integer")
-            if (ascending and step < 0) or (not ascending and step > 0):
+            if (step > 0) != ascending:
                 raise ValueError("LOOP step moves away from the limit")
             idx += step
+        return end + 1
+
+    def _exec_for(self, tokens, i):
+        """FOR consumes an iterable and pushes each item before running the body."""
+        end = self._scan(tokens, i, 'for', ('endfor',))[1]
+        iterable = self.pop()
+        depth = len(self.loops)
+        for index, item in enumerate(iterable):
+            self.loops.append(index)
+            self.push(item)
+            try:
+                self.run_tokens(tokens[i:end])
+            except _ForthLeave:
+                break
+            except _ForthContinue:
+                pass
+            finally:
+                del self.loops[depth:]
         return end + 1
 
     def _exec_begin(self, tokens, i):
         mid, end = self._scan(
             tokens, i, 'begin', ('until', 'again', 'repeat'), 'while')
         kind = tokens[end].lower()
-        if kind == 'repeat':
-            if mid is None:
-                raise SyntaxError("REPEAT without WHILE")
-            while True:
-                self.run_tokens(tokens[i:mid])
-                if not self.pop():
-                    break
-                self.run_tokens(tokens[mid + 1:end])
-        else:
-            while True:
-                self.run_tokens(tokens[i:end])
-                if kind == 'until' and self.pop():
-                    break
-        return end + 1
-
-    def _cancel_input(self):
-        """Drop an unfinished definition or block; keep the stacks."""
-        self.compiling = False
-        self.current_word = None
-        self.pending_tokens.clear()
-        self.py_lines = None
-
-    def _reset(self):
-        """Discard interpreter state after an error or interrupt."""
-        self.stack.clear()
-        self.rstack.clear()
-        self._cancel_input()
-        self.new_name = None
-        self.loops.clear()
-
-    def repl(self):
-        """Run interactive REPL with status bar, tab-complete & history."""
-        self._setup_readline()
-        if hasattr(signal, 'SIGWINCH'):
-            signal.signal(signal.SIGWINCH, self._on_resize)
+        if kind == 'repeat' and mid is None:
+            raise SyntaxError("REPEAT without WHILE")
         while True:
             try:
-                self._draw_status()
-                try:
-                    line = input(self._prompt_str())
-                except EOFError:
-                    print()
-                    break
-                except KeyboardInterrupt:
-                    print("^C")
-                    self._cancel_input()
-                    continue
-                self._midline = False
-                self.feed_line(line)
-                if self._midline:
-                    self._out('\n')
-            except KeyboardInterrupt:
-                print("\nInterrupted")
-                self._reset()
-            except Exception as err:
-                print(f"\nError: {err}")
-                self._reset()
+                if kind == 'repeat':
+                    self.run_tokens(tokens[i:mid])
+                    if not self.pop():
+                        break
+                    self.run_tokens(tokens[mid + 1:end])
+                else:
+                    self.run_tokens(tokens[i:end])
+                    if kind == 'until' and self.pop():
+                        break
+            except _ForthLeave:
+                break
+            except _ForthContinue:
+                continue
+        return end + 1
 
+
+# ----------------------------------------------------------------------
+# Command line
+# ----------------------------------------------------------------------
 
 def cli_help():
     """Describe command-line options and input handling."""
@@ -2161,6 +2135,10 @@ Piped input is read after the arguments unless - is given.
   --help       Show this help
   --version    Show the interpreter version
   --test       Run the built-in unit tests
+
+Strings: "text", s" text", ." text", abort" text" and .( text)
+all take Python escapes, such as \\n \\t \\" \\\\ \\x41 \\u00e9.
+"..." keeps every space; after s" ." abort" and .( one space is skipped.
 
 Startup files, both optional, loaded in this order:
   pyforth.conf beside pyforth.py
@@ -2179,6 +2157,7 @@ def config_files():
 
 def main():
     """Run scripts, expressions or stdin, and enter the REPL on a terminal."""
+    _use_utf8()
     if sys.argv[1:2] == ['--test']:
         del sys.argv[1]
         sys.path.insert(0, str(Path(__file__).resolve().parent / "test"))
@@ -2229,6 +2208,7 @@ def main():
     atexit.register(forth._clear_status)
     forth.args = [script or sys.argv[0], *script_args]
     if interactive:
+        _enable_ansi()
         forth._page()
     try:
         for path in config_files():

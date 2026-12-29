@@ -1,6 +1,7 @@
 """Unit tests for pyforth, including the cheat sheet examples."""
 
 import contextlib
+import errno
 import io
 import os
 import shutil
@@ -24,40 +25,46 @@ class TestForth(unittest.TestCase):
         self.f.feed_tokens(self.f.tokenize(code_str))
         return self.f.stack
 
-    def test_escaped_strings(self):
-        self.eval_line(r's\" A\nB\tC\rD\a\b\f\v\\\"\'"')
+    def test_string_escapes(self):
+        self.eval_line(r'"A\nB\tC\rD\a\b\f\v\\\"\'"')
         self.assertEqual(self.f.stack, ['A\nB\tC\rD\a\b\f\v\\"\''])
 
-    def test_escaped_string_numeric_and_unicode(self):
-        self.eval_line(r's\" \0\101\x42\u03b1\U0001f642\N{SNOWMAN}"')
-        self.assertEqual(self.f.stack, ['\0ABα🙂☃'])
+    def test_string_numeric_and_unicode_escapes(self):
+        self.eval_line(r'"\0\101\x42\u03b1\U0001f642\N{SNOWMAN}"')
+        self.assertEqual(self.f.stack, ['\0AB\u03b1\U0001f642\u2603'])
 
-    def test_escaped_strings_compile_and_print(self):
+    def test_every_string_form_takes_escapes(self):
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
-            self.eval_line(r': greet s\" Hi\nthere" ; greet .\" done\t!"')
-        self.assertEqual(self.f.stack, ['Hi\nthere'])
-        self.assertEqual(out.getvalue(), 'done\t!')
+            self.eval_line(r'"a\tb" s" c\td" ." e\tf" .( g\th)')
+        self.assertEqual(self.f.stack, ['a\tb', 'c\td'])
+        self.assertEqual(out.getvalue(), 'e\tfg\th')
+        with self.assertRaisesRegex(ForthThrow, 'i\tj'):
+            self.eval_line(r'true abort" i\tj"')
 
-    def test_escaped_strings_preserve_ordinary_literals(self):
-        self.eval_line(r'"C:\new\test" s" C:\new\test" s\" C:\\new\\test"')
-        self.assertEqual(self.f.stack, [r'C:\new\test'] * 3)
-        self.eval_line(r'S\" \"quoted\""')
-        self.assertEqual(self.f.stack[-1], '"quoted"')
-
-    def test_escaped_string_word_help_and_discovery(self):
+    def test_compiled_strings_take_escapes(self):
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
-            self.eval_line(r'help s\" help .\"')
-        self.assertIn('Push a string with escapes', out.getvalue())
-        self.assertIn('Print a string with escapes', out.getvalue())
-        self.assertEqual(self.eval_line(r'[defined] s\" [undefined] .\"'), [True, False])
+            self.eval_line(r': greet "Hi\n" type s" there\n" type ." done\t!" ;')
+            self.eval_line('greet')
+        self.assertEqual(out.getvalue(), 'Hi\nthere\ndone\t!')
 
-    def test_invalid_escaped_strings(self):
-        for source in (r's\" \z"', r's\" \x1"', r's\" \uD800"',
-                       r's\" \U00110000"', r's\" \400"',
-                       r's\" \N{NOT A UNICODE NAME}"', r's\" missing',
-                       r': bad s\" \q" ;'):
+    def test_string_spaces_and_quotes(self):
+        self.eval_line(r'" x" s"  y" "say \"hi\""')
+        self.assertEqual(self.f.stack, [' x', ' y', 'say "hi"'])
+
+    def test_unknown_escapes_are_kept(self):
+        self.eval_line(r'"\d \z C:\\new"')
+        self.assertEqual(self.f.stack, [r'\d \z C:\new'])
+
+    def test_removed_escape_words(self):
+        self.assertEqual(self.eval_line(r'[defined] s\" [defined] .\"'),
+                         [False, False])
+
+    def test_invalid_strings(self):
+        for source in (r'"\x1"', r'"\uD800"', r'"\U00110000"',
+                       r'"\N{NOT A UNICODE NAME}"', '"missing', r'"open\"',
+                       r's" open\"', r': bad "\x" ;'):
             with self.subTest(source=source), self.assertRaises(SyntaxError):
                 self.eval_line(source)
 
@@ -67,13 +74,6 @@ class TestForth(unittest.TestCase):
         self.assertEqual(self.eval_line('"Hi, " "Forth" +'), ["Hi, Forth"])
         self.f.stack.clear()
         self.assertEqual(self.eval_line('2.5 4 *'), [10.0])
-
-    def test_pair_and_pick_roll_stack_words(self):
-        self.assertEqual(self.eval_line('1 2 2dup 2swap 2drop'), [1, 2])
-        self.f.stack.clear()
-        self.assertEqual(self.eval_line('10 20 30 2 pick'), [10, 20, 30, 10])
-        self.f.stack.clear()
-        self.assertEqual(self.eval_line('10 20 30 2 roll'), [20, 30, 10])
 
     def test_float_math_words(self):
         self.eval_line('16 sqrt')
@@ -134,7 +134,7 @@ class TestForth(unittest.TestCase):
         self.assertEqual(self.eval_line('0 5 0 do i + loop'), [10])
         self.f.stack.clear()
         self.assertEqual(
-            self.eval_line('0 10 0 do i 4 = if leave then i + loop'), [6]
+            self.eval_line('0 10 0 do i 4 == if leave then i + loop'), [6]
         )
         self.f.stack.clear()
         self.assertEqual(
@@ -196,18 +196,126 @@ class TestForth(unittest.TestCase):
         self.eval_line('[] 1 append 2 append len')
         self.assertEqual(self.f.stack, [2])
 
-    def test_constant_value_and_create_does(self):
+    def test_for_iterables_and_indices(self):
+        self.assertEqual(self.eval_line('[] for 99 endfor'), [])
+        self.assertEqual(self.eval_line('"abc" for i swap endfor'),
+                         [0, 'a', 1, 'b', 2, 'c'])
+        self.f.stack.clear()
+        self.assertEqual(self.eval_line('{} 10 "a" set 20 "b" set for endfor'),
+                         ['a', 'b'])
+
+    def test_for_nested_leave_and_cleanup(self):
+        self.assertEqual(self.eval_line(
+            ': pairs 2 0 range for drop 3 0 range for drop j i endfor endfor ; pairs'),
+            [0, 0, 0, 1, 0, 2, 1, 0, 1, 1, 1, 2])
+        self.assertEqual(self.f.loops, [])
+        self.f.stack.clear()
+        self.assertEqual(self.eval_line(
+            '5 0 range for dup 2 == if drop leave then endfor'), [0, 1])
+        self.assertEqual(self.f.loops, [])
+
+    def test_for_multiline_and_errors(self):
+        self.eval_line('0 3 0 range for')
+        self.assertTrue(self.f.pending_tokens)
+        self.eval_line('+')
+        self.eval_line('endfor')
+        self.assertEqual(self.f.stack, [3])
+        self.assertFalse(self.f.pending_tokens)
+        self.f.stack.clear()
+        with self.assertRaises(SyntaxError):
+            self.f.run_tokens(self.f.tokenize('[] for 1'))
+        self.assertEqual(self.f.loops, [])
+
+    def test_break_and_continue_in_counted_and_for_loops(self):
+        self.assertEqual(self.eval_line(
+            '0 6 0 do i 2 == if continue then i 4 == if break then i + loop'), [4])
+        self.f.stack.clear()
+        self.assertEqual(self.eval_line(
+            '5 0 range for dup 2 == if drop continue then '
+            'dup 4 == if drop break then endfor'), [0, 1, 3])
+        self.assertEqual(self.f.loops, [])
+
+    def test_break_and_continue_in_stepped_loop(self):
+        self.assertEqual(self.eval_line(
+            '0 6 0 do i 2 == if 2 continue then i + 2 +loop'), [4])
+        self.assertEqual(self.f.loops, [])
+
+    def test_break_and_continue_in_begin_loops(self):
+        for source in (
+            '0 begin 1 + dup 2 == if continue then dup 4 == until',
+            '0 begin 1 + dup 2 == if continue then dup 4 == if break then again',
+            '0 begin dup 5 < while 1 + dup 2 == if continue then '
+            'dup 4 == if break then repeat',
+        ):
+            with self.subTest(source=source):
+                self.f.stack.clear()
+                self.assertEqual(self.eval_line(source), [4])
+
+    def test_loop_control_is_local_to_innermost_loop(self):
+        self.assertEqual(self.eval_line(
+            '0 3 0 do 4 0 do i 2 == if break then 1 + loop loop'), [6])
+        self.assertEqual(self.f.loops, [])
+        self.f.stack.clear()
+        self.assertEqual(self.eval_line(
+            '0 3 0 do begin 1 + break again i + loop'), [6])
+        self.assertEqual(self.f.loops, [])
+
+    def test_loop_control_through_word_and_catch(self):
+        self.assertEqual(self.eval_line(
+            ": skip continue ; : stop break ; "
+            "0 5 0 do i 1 == if ['] skip catch then "
+            "i 3 == if ['] stop catch then i + loop"), [2])
+        self.assertEqual(self.f.loops, [])
+        for word in ('break', 'continue', 'leave'):
+            with self.subTest(word=word), self.assertRaisesRegex(Exception, 'outside a loop'):
+                self.eval_line(word)
+
+    def test_list_operations(self):
+        self.assertEqual(self.eval_line('[] 1 append 2 append [] 3 append extend'),
+                         [[1, 2, 3]])
+        self.f.stack.clear()
+        self.assertEqual(self.eval_line('[] 1 append 3 append 1 2 insert'), [[1, 2, 3]])
+        self.assertEqual(self.eval_line('2 remove'), [[1, 3]])
+        self.assertEqual(self.eval_line('dup 1 pop'), [[1], 3])
+        self.f.stack.clear()
+        self.assertEqual(self.eval_line('[] 4 append 4 append dup 4 count swap 4 index'),
+                         [2, 0])
+        self.f.stack.clear()
+        self.assertEqual(self.eval_line('"abc" list copy 0 "z" insert'),
+                         [['z', 'a', 'b', 'c']])
+
+    def test_tuples_and_comments(self):
+        self.assertEqual(self.eval_line('() ( empty tuple ) tuple?'), [True])
+        self.f.stack.clear()
+        self.assertEqual(self.eval_line('[] 10 append 20 append tuple'), [(10, 20)])
+        self.assertEqual(self.eval_line('dup len swap 1 get'), [2, 20])
+        self.f.stack.clear()
+        self.assertEqual(self.eval_line('"abc" tuple list'), [['a', 'b', 'c']])
+        self.f.stack.clear()
+        self.assertEqual(self.eval_line('{} 42 "answer" set items for endfor tuple?'),
+                         [True])
+        self.f.stack.clear()
+        self.assertEqual(self.eval_line('[] tuple?'), [False])
+
+    def test_dictionary_operations(self):
+        self.assertEqual(self.eval_line('{} 42 "answer" set "answer" has-key?'), [True])
+        self.f.stack.clear()
+        self.assertEqual(self.eval_line('{} 42 "answer" set "missing" 9 get-default'), [9])
+        self.f.stack.clear()
+        self.assertEqual(self.eval_line('{} 42 "answer" set dup values swap items'),
+                         [[42], [('answer', 42)]])
+        self.f.stack.clear()
+        self.assertEqual(self.eval_line('{} 1 "a" set {} 2 "b" set update "a" delete'),
+                         [{'b': 2}])
+        self.assertEqual(self.eval_line('items dict'), [{'b': 2}])
+
+    def test_constant_and_value(self):
         self.eval_line('100 constant max-items max-items')
         self.assertEqual(self.f.stack, [100])
         self.f.stack.clear()
         self.eval_line('10 value counter counter 25 to counter counter')
         self.assertEqual(self.f.stack, [10, 25])
         self.f.stack.clear()
-        self.eval_line('create buf 10 , 20 , 30 , buf 1 + @')
-        self.assertEqual(self.f.stack, [20])
-        self.f.stack.clear()
-        self.eval_line(': adder create , does> @ + ; 5 adder add5 10 add5')
-        self.assertEqual(self.f.stack, [15])
 
     def test_comment_whitespace(self):
         self.assertEqual(self.eval_line('1 (\tcomment) 2 \\ rest'), [1, 2])
@@ -222,7 +330,7 @@ class TestForth(unittest.TestCase):
     def test_comments_and_unloop(self):
         self.assertEqual(self.eval_line('1 ( if ) 2 \\ then'), [1, 2])
         self.f.stack.clear()
-        self.eval_line(': find 10 0 do i 3 = if i unloop exit then loop -1 ;')
+        self.eval_line(': find 10 0 do i 3 == if i unloop exit then loop -1 ;')
         self.assertEqual(self.eval_line('find'), [3])
         self.f.stack.clear()
         self.eval_line(': n case 1 of 2 case 2 of 20 endof endcase endof '
@@ -251,8 +359,6 @@ class TestForth(unittest.TestCase):
 
     def test_core_helpers(self):
         self.assertEqual(self.eval_line('5 1+ 1- 2* 2/ 3 min 9 max'), [9])
-        self.f.stack.clear()
-        self.assertEqual(self.eval_line('1 2 3 -rot'), [3, 1, 2])
 
     def test_python_block(self):
         for line in ('py:', '    def twice(x):', '        return x * 2',
@@ -263,7 +369,6 @@ class TestForth(unittest.TestCase):
     def test_standard_additions(self):
         cases = {
             '6 3 xor  10 3 4 */  10 3 4 */mod': [5, 7, 2, 7],
-            '1 2 2>r 2r@ 2r>': [1, 2, 1, 2],
             's" Hi"  char A  bl': ['Hi', 65, 32],
             ': a [char] z ; a': [122],
             ':noname 6 7 * ; execute': [42],
@@ -286,41 +391,79 @@ class TestForth(unittest.TestCase):
         self.assertEqual(self.eval_line(': n hex $FF ;'), [])
         # A base change inside a definition executes at runtime.
         self.assertEqual(self.eval_line('n decimal'), [255])
-        self.f.stack.clear()
-        self.assertEqual(
-            self.eval_line('42 <# #s #> 0 s" 123x" >number'),
-            ['42', 123, 'x'],
-        )
-        self.f.stack.clear()
-        self.assertEqual(
-            self.eval_line('s" 42" s>number? s" bad" s>number?'),
-            [42, True, 0, False],
-        )
 
     def test_numeric_output_and_base_validation(self):
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
-            self.eval_line('hex FF u. decimal 42 5 u.r')
+            self.eval_line('hex FF . decimal 42 5 .r')
         self.assertEqual(out.getvalue(), 'FF    42')
         self.assertEqual(self.eval_line('base @'), [10])
         with self.assertRaises(ValueError):
             self.eval_line('1 base !')
         self.assertEqual(self.f.vars['base'], 10)
 
-    def test_pairs_assertions_and_capabilities(self):
-        self.assertEqual(
-            self.eval_line('create p 0 , 0 , 12 34 p 2! p 2@'),
-            [12, 34],
-        )
-        self.assertEqual(self.f.data_space, [34, 12])
-        self.f.stack.clear()
-        self.assertEqual(
-            self.eval_line('1 assert s" max-base" environment?'),
-            [36, True],
-        )
+    def test_assert(self):
+        self.assertEqual(self.eval_line('1 assert'), [])
         with self.assertRaises(ForthThrow) as caught:
             self.eval_line('0 assert')
         self.assertEqual(caught.exception.code, -256)
+
+    def test_removed_words(self):
+        names = self.f._all_word_names()
+        removed = """2swap 2over 2rot 2nip 2tuck -rot pick roll 2>r 2r> 2r@ rdepth 2constant create does> allot , here cell cells cell+ align aligned 2! 2@ 2variable fill erase move dump bounds on off <# # #s #> hold sign >number s>number? environment? u. u.r compare search /string -leading -trailing""".split()
+        self.assertEqual([w for w in removed if w in names], [])
+
+    def test_fetch_and_store_need_a_variable(self):
+        for source in ('5 @', '1 "nope" !', '1 "nope" +!'):
+            with self.subTest(source), self.assertRaises(NameError):
+                self.eval_line(source)
+            self.f._reset()
+
+    def test_stepped_ranges(self):
+        self.assertEqual(self.eval_line('1 20 2 range-step'), [list(range(1, 20, 2))])
+        self.f.stack.clear()
+        self.assertEqual(self.eval_line('9 -1 -2 range-step'), [[9, 7, 5, 3, 1]])
+        self.f.stack.clear()
+        self.assertEqual(self.eval_line('0 5 -1 range-step 5 0 1 range-step'), [[], []])
+        self.f.stack.clear()
+        with self.assertRaises(ValueError):
+            self.eval_line('0 5 0 range-step')
+        self.assertEqual(self.eval_line('5 1 range'), [[1, 2, 3, 4]])
+
+    def test_collection_library_helpers(self):
+        self.f.load_file(os.path.join(os.path.dirname(pyforth.__file__), 'stdlib.fs'))
+        self.assertEqual(self.eval_line('5 0 range first 5 0 range last'), [0, 4])
+        self.f.stack.clear()
+        self.assertEqual(self.eval_line('5 0 range rest 5 0 range 2 take 5 0 range 2 skip'),
+                         [[1, 2, 3, 4], [0, 1], [2, 3, 4]])
+        self.f.stack.clear()
+        self.assertEqual(self.eval_line('5 0 range -1 take 5 0 range -1 skip [] empty?'),
+                         [[], [0, 1, 2, 3, 4], True])
+        self.f.stack.clear()
+        self.assertEqual(self.eval_line('3 0 range "ab" zip'), [[(0, 'a'), (1, 'b')]])
+        self.f.stack.clear()
+        self.assertEqual(self.eval_line('"ab" enumerate'), [[(0, 'a'), (1, 'b')]])
+        self.f.stack.clear()
+        self.assertEqual(self.eval_line('[] [] 1 append append [] 2 append append flatten'),
+                         [[1, 2]])
+        self.f.stack.clear()
+        self.assertEqual(self.eval_line('[] [] 1 append append [] 1 append append unique'), [[[1]]])
+
+    def test_collection_predicates_and_merge(self):
+        self.f.load_file(os.path.join(os.path.dirname(pyforth.__file__), 'stdlib.fs'))
+        self.assertEqual(self.eval_line(
+            "3 0 range ' 0> any? 3 0 range ' 0> all? "
+            "3 0 range ' 0> find [] ' 0> find [] ' 0> all?"),
+            [True, False, 1, True, None, False, True])
+        self.f.stack.clear()
+        self.assertEqual(self.eval_line(
+            '{} 1 "a" set dup {} 2 "a" set 3 "b" set merged'),
+            [{'a': 1}, {'a': 2, 'b': 3}])
+
+    def test_library_array(self):
+        self.f.load_file(os.path.join(os.path.dirname(pyforth.__file__), 'stdlib.fs'))
+        self.eval_line('3 array v v 42 1 set drop v')
+        self.assertEqual(self.f.stack, [[0, 42, 0]])
 
     def test_loop_steps(self):
         self.assertEqual(self.eval_line('0 10 0 do i + 2 +loop'), [20])
@@ -349,9 +492,9 @@ class TestForth(unittest.TestCase):
     def test_redefinition_addresses_and_status(self):
         self.eval_line(': x 1 ; variable x')
         self.assertNotIn('x', self.f.word_sources)
-        for bad in (': if ;', '1 constant then', '10 , -1 @', '5 @'):
+        for bad in (': if ;', '1 constant then', '5 @'):
             with self.subTest(bad), self.assertRaises(
-                    (SyntaxError, IndexError)):
+                    (SyntaxError, NameError)):
                 self.eval_line(bad)
             self.f._reset()
         self.eval_line('"exit 3" system')
@@ -415,7 +558,8 @@ class TestForth(unittest.TestCase):
             self.eval_line(f'"1" "{lib}" write-file')
             self.eval_line(f'"{lib}" require "{lib}" require')
             self.eval_line(f'"hi" "{data}" write-file "{data}" slurp-file')
-            self.eval_line('"echo out; exit 2" sh> $?')
+            separator = '&' if os.name == 'nt' else ';'  # cmd.exe vs sh
+            self.eval_line(f'"echo out{separator} exit 2" sh> $?')
         self.assertEqual(self.f.stack, [1, 'hi', 'out', 2])
 
     def test_broken_pipe_and_stderr(self):
@@ -443,7 +587,10 @@ class TestForth(unittest.TestCase):
             os.makedirs(os.path.join(home, '.config'))
             script = shutil.copy(pyforth.__file__, app)
             link = os.path.join(root, 'link')
-            os.symlink(script, link)
+            try:
+                os.symlink(script, link)
+            except OSError:  # Windows needs extra rights to make links
+                link = script
             for path, text in (
                     (os.path.join(app, 'pyforth.conf'), '1'),
                     (os.path.join(home, '.config', 'pyforth.conf'), '2')):
@@ -452,7 +599,7 @@ class TestForth(unittest.TestCase):
             result = subprocess.run(
                 [sys.executable, link, '-e', '.s'], input='',
                 capture_output=True, text=True, timeout=5,
-                env={**os.environ, 'HOME': home})
+                env={**os.environ, 'HOME': home, 'USERPROFILE': home})
         self.assertEqual(result.stdout, '<2> 1 2 \n', result.stderr)
 
     def test_cli_stdin_and_options(self):
@@ -481,41 +628,6 @@ class TestForth(unittest.TestCase):
 
 
 class TestNewWords(unittest.TestCase):
-    def test_pair_shuffles(self):
-        forth = Forth()
-        for source, expected in (
-            ('1 2 3 4 5 6 2rot', [3, 4, 5, 6, 1, 2]),
-            ('1 2 3 4 2nip', [3, 4]),
-            ('1 2 3 4 2tuck', [3, 4, 1, 2, 3, 4]),
-        ):
-            forth.stack.clear()
-            forth.feed_line(source)
-            self.assertEqual(forth.stack, expected)
-
-    def test_pairs_and_ranges(self):
-        forth = Forth()
-        forth.feed_line('10 20 2constant pair pair 2variable v 7 8 v 2! v 2@')
-        self.assertEqual(forth.stack, [10, 20, 7, 8])
-        forth.stack.clear()
-        forth.feed_line('create buf 5 allot buf 5 9 fill buf 1 + buf 4 move')
-        forth.feed_line('buf 5 bounds')
-        limit, start = forth.stack
-        self.assertEqual(limit - start, 5)
-        self.assertEqual(forth.data_space[start:limit], [9] * 5)
-        forth.stack.clear()
-        forth.feed_line('buf 3 erase')
-        self.assertEqual(forth.data_space[start:limit], [0, 0, 0, 9, 9])
-        forth.feed_line('variable flag flag on flag @ flag off flag @')
-        self.assertEqual(forth.stack, [True, False])
-
-    def test_strings(self):
-        forth = Forth()
-        forth.feed_line('"abc" "abd" compare "abc" "b" search "abc" "z" search')
-        forth.feed_line('"abc" 2 /string "  a  " -leading -trailing')
-        self.assertEqual(forth.stack, [-1, 'bc', True, 'abc', False, 'c', 'a'])
-        with self.assertRaises(ValueError):
-            forth.feed_line('"abc" 4 /string')
-
     def test_defined_is_resolved_at_compile_time(self):
         forth = Forth()
         forth.feed_line('[defined] dup [undefined] missing')
@@ -560,15 +672,6 @@ class TestNewWords(unittest.TestCase):
             handle, ior = forth.stack
             self.assertIsNone(handle)
             self.assertNotEqual(ior, 0)
-
-    def test_overlapping_move_and_invalid_range(self):
-        forth = Forth()
-        forth.feed_line('create b 4 allot 1 b ! 2 b 1 + ! 3 b 2 + ! 4 b 3 + !')
-        forth.feed_line('b b 1 + 3 move')
-        self.assertEqual(forth.data_space, [1, 1, 2, 3])
-        with self.assertRaises(IndexError):
-            forth.feed_line('b b 3 + 2 move')
-        self.assertEqual(forth.data_space, [1, 1, 2, 3])
 
     def test_open_write_mode_does_not_truncate(self):
         forth = Forth()
@@ -793,8 +896,6 @@ class TestLibraryAndRuntime(unittest.TestCase):
 
 # Executable examples used by generate_examples.py to build the reference.
 STACK_EXAMPLES = [
-    ('1 2 3 4 5 6 2rot', [3, 4, 5, 6, 1, 2]),
-    ('"abc" "b" search', ['bc', True]),
     ('[defined] dup [undefined] missing', [True, True]),
     ('3 4 hypot 81 isqrt 0 1 atan2', [5.0, 9, 0.0]),
     ('42 -7 2.5',
@@ -843,9 +944,7 @@ STACK_EXAMPLES = [
      [0.0, 0.0, 0.0]),
     ('2.7 floor 2.2 ceil 2.5 round',
      [2, 3, 2]),
-    ('4 cell+',
-     [5]),
-    ('2 2 = 2 3 <>',
+    ('2 2 == 2 3 !=',
      [True, True]),
     ('true false and true false or true invert',
      [False, True, False]),
@@ -859,34 +958,12 @@ STACK_EXAMPLES = [
      [2, 4, 3, 4]),
     ('1 2 2dup 3 4 2drop',
      [1, 2, 1, 2]),
-    ('1 2 3 4 2swap 2over',
-     [3, 4, 1, 2, 3, 4]),
     ('0 ?dup 5 ?dup',
      [0, 5, 5]),
-    ('10 20 30 2 pick 2 roll',
-     [10, 30, 10, 20]),
     ('1 2 3 clear 7 8 depth',
      [7, 8, 2]),
     ('1 2 >r r@ r> +',
      [1, 4]),
-    ('1 2 2>r 2r@ 2r>',
-     [1, 2, 1, 2]),
-    ('10 >r rdepth r>',
-     [1, 10]),
-    ('42 <# # #>',
-     ['2']),
-    ('42 <# #s #>',
-     ['42']),
-    ('0 <# 65 hold #>',
-     ['A']),
-    ('-42 dup >r abs <# #s r> sign #>',
-     ['-42']),
-    ('0 s" 123x" >number',
-     [123, 'x']),
-    ('s" 42" s>number?',
-     [42, True]),
-    ('s" nope" s>number?',
-     [0, False]),
     (': sq dup * ; 7 sq',
      [49]),
     (': fact dup 1 > if dup 1 - recurse * then ;\n5 fact',
@@ -917,24 +994,14 @@ STACK_EXAMPLES = [
      ['two', 'many']),
     ('3 3 ?do i . loop depth',
      [0]),
-    (': find 10 0 do i 3 = if i unloop exit\nthen loop -1 ; find',
+    (': find 10 0 do i 3 == if i unloop exit\nthen loop -1 ; find',
      [3]),
-    ('0 begin 1 + dup 5 = until',
+    ('0 begin 1 + dup 5 == until',
      [5]),
     ('1 begin dup 100 < while 2 * repeat',
      [128]),
-    (': c 0 begin 1 + dup 3 = if exit then\nagain ; c',
+    (': c 0 begin 1 + dup 3 == if exit then\nagain ; c',
      [3]),
-    ('create t 10 , 20 , 30 , t 1 + @ here',
-     [20, 3]),
-    ('create buf 3 cells allot 9 buf 2 + !\nbuf 2 + @',
-     [9]),
-    (': adder create , does> @ + ;\n5 adder add5 10 add5',
-     [15]),
-    ('create p 0 , 0 , 12 34 p 2! p 2@',
-     [12, 34]),
-    ('cell align 3 aligned',
-     [1, 3]),
     ('[] 5 append 6 append 1 get',
      [6]),
     ('{} 42 "answer" set',
@@ -943,6 +1010,10 @@ STACK_EXAMPLES = [
      [[1, 3], [3, 1]]),
     ('"abc" 1 get "abcdef" 1 4 slice "abc" "b" in?',
      ['b', 'bcd', True]),
+    ('3 0 range 0 swap for + endfor', [3]),
+    ('{} 42 "answer" set "answer" has-key?', [True]),
+    ('[] 1 append 2 append 1 pop', [2]),
+    ('{} 1 "a" set {} 2 "b" set update values', [[1, 2]]),
     ('5 1 range',
      [[1, 2, 3, 4]]),
     ('{} 1 "a" set keys "xy" len',
@@ -987,6 +1058,7 @@ STACK_EXAMPLES = [
      [256.0]),
     ('py:\n    def hyp(a, b):\n        return math.hypot(a, b)\n;py\n3 4 2 "hyp" py-call',
      [5.0]),
+    ('variable x 5 x ! 2 x +! x @', [7]),
 ]
 PRINTED_EXAMPLES = [
     ('decimal 255 hex .', 'FF '),
@@ -995,9 +1067,10 @@ PRINTED_EXAMPLES = [
     ('16 base ! A . decimal', 'A '),
     ('1 2 3 . .s', '3 <2> 1 2 '),
     ('2.5 typeof', 'float '),
+    ('3 0 range for . endfor', '0 1 2 '),
     ('5 0 do i . loop', '0 1 2 3 4 '),
     ('0 10 do i . -3 +loop', '10 7 4 1 '),
-    ('10 0 do i 3 = if leave then i . loop', '0 1 2 '),
+    ('10 0 do i 3 == if leave then i . loop', '0 1 2 '),
     ("[] 1 append 2 append ' . each", '1 2 '),
 ]
 
@@ -1018,6 +1091,98 @@ class TestCheatSheet(unittest.TestCase):
         for source, expected in PRINTED_EXAMPLES:
             with self.subTest(source):
                 self.assertEqual(self.run_example(source)[1], expected)
+
+
+class TestRegressions(unittest.TestCase):
+    def setUp(self):
+        self.f = Forth()
+
+    def run_source(self, source):
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            self.f.load_stream(io.StringIO(source), 'regression')
+        return out.getvalue()
+
+    def test_words_in_lists_category(self):
+        self.assertIn('swap', self.run_source('words-in stack'))
+
+    def test_parsed_names_do_not_open_blocks(self):
+        self.assertIn('if:', self.run_source('help if'))
+        self.run_source('see loop')
+        self.assertFalse(self.f.pending_tokens)
+
+    def test_char_accepts_syntax_characters(self):
+        self.run_source('char ( char " : x [char] ; ; x')
+        self.assertEqual(self.f.stack, [ord('('), ord('"'), ord(';')])
+
+    def test_compiled_tick_inside_interactive_block(self):
+        self.run_source("7 8 true if ['] drop execute then")
+        self.assertEqual(self.f.stack, [7])
+
+    def test_base_cannot_be_redefined(self):
+        with self.assertRaises(RuntimeError):
+            self.run_source('variable base')
+        self.assertEqual(self.f.vars['base'], 10)
+
+    def test_help_shows_user_redefinition(self):
+        self.assertEqual(self.run_source(': dup 1 ; help dup'), ': dup 1 ;\n')
+
+    def test_failed_file_handle_returns_ior(self):
+        self.run_source('none close-file "x" none write-line none read-line')
+        closed, written, line, flag, ior = self.f.stack
+        self.assertTrue(closed and written and ior)
+        self.assertEqual((line, flag), ('', False))
+
+    def test_failed_include_keeps_loop_indices(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, 'bad.fs')
+            with open(path, 'w', encoding='utf-8') as handle:
+                handle.write('no-such-word\n')
+            self.f.vars['path'] = path
+            out = self.run_source(
+                ": t 3 0 do s\" path\" @ ['] include catch drop drop i . loop ; t")
+        self.assertEqual(out, '0 1 2 ')
+
+    def test_to_and_is_reject_redefined_names(self):
+        for source in ('5 value v : v 9 ; 7 to v',
+                       "defer d : d 1 ; ' dup is d"):
+            with self.subTest(source), self.assertRaises(RuntimeError):
+                self.run_source(source)
+
+    def test_see_names_deferred_action(self):
+        out = self.run_source("defer d see d ' dup is d see d")
+        self.assertIn('action: unset', out)
+        self.assertIn('action: dup', out)
+
+    def test_windows_closed_pipe_is_broken_pipe(self):
+        closed = OSError(errno.EINVAL, 'Invalid argument')
+        with unittest.mock.patch.object(pyforth.os, 'name', 'nt'), \
+                unittest.mock.patch('builtins.print', side_effect=closed), \
+                self.assertRaises(BrokenPipeError):
+            self.f._out('x')
+
+    def test_windows_streams_use_utf8(self):
+        stream = unittest.mock.Mock(errors='strict')
+        with unittest.mock.patch.object(pyforth.os, 'name', 'nt'), \
+                unittest.mock.patch.multiple(
+                    pyforth.sys, stdin=stream, stdout=stream, stderr=stream):
+            pyforth._use_utf8()
+        stream.reconfigure.assert_called_with(encoding='utf-8', errors='strict')
+
+    def test_windows_prompt_leaves_spare_line(self):
+        screen = unittest.mock.Mock()
+        screen.isatty.return_value = True
+        self.f._bar_row = 24
+        with unittest.mock.patch.object(pyforth.os, 'name', 'nt'), \
+                unittest.mock.patch.object(
+                    pyforth, 'term_rows_cols', return_value=(24, 80)), \
+                unittest.mock.patch.object(pyforth.sys, 'stdout', screen):
+            self.f._make_room_for_prompt()
+        screen.write.assert_called_once_with('\n\033[A')
+
+    def test_history_paths_follow_xdg(self):
+        with unittest.mock.patch.dict(os.environ, {'XDG_STATE_HOME': '/state'}):
+            history, _ = pyforth._history_paths()
+        self.assertEqual(history, os.path.join('/state', 'pyforth', 'history'))
 
 
 if __name__ == "__main__":

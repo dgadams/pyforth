@@ -21,22 +21,90 @@
   {: a b :}
   a 0= b 0= or if 0 else a b gcd a swap // b * abs then ;
 
-\ --- Data Structures via CREATE ... DOES> ---
-: array ( n -- )
-  \ Create a 1D zero-initialized array: 5 array vec -> ( idx -- addr )
-  create cells allot
-  does> swap cells + ;
+\ --- Data Structures ---
+: array ( n "name" -- )
+  \ Define a zero-filled list: 5 array vec  vec 42 2 set drop  vec 2 get .
+  [] swap 0 ?do 0 append loop constant ;
 
 : enum ( start -- next )
   \ Define sequential constants: 0 enum RED enum GREEN enum BLUE drop
   dup constant 1+ ;
 
-: counter ( start -- )
-  \ Create a self-incrementing word: 0 counter next-id -> ( -- n )
-  create ,
-  does> dup @ dup 1+ rot ! ;
+\ --- Collection Helpers ---
+
+: empty? ( collection -- flag )
+  len 0= ;
+
+: first ( seq -- x )
+  0 get ;
+
+: last ( seq -- x )
+  -1 get ;
+
+: rest ( seq -- seq2 )
+  1 over len slice ;
+
+: take ( seq n -- seq2 )
+  {: seq n :} seq 0 n 0 max slice ;
+
+: skip ( seq n -- seq2 )
+  {: seq n :} seq n 0 max seq len slice ;
+
+: zip ( a b -- pairs )
+  \ Pair elements up to the length of the shorter sequence.
+  {: a b | result :}
+  [] to result
+  a len b len min 0 ?do
+    result [] a i get append b i get append tuple append drop
+  loop
+  result ;
+
+: enumerate ( seq -- pairs )
+  \ Produce (index, value) tuples.
+  {: seq | result :}
+  [] to result
+  seq for
+    [] i append swap append tuple result swap append drop
+  endfor
+  result ;
+
+: flatten ( seq -- list )
+  \ Flatten one level of iterables.
+  {: seq | result :}
+  [] to result
+  seq for result swap extend drop endfor
+  result ;
+
+: unique ( seq -- list )
+  \ Preserve the first occurrence of each value, including unhashable values.
+  {: seq | result :}
+  [] to result
+  seq for
+    dup result swap in? if drop else result swap append drop then
+  endfor
+  result ;
+
+: merged ( dict1 dict2 -- dict3 )
+  \ Copy dict1 and apply entries from dict2.
+  swap copy swap update ;
 
 \ --- Higher-Order List Utilities ---
+
+: any? ( seq xt -- flag )
+  {: seq pred :}
+  seq for pred execute if true exit then endfor
+  false ;
+
+: all? ( seq xt -- flag )
+  {: seq pred :}
+  seq for pred execute 0= if false exit then endfor
+  true ;
+
+: find ( seq xt -- value found? )
+  {: seq pred :}
+  seq for dup pred execute if true exit then drop endfor
+  none false ;
+
 
 : sum ( list -- total )
   \ Sum all numbers in a Python list
@@ -83,7 +151,7 @@
 : getenv-or ( name default -- value )
   \ Use default when the variable is unset or empty
   {: name default :}
-  name getenv  dup "" = if drop default then ;
+  name getenv  dup "" == if drop default then ;
 
 : args ( -- list )
   \ Script arguments, without the program name

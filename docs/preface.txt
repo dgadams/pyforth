@@ -1,6 +1,6 @@
 Author Preface
 
-PyForth began as a small question: what would it be like to build a Forth-like language in Python? It is a deliberately playful project, with roots in a language I wrote for a computer I built as part of my master's thesis in 1983.
+PyForth began as a small question: what would it be like to build a Forth-like language in Python? It is a deliberately playful and I'd say stupid project, with roots in a language I wrote for a computer I built as part of my master's thesis in 1983.
 
 Python made the experiment a natural fit. Lists can hold objects on a stack, dictionaries can store words, and regular expressions make a useful starting point for tokenizing source. I was particularly interested in using one data stack for different kinds of Python values.
 
