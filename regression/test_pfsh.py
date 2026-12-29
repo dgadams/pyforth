@@ -153,6 +153,13 @@ class TestShellMode(unittest.TestCase):
 
         try:
             receive()
+            if pyforth.readline is not None:
+                os.write(master, b': completion-demo 817 ;\n')
+                receive()
+                os.write(master, b'completion-dem\t . cr\n')
+                self.assertIn(b'817 \r\n', receive())
+                os.write(master, b'\x1b[A\n')
+                self.assertIn(b'817 \r\n', receive())
             os.write(master, b'printf blue | tr a-z A-Z\n')
             self.assertIn(b'BLUE', receive())
             os.write(master, b': printf 73 ; printf . cr\n')
@@ -265,7 +272,7 @@ class TestShellMode(unittest.TestCase):
             vm.load_file(ROOT / 'pyforth.conf')
         plain = set(core._all_word_names())
         extended = set(shell._all_word_names())
-        self.assertEqual((len(plain), len(extended)), (259, 282))
+        self.assertEqual((len(plain), len(extended)), (259, 283))
         self.assertEqual(plain | set(pfsh.SHELL_DOCS), extended)
         self.assertEqual(extended - plain, set(pfsh.SHELL_DOCS))
         self.assertTrue({'sh', 'sh?', 'sh>', '$?', 'system', 'cwd'} <= plain)
@@ -579,7 +586,7 @@ readline.add_history('42 2 /')
             f.feed_line(r'''$ tool "one two" '' a\ b 'x|y' \*''')
             direct.assert_called_once_with(
                 [['tool', 'one two', '', 'a b', 'x|y', '*']], False, False)
-            for cmd in ('echo $(pwd)', 'X=y tool', 'exit 2', 'echo `pwd`'):
+            for cmd in ('exit 2', 'echo `pwd`'):
                 f.feed_line('$ ' + cmd)
                 child.assert_called_with(cmd)
             f.feed_line('$$ cd /')
@@ -744,4 +751,149 @@ $ cat <input
         result = self.pfsh(source=source)
         self.assertEqual(result.stdout.splitlines(),
                          ['BLUE SKY', 'RED', 'YELLOW', 'recovered', 'done'],
+                         result.stderr)
+
+    @unittest.skipUnless(os.name == 'posix', 'POSIX completion')
+    def test_command_completion_context(self):
+        f = Shell()
+        (self.home / 'demo file').touch()
+        (self.home / 'demo folder').mkdir()
+        tool = self.home / 'demo-tool'
+        tool.touch(mode=0o700)
+        f.feed_line("$ alias say='echo hello'")
+        f.jobs.table[12] = None
+        with unittest.mock.patch.object(pfsh, 'readline') as reader, \
+                unittest.mock.patch.dict(os.environ, PATH=str(self.home),
+                                         DEMO_ENV='ok'):
+            def options(before, text):
+                reader.get_line_buffer.return_value = before + text
+                reader.get_begidx.return_value = len(before)
+                return f._completion_options(text)
+            self.assertIn('demo-tool ', options('', 'demo'))
+            self.assertIn('say ', options('', 'sa'))
+            self.assertIn('checkout ', options('$ git ', 'che'))
+            self.assertEqual(options('$ wait ', '%1'), ['%12 '])
+            self.assertEqual(options('demo-tool ', '$DEMO_'), ['$DEMO_ENV'])
+            for op in ('|', '&&', '||', ';'):
+                self.assertIn('demo-tool ', options('demo-tool ' + op + ' ', 'dem'))
+            path = str(self.home / 'demo')
+            self.assertEqual(len(options('cd ', path)), 1)
+            self.assertEqual(len(options('demo-tool > ', path)), 3)
+
+    @unittest.skipIf(pyforth.readline is None, 'requires readline')
+    def test_history_limits_and_clear(self):
+        code = """
+import pfsh
+f = pfsh.Shell()
+f._setup_readline()
+for line in ['first', 'second', 'third', 'third']:
+    f._remember_line(line)
+f.feed_line('history . history-clear history .')
+"""
+        self.env.update(XDG_STATE_HOME=str(self.home), PFSH_HISTSIZE='2')
+        run = subprocess.run([sys.executable, '-c', code], cwd=ROOT,
+                             env=self.env, capture_output=True, text=True)
+        self.assertEqual(run.stdout.strip(), "['second', 'third'] []", run.stderr)
+
+    @unittest.skipUnless(os.name == 'posix', 'POSIX command expansion')
+    def test_nested_substitution_and_isolation(self):
+        result = self.pfsh(source=r"""
+$ export VALUE=outer
+$ echo "$(export VALUE=inner; echo "$VALUE" | tr a-z A-Z)"
+$ echo "$VALUE"
+$ echo "$(printf '%s' "$(printf nested)")"
+$ echo "$(cd /; pwd)"
+$ pwd
+$ printf '<%s>\n' "$(printf 'a b\n\n')" '$(echo literal)'
+$ false && echo $(touch unsafe)
+$ echo "$(printf 'x; touch unsafe')"
+""")
+        self.assertEqual(result.stdout.splitlines(),
+                         ['INNER', 'outer', 'nested', '/', str(self.home),
+                          '<a b>', '<$(echo literal)>', 'x; touch unsafe'],
+                         result.stderr)
+        self.assertFalse((self.home / 'unsafe').exists())
+
+    @unittest.skipUnless(os.name == 'posix', 'POSIX commands')
+    def test_temporary_environment(self):
+        f = Shell()
+        self.assertTrue(f._implicit('A=1 B=2 printenv A'))
+        result = self.pfsh(source=r"""
+$ PYFORTH_TEST="two words" EXTRA=ok env | grep -E "^(PYFORTH_TEST|EXTRA)=" | sort
+$ PYFORTH_TEST=stage printenv PYFORTH_TEST | cat
+$ printenv PYFORTH_TEST
+$ PYFORTH_TEST=lost pfsh-missing-92ac74 || printenv PYFORTH_TEST
+""")
+        self.assertEqual(result.stdout.splitlines(),
+                         ['EXTRA=ok', 'PYFORTH_TEST=two words', 'stage', 'sample', 'sample'],
+                         result.stderr)
+
+    @unittest.skipUnless(os.name == 'posix', 'POSIX parameters')
+    def test_parameter_operators(self):
+        result = self.pfsh(source=r"""
+$ unset MISSING
+$ export EMPTY="" FILE=dir/sub/a.txt
+$ echo "${MISSING:-${FILE##*/}}" "${FILE#*/}" "${FILE%.*}" "${FILE%%/*}"
+$ echo "${#FILE}" "${EMPTY:-empty}" "${EMPTY-present}" "${FILE:+yes}"
+$ echo "${MISSING:=saved}" && echo "$MISSING"
+$ echo "${EMPTY:?required}" || echo recovered
+$ echo "${FILE:-$(touch unwanted)}"
+""")
+        self.assertEqual(result.stdout.splitlines(),
+                         ['a.txt sub/a.txt dir/sub/a dir', '13 empty  yes',
+                          'saved', 'saved', 'recovered', 'dir/sub/a.txt'],
+                         result.stderr)
+        self.assertIn('required', result.stderr)
+        self.assertFalse((self.home / 'unwanted').exists())
+
+    @unittest.skipUnless(os.name == 'posix', 'POSIX aliases')
+    def test_aliases(self):
+        result = self.pfsh(source=r"""
+$ alias hi='echo hello'
+$ hi friend | tr a-z A-Z
+$ echo "$(hi again)"
+$ alias hi
+$ unalias hi
+$ alias hi || echo removed
+""")
+        self.assertEqual(result.stdout.splitlines(),
+                         ['HELLO FRIEND', 'hello again', "hi='echo hello'", 'removed'],
+                         result.stderr)
+
+    @unittest.skipUnless(os.name == 'posix', 'POSIX redirects')
+    def test_additional_redirects(self):
+        result = self.pfsh(source=r"""
+$ cat <<< "a b" 1>input
+$ cat 0<input | tr a-z A-Z
+$ echo first &>both
+$ cat missing &>>both
+$ echo warning >&2
+$ echo separate 2>err 1>&2
+""")
+        self.assertEqual(result.stdout, 'A B\n', result.stderr)
+        self.assertEqual(result.stderr, 'warning\n')
+        self.assertEqual((self.home / 'err').read_text(), 'separate\n')
+        log = (self.home / 'both').read_text()
+        self.assertTrue(log.startswith('first\n'))
+        self.assertIn('missing', log)
+
+    @unittest.skipUnless(os.name == 'posix', 'POSIX command launcher')
+    def test_command_launcher(self):
+        result = self.pfsh('-c', 'cat | tr a-z A-Z', source='blue\n')
+        self.assertEqual(result.stdout, 'BLUE\n', result.stderr)
+        self.assertEqual(result.returncode, 0)
+        self.assertEqual(self.pfsh('-c', 'false').returncode, 1)
+        self.assertEqual(self.pfsh('-c', 'pfsh-no-such-command-17').returncode, 127)
+        self.assertIn('Usage:', self.pfsh('-c').stderr)
+        self.assertIn('unknown option', self.cli('-c', 'true').stderr)
+
+    @unittest.skipUnless(os.name == 'posix', 'POSIX shell guide')
+    def test_shell_expansion_guide(self):
+        pages = json.loads((CONTENT / 'guides.json').read_text(encoding='utf-8'))
+        page = next(p for p in pages if p['title'] == 'Shell expansion and aliases')
+        source = '\n'.join(line for section in page['sections']
+                           for line in section['code'])
+        result = self.pfsh(source=source)
+        self.assertEqual(result.stdout.splitlines(),
+                         ['BLUE', 'temporary', 'local', 'report', 'HELLO WORLD'],
                          result.stderr)

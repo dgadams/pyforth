@@ -1,5 +1,21 @@
 # Upgrading PyForth
 
+## Moving from 1.6.0 to 2.0.0
+
+Update the matching interpreter, launcher and libraries together. Start PFSH
+with `python3 pfsh.py`. For one command use `python3 pfsh.py -c 'ls | sort'`.
+Keep `$` in Forth scripts. Forth control structures are unchanged.
+
+Review commands using `$(...)`, `NAME=value program`, aliases or parameter
+defaults. These now run through PFSH on POSIX. Substitutions preserve spaces,
+have empty stdin and do not rerun startup files. Use `$$` to keep /bin/sh
+semantics. Unprefixed aliases yield to Forth words. The new `history-clear`
+word belongs to PFSH. History files need no conversion.
+
+Use Linux, macOS or WSL for full shell behavior. Native Windows retains
+plain PyForth and the limited cmd.exe command path.
+See [PFSH examples](../README.md#pfsh-20-command-examples).
+
 ## Moving from 1.2.0 to 1.6.0
 
 Use `pfsh.py` as before. On Linux and macOS the interactive prompt now runs

@@ -362,7 +362,7 @@ def build(output):
     txt(44, 510, f'Version {VERSION}', 'Helvetica-Bold', 16, '#a9d9d7')
     line(44, 471, 568, 471, '#507287')
     txt(44, 425, 'PyForth and PFSH, the optional Forth shell.', 'Helvetica', 15, '#ffffff')
-    txt(44, 402, '259 shared names and 23 PFSH additions.', 'Helvetica', 15, '#ffffff')
+    txt(44, 402, '259 shared names and 24 PFSH additions.', 'Helvetica', 15, '#ffffff')
     txt(44, 54, f'{LICENSE[1]}  /  {LICENSE[0]}', 'Helvetica', 10, '#a9d9d7')
     c.linkRect('', 'license', (44, 49, 260, 68), thickness=0)
     txt(44, 81, 'Primer  /  User guide  /  Word reference  /  A-Z index', 'Helvetica', 11, '#a9d9d7')

@@ -130,7 +130,7 @@
     "sections": [
       {
         "heading": "Choose your entry point",
-        "description": "PyForth starts at => with 259 names in the default configuration. PFSH starts at pfsh> with the same 259 names plus 23 shell words.",
+        "description": "PyForth starts at => with 259 names in the default configuration. PFSH starts at pfsh> with the same 259 names plus 24 shell words.",
         "code": [
           "python3 pyforth.py",
           "python3 pfsh.py"
@@ -147,7 +147,7 @@
       },
       {
         "heading": "Only in PFSH",
-        "description": "Use WORDS-IN SHELL to list the additions. The PFSH label in the glossary and alphabetical index marks these 23 names. Plain PyForth cannot load them by reading shell.fs alone.",
+        "description": "Use WORDS-IN SHELL to list the additions. The PFSH label in the glossary and alphabetical index marks these 24 names. Plain PyForth cannot load them by reading shell.fs alone.",
         "code": [
           "words-in shell",
           "help capture",
@@ -267,9 +267,48 @@
       },
       {
         "heading": "Run the next command conditionally",
-        "description": "Use && on success, || on failure and ; regardless of status. Each selected command sees earlier cd and export changes. Use $$ for child-only changes or shell syntax such as command substitution.",
+        "description": "Use && on success, || on failure and ; regardless of status. Each selected command sees earlier cd and export changes. Use $$ for child-only changes or shell syntax such as backticks.",
         "code": [
           "$ false && echo skipped || echo recovered; echo done"
+        ]
+      }
+    ]
+  },
+  {
+    "title": "Shell expansion and aliases",
+    "sections": [
+      {
+        "heading": "Capture output",
+        "description": "On Linux and macOS, $(...) runs an isolated PFSH command with empty input. Output stays in one argument without trailing newlines. Use $$ for system shell behavior.",
+        "code": [
+          "$ export COLOR=$(printf blue | tr a-z A-Z)",
+          "$ echo \"$COLOR\""
+        ]
+      },
+      {
+        "heading": "Limit an environment change",
+        "description": "Assignments before a program last for one pipeline stage. The first line prints temporary, the second prints local. Use export for a lasting change.",
+        "code": [
+          "$ COLOR=temporary printenv COLOR",
+          "$ echo \"${UNSET_DEMO_97:-local}\""
+        ]
+      },
+      {
+        "heading": "Edit a filename",
+        "description": "Two # marks remove the longest matching prefix. One % removes the shortest matching suffix. Here the result is report.",
+        "code": [
+          "$ export FILE=docs/report.txt",
+          "$ export BASE=${FILE##*/}",
+          "$ echo \"${BASE%.*}\""
+        ]
+      },
+      {
+        "heading": "Define a shortcut",
+        "description": "An alias expands once to a program and fixed arguments. Use alias without arguments to list them. Put personal shortcuts in ~/.config/pyforth/shell.fs. Use Forth definitions for logic.",
+        "code": [
+          "$ alias greet='echo hello'",
+          "$ greet world | tr a-z A-Z",
+          "$ unalias greet"
         ]
       }
     ]
@@ -334,14 +373,14 @@
       },
       {
         "heading": "Complete commands and paths",
-        "description": "With readline, press Tab to complete Forth words or a path in a double-quoted string. After the dollar prefix, Tab looks for executables on PATH and completes file arguments. Directory matches end with a separator.",
+        "description": "At pfsh> press Tab for Forth words, executables and aliases. Complete paths after commands, directories after cd, environment names after $, job numbers after $ wait and common subcommands after git. Use $ to select commands explicitly.",
         "code": [
           "words-like push"
         ]
       },
       {
         "heading": "Recall previous input",
-        "description": "Use Up and Down or inspect the list returned by HISTORY. Readline saves up to 1,000 entries on normal exit in ~/.local/state/pyforth/history or under XDG_STATE_HOME. Avoid typing secrets. Without readline, HISTORY gives an empty list and Tab completion is unavailable.",
+        "description": "Use Up and Down to match a prefix or Ctrl+R to search. PFSH skips consecutive duplicates. Set PFSH_HISTSIZE before startup (default 1000). HISTORY-CLEAR clears the list. History is shared and saved on exit. Search and completion need readline.",
         "code": [
           "history ' println each"
         ]

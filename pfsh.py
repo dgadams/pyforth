@@ -7,7 +7,9 @@
 import atexit
 import contextlib
 import errno
+import fnmatch
 import glob
+import json
 import os
 from pathlib import Path
 import re
@@ -31,6 +33,7 @@ SHELL_DOCS = {
     'pushd': '( path -- ) Change directory and save the previous directory',
     'popd': '( -- ) Return to the most recently saved directory',
     'dirs': '( -- list ) Current directory, then saved paths newest first',
+    'history-clear': '( -- ) Clear readline history for this session',
     'history': '( -- list ) Input history, oldest first, or [] if unavailable',
     'pipe': '( stages -- status ) Run argument lists as a native pipeline',
     'pipe>': '( stages -- text status ) Capture the final stage as UTF-8 text',
@@ -51,11 +54,11 @@ SHELL_DOCS = {
 
 # Parse only the simple POSIX subset. Keep quoted spans separate until
 # wildcard expansion so "*.txt", \*.txt and *.txt stay distinguishable.
-_BUILTINS = frozenset('cd pwd export unset jobs fg bg wait kill'.split())
+_BUILTINS = frozenset('cd pwd export unset alias unalias jobs fg bg wait kill'.split())
 _SHELL_WORDS = frozenset("""
-    ! . : alias break case command continue do done elif else esac eval
+    ! . : break case command continue do done elif else esac eval
     exec exit fi for getopts hash if in local read readonly
-    return set shift then time times trap type ulimit umask unalias
+    return set shift then time times trap type ulimit umask
     until while
 """.split())
 _NAME = re.compile(r'[a-zA-Z_][a-zA-Z_0-9]*')
@@ -63,14 +66,14 @@ _VARIABLE = re.compile(r'\$(?:([a-zA-Z_]\w*)|\{([a-zA-Z_]\w*)\})', re.ASCII)
 _PART = re.compile(r"""
     [ \t]+                       # separator
   | '[^']*'                      # single quoted
-  | "(?:[^"\\]|\\.)*"            # double quoted
   | \\.                          # escaped character
   | [^ \t'"\\|&;<>()$`{}\n]+    # ordinary text
 """, re.VERBOSE)
 
 
-_OPERATOR = re.compile(r'2>&1|2>>?|>>?|<|&&|\|\||[|;]')
-_REDIRECT = {'>': 'w', '>>': 'a', '2>': 'w', '2>>': 'a', '<': 'r'}
+_OPERATOR = re.compile(r'<<<|2>&1|1?>&2|[12&]?>>?|0?<|&&|\|\||[|;]')
+_REDIRECT = {'>': 'w', '>>': 'a', '2>': 'w', '2>>': 'a', '<': 'r',
+             '1>': 'w', '1>>': 'a', '0<': 'r', '&>': 'w', '&>>': 'a'}
 _CHAIN = ('&&', '||', ';')
 
 
@@ -82,7 +85,7 @@ def _tokens(command):
         if not parts and command[pos] == '#':
             break
         op = _OPERATOR.match(command, pos)
-        if op and not (parts and command[pos] == '2'):
+        if op and not (parts and command[pos] in '012'):
             # Other file descriptor syntax belongs to the system shell.
             if len(parts) == 1 and parts[0].isdigit() and command[pos] in '<>':
                 yield None
@@ -92,6 +95,20 @@ def _tokens(command):
                 parts = []
             yield op[0]
             pos = op.end()
+            continue
+        if command[pos] == '"' or command.startswith(('$(', '${'), pos):
+            try:
+                end = _span_end(command, pos + int(command[pos] == '$'))
+            except ValueError:
+                yield None
+                return
+            span = command[pos:end]
+            if (span.startswith('$((') or re.search(
+                    r'(?<!\\)(?:\x60|\$\(\(|\$(?![a-zA-Z_({]))', span)):
+                yield None
+                return
+            parts.append(span)
+            pos = end
             continue
         match = _PART.match(command, pos) or _VARIABLE.match(command, pos)
         if not match:
@@ -103,10 +120,6 @@ def _tokens(command):
             if parts:
                 yield parts
                 parts = []
-        elif part.startswith('"') and re.search(
-                r'[$\x60]', _VARIABLE.sub('', re.sub(r'\\.', '', part))):
-            yield None
-            return
         else:
             parts.append(part)
     if parts:
@@ -126,12 +139,12 @@ def _parse_commands(command):
         if isinstance(token, list):
             if not words:
                 first = token[0]
-                if first in _SHELL_WORDS or re.match(r'[a-zA-Z_]\w*=', first):
+                if first in _SHELL_WORDS:
                     return None
             words.append(token)
-        elif token == '2>&1':
+        elif token in ('2>&1', '1>&2', '>&2'):
             redirects.append((token, None))
-        elif token in _REDIRECT:
+        elif token == '<<<' or token in _REDIRECT:
             path = next(tokens, None)
             if not isinstance(path, list):
                 return None
@@ -152,7 +165,88 @@ def _parse_commands(command):
     return plan or None
 
 
-def _expand_word(word, wildcard=True):
+_PARAMETER = re.compile(
+    r'([a-zA-Z_]\w*)(?:(:?[+?=-]|##?|%%?)(.*))?', re.ASCII)
+_ASSIGNMENT = re.compile(r'([a-zA-Z_]\w*)=', re.ASCII)
+
+
+def _span_end(text, start):
+    """Find a matching delimiter without evaluating skipped commands."""
+    pos = start + 1
+    close = {'(': ')', '{': '}', '"': '"', "'": "'"}[text[start]]
+    while pos < len(text):
+        char = text[pos]
+        if char == close:
+            return pos + 1
+        if close == "'":
+            pos += 1
+        elif char == '\\':
+            pos += 2
+        elif text.startswith(('$(', '${'), pos):
+            pos = _span_end(text, pos + 1)
+        elif close != '"' and (char in "'\"" or (close == ')' and char == '(')):
+            pos = _span_end(text, pos)
+        else:
+            pos += 1
+    raise ValueError('unclosed quotation or substitution')
+
+
+def _parameter(spec, substitute):
+    if spec.startswith('#') and _NAME.fullmatch(spec[1:]):
+        return str(len(os.getenv(spec[1:], '')))
+    match = _PARAMETER.fullmatch(spec)
+    if not match:
+        raise ValueError('unsupported parameter expansion: ' + spec)
+    name, op, word = match.groups()
+    value = os.getenv(name, '')
+    if not op:
+        return value
+    if op[0] in '#%':
+        pattern = _expand_text(word, substitute)
+        sizes = range(len(value) + 1)
+        for size in reversed(sizes) if len(op) == 2 else sizes:
+            cut = size if op[0] == '#' else len(value) - size
+            left, right = value[:cut], value[cut:]
+            if fnmatch.fnmatchcase(left if op[0] == '#' else right, pattern):
+                return right if op[0] == '#' else left
+        return value
+    missing = name not in os.environ or (op.startswith(':') and not value)
+    if op.endswith('+'):
+        return '' if missing else _expand_text(word, substitute)
+    if not missing:
+        return value
+    result = _expand_text(word, substitute)
+    if op.endswith('?'):
+        raise ValueError(f'{name}: {result or "required"}')
+    if op.endswith('='):
+        os.environ[name] = result
+    return result
+
+
+def _expand_text(text, substitute):
+    """Insert each value once, without interpreting the resulting data."""
+    result = []
+    pos = 0
+    while pos < len(text):
+        if text.startswith(('$(', '${'), pos):
+            end = _span_end(text, pos + 1)
+            body = text[pos + 2:end - 1]
+            result.append(substitute(body) if text[pos + 1] == '('
+                          else _parameter(body, substitute))
+            pos = end
+        elif text[pos] == '$' and (match := _NAME.match(text, pos + 1)):
+            result.append(os.getenv(match[0], ''))
+            pos = match.end()
+        elif text[pos] == '\\' and text[pos + 1:pos + 2] in ('"', '\\', '$', '\x60'):
+            result.append(text[pos + 1])
+            pos += 2
+        else:
+            result.append(text[pos])
+            pos += 1
+    return ''.join(result)
+
+
+def _expand_word(word, substitute, wildcard=True):
     """Expand only when the command runs, after earlier cd/export commands."""
     literal = pattern = ''
     for i, part in enumerate(word):
@@ -160,14 +254,8 @@ def _expand_word(word, wildcard=True):
             piece = part[1:-1]
         elif part[0] == '\\':
             piece = part[1:]
-        elif part[0] == '"':
-            # Substitute in a single pass so values cannot become syntax.
-            piece = re.sub(r'\\(["\\$\x60])|' + _VARIABLE.pattern,
-                           lambda m: m[1] or os.getenv(m[2] or m[3], ''),
-                           part[1:-1], flags=re.ASCII)
-        elif part[0] == '$':
-            match = _VARIABLE.fullmatch(part)
-            piece = os.getenv(match[1] or match[2], '')
+        elif part[0] in ('"', '$'):
+            piece = _expand_text(part[1:-1] if part[0] == '"' else part, substitute)
         else:
             if not i and part.startswith('~'):
                 part = os.path.expanduser(part)
@@ -181,18 +269,28 @@ def _expand_word(word, wildcard=True):
     return [literal]
 
 
-def _redirect_files(stack, redirects, source, target):
+def _redirect_files(stack, redirects, source, target, substitute):
     """Apply redirects left to right. 2>&1 copies stdout at that point."""
     error = None
     for op, word in redirects:
         if op == '2>&1':
             error = target if target is not None else 1
             continue
-        paths = _expand_word(word)
+        if op in ('1>&2', '>&2'):
+            target = error if error is not None else (sys.stderr if target is sys.stdout else 2)
+            continue
+        if op == '<<<':
+            source = stack.enter_context(tempfile.TemporaryFile())
+            source.write((_expand_word(word, substitute, False)[0] + '\n').encode())
+            source.seek(0)
+            continue
+        paths = _expand_word(word, substitute)
         if len(paths) != 1:
             raise ValueError('ambiguous redirect')
         handle = stack.enter_context(open(paths[0], _REDIRECT[op]))
-        if op == '<':
+        if op.startswith('&'):
+            target = error = handle
+        elif op in ('<', '0<'):
             source = handle
         elif op.startswith('2'):
             error = handle
@@ -218,7 +316,7 @@ def _executables(prefix):
     return [shlex.quote(name) + ' ' for name in sorted(names)]
 
 
-def _path_options(text, shell):
+def _path_options(text, shell, directories=False):
     """Preserve typed directories and leave directory matches open."""
     quote = text[:1] if text.startswith(('"', "'")) else ''
     path = text[len(quote):]
@@ -233,6 +331,8 @@ def _path_options(text, shell):
                     continue
                 name = os.path.join(folder, entry.name)
                 directory = entry.is_dir()
+                if directories and not directory:
+                    continue
                 if directory:
                     name += os.sep
                 if not name.isprintable():
@@ -426,9 +526,10 @@ class Shell(Forth):
     """PyForth with optional shell words and terminal job control."""
 
     default_prompt = "pfsh> "
-    cli_notes = """PFSH adds 23 words to PyForth. Use words-in shell
+    cli_notes = """pfsh.py -c COMMAND  Run a command and exit with its status.
+PFSH adds 24 words to PyForth. Use words-in shell
 to list them. On POSIX, type programs at pfsh> or use $ in scripts. Use $$ to force
-a child shell. Session commands: cd pwd export unset jobs fg bg wait kill.
+a child shell. Session commands: cd pwd export unset alias unalias jobs fg bg wait kill.
 Use RUN or CAPTURE for literal arguments and PIPE or PIPE> for pipelines.
 On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
 """
@@ -437,6 +538,7 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
         self._shell_words = {}
         self.jobs = _Jobs(self)
         self._dirs = []
+        self.aliases = {}
         super().__init__(args=args, startup=startup, interactive=interactive)
         self._install_words()
         library = Path(__file__).resolve().with_name('shell.fs')
@@ -460,6 +562,7 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
             'popd': self._popd,
             'dirs': lambda: self.push([os.getcwd(), *reversed(self._dirs)]),
             'history': self._history,
+            'history-clear': lambda: readline and readline.clear_history(),
             'pipe': lambda: self.push(self._pipeline(self.pop(), False)),
             'pipe>': lambda: self.push(self._pipeline(self.pop(), True)),
             'pipe&': lambda: self.push(self._pipeline(self.pop(), False, True)),
@@ -530,40 +633,97 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
         finally:
             signal.signal(signal.SIGCHLD, old)
 
-    def _read_line_input(self):
-        self.jobs.child_changed()
-        return super()._read_line_input()
+    def _setup_readline(self):
+        super()._setup_readline()
+        if readline is None:
+            return
+        try:
+            limit = int(os.getenv('PFSH_HISTSIZE', '1000'))
+        except ValueError:
+            limit = 1000
+        self._history_limit = limit if 0 < limit <= 2**31 - 1 else 1000
+        readline.set_history_length(self._history_limit)
+        if hasattr(readline, 'set_auto_history'):
+            readline.set_auto_history(False)
+        if 'libedit' in (readline.__doc__ or ''):
+            bindings = ('bind "^[[A" ed-search-prev-history',
+                        'bind "^[[B" ed-search-next-history',
+                        'bind ^R em-inc-search-prev')
+        else:
+            bindings = (r'"\e[A": history-search-backward',
+                        r'"\e[B": history-search-forward',
+                        r'"\C-r": reverse-search-history')
+        for binding in bindings:
+            readline.parse_and_bind(binding)
+        self._remember_line('')
+
+    def _remember_line(self, line):
+        if readline is None or not hasattr(self, '_history_limit'):
+            return
+        count = readline.get_current_history_length()
+        if (line.strip() and hasattr(readline, 'set_auto_history')
+                and (not count or readline.get_history_item(count) != line)):
+            readline.add_history(line)
+            count += 1
+        for _ in range(count - self._history_limit):
+            readline.remove_history_item(0)
 
     def _completion_options(self, text):
-        if readline is not None and self.py_lines is None:
-            before = readline.get_line_buffer()[:readline.get_begidx()]
-            command = before.lstrip()
-            shell = (self._mode() == "INTERP"
-                     and command.startswith(('$ ', '$\t', '$$ ', '$$\t')))
-            if shell and not text.startswith(('/', '.', '~', '"', "'")):
-                prefix = command.lstrip('$').rstrip()
-                if not prefix or prefix.endswith(('|', ';', '&&', '||')):
-                    choices = set(_executables(text))
-                    if os.name == 'posix' and not command.startswith('$$'):
-                        choices.update(w + ' ' for w in _BUILTINS
-                                       if w.startswith(text))
-                    return sorted(choices)
-            # Readline splits on spaces even inside a quoted path. Only
-            # replace the suffix it handed us, keeping the earlier text.
-            quoted = re.search(r'(?:^|\s)("[^"]*)$', before)
-            if quoted:
-                head = quoted[1]
-                return [item[len(head):]
-                        for item in _path_options(head + text, shell)
-                        if item.startswith(head)]
-            if shell or text.startswith('"'):
-                return _path_options(text, shell)
+        if readline is None or self.py_lines is not None:
+            return super()._completion_options(text)
+        before = readline.get_line_buffer()[:readline.get_begidx()]
+        line = before.lstrip()
+        top = self._mode() == 'INTERP'
+        explicit = top and line.startswith(('$ ', '$\t', '$$ ', '$$\t'))
+        native = top and os.name == 'posix' and not line.startswith('$$')
+        shell = explicit or (native and (
+            self._implicit(line) or (line.startswith('cd ')
+                                     and self.words['cd'] is self._shell_words['cd'])))
+        prefix = re.sub(r'^\$\$?\s+', '', line) if explicit else line
+        quoted = re.search(r"""(?:^|\s)(["'])([^"']*)$""", before)
+        if quoted:
+            head = quoted[1] + quoted[2]
+            return [item[len(head):] for item in _path_options(head + text, shell)
+                    if item.startswith(head)]
+        if shell:
+            variable = re.search(r'(\$\{?)([a-zA-Z_]\w*)?$', text)
+            if variable and not text.startswith("'"):
+                suffix = '}' if variable[1].endswith('{') else ''
+                return sorted(text[:variable.start()] + variable[1] + key + suffix
+                              for key in os.environ
+                              if key.startswith(variable[2] or ''))
+            stage = re.split(r'&&|\|\||[|;]', prefix)[-1].strip()
+            if native and re.fullmatch(r'(fg|bg|wait|kill)(\s+-\w+)?', stage):
+                mark = '%' if text.startswith('%') else ''
+                return [mark + str(n) + ' ' for n in sorted(self.jobs.table)
+                        if (mark + str(n)).startswith(text)]
+            if stage == 'git':
+                commands = ('add bisect branch checkout cherry-pick clone commit '
+                            'diff fetch init log merge pull push rebase remote '
+                            'reset restore revert show stash status switch tag').split()
+                return [cmd + ' ' for cmd in commands if cmd.startswith(text)]
+            if stage and not re.fullmatch(r'(?:\w+=\S+\s*)+', stage):
+                return _path_options(text, True, directories=stage == 'cd')
+        if (shell or (native and not line)) and text and not text.startswith(
+                ('/', '.', '~', '"', "'", '$')):
+            options = set(_executables(text))
+            if native:
+                options.update(w + ' ' for w in _BUILTINS.union(self.aliases)
+                               if w.startswith(text))
+            if not shell:
+                options.update(super()._completion_options(text))
+            return sorted(options)
+        if shell or text.startswith('"') or (native and not line and '/' in text):
+            paths = _path_options(text, shell or not text.startswith('"'))
+            if not shell and not text.startswith('"'):
+                return sorted(set(paths).union(super()._completion_options(text)))
+            return paths
         return super()._completion_options(text)
 
     def _read_line_input(self):
-        # Only keyboard input gets implicit commands. Files, -e and piped
-        # input always enter through feed_line without this extra step.
+        self.jobs.child_changed()
         line = super()._read_line_input()
+        self._remember_line(line)
         if os.name == 'posix' and self._mode() == 'INTERP' and self._implicit(line):
             return '$ ' + line
         return line
@@ -591,7 +751,15 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
         name = re.split(r'[|&;<>]', first, maxsplit=1)[0]
         if name != first and self._word_defined(name):
             return False
-        return name in _BUILTINS or bool(shutil.which(os.path.expanduser(name)))
+        if _ASSIGNMENT.match(first):
+            for token in _tokens(line):
+                if not isinstance(token, list):
+                    return False
+                if not _ASSIGNMENT.match(token[0]):
+                    return bool(shutil.which(os.path.expanduser(token[0])))
+            return False
+        return (name in _BUILTINS or name in self.aliases
+                or bool(shutil.which(os.path.expanduser(name))))
 
     def feed_line(self, line):
         # Leave $?, $!, hex literals, definitions and Python blocks alone.
@@ -630,17 +798,45 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
                 self.status = self.status or 1
                 self._err(f'pfsh: {err}\n')
 
+    def _substitute(self, command):
+        """Run the native dispatcher in a child without reloading startup files."""
+        if not command.strip():
+            raise ValueError('empty command substitution')
+        code = ("import json,sys; sys.path.insert(0,sys.argv[1]); "
+                "from pfsh import Shell; shell=Shell(); "
+                "shell.aliases=json.loads(sys.argv[2]); "
+                "shell._command(sys.argv[3]); sys.exit(shell.status)")
+        result = subprocess.run(
+            [sys.executable, '-I', '-c', code, str(Path(__file__).resolve().parent),
+             json.dumps(self.aliases), command],
+            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE)
+        return result.stdout.decode('utf-8', errors='replace').rstrip('\n')
+
     def _execute(self, stages, background):
-        commands, redirects = [], []
+        commands, redirects, environments = [], [], []
         for words, files in stages:
-            wildcard = words[0][0] != 'export'
-            commands.append([arg for word in words
-                             for arg in _expand_word(word, wildcard)])
+            changes = {}
+            while words and _ASSIGNMENT.match(words[0][0]):
+                item = _expand_word(words.pop(0), self._substitute, False)[0]
+                key, value = item.split('=', 1)
+                changes[key] = value
+            if not words:
+                raise ValueError('expected a program after assignments')
+            wildcard = words[0][0] not in ('export', 'alias')
+            argv = [arg for word in words
+                    for arg in _expand_word(word, self._substitute, wildcard)]
+            if argv[0] in self.aliases:
+                argv[:1] = self.aliases[argv[0]]
+            commands.append(argv)
+            environments.append(dict(os.environ, **changes) if changes else None)
             redirects.append(files)
         name, *args = commands[0]
+        if any(env and cmd[0] in _BUILTINS
+               for env, cmd in zip(environments, commands)):
+            raise ValueError('temporary assignments require an external program')
         if name in _BUILTINS and len(commands) == 1 and not background:
             with contextlib.ExitStack() as stack:
-                _, out, err = _redirect_files(stack, redirects[0], None, sys.stdout)
+                _, out, err = _redirect_files(stack, redirects[0], None, sys.stdout, self._substitute)
                 stack.enter_context(contextlib.redirect_stdout(out))
                 if err is not None:
                     stack.enter_context(contextlib.redirect_stderr(err))
@@ -651,16 +847,20 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
                     self._err(f'pfsh: {name}: {exc}\n')
             return
         for index, argv in enumerate(commands):
-            if argv[0] in ('jobs', 'fg', 'bg', 'wait', 'kill'):
+            if argv[0] in ('jobs', 'fg', 'bg', 'wait', 'kill', 'alias', 'unalias'):
                 raise ValueError('job commands require a standalone foreground command')
             if argv[0] in ('cd', 'export', 'unset'):
                 commands[index] = ['/bin/sh', '-c', shlex.join(argv)]
-        self._launch(commands, redirects, background)
+        self._launch(commands, redirects, background, environments)
 
-    def _launch(self, commands, redirects, background):
+    def _launch(self, commands, redirects, background, environments=()):
         self.status = 0
         try:
-            if any(redirects):
+            if any(environments):
+                result = self._pipeline(commands, False, background,
+                                        redirects if any(redirects) else None,
+                                        environments)
+            elif any(redirects):
                 result = self._pipeline(commands, False, background, redirects)
             else:
                 result = self._pipeline(commands, False, background)
@@ -672,7 +872,9 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
             self._out(f'[{result}] {self.jobs.table[result].group}\n')
 
     def _builtin(self, name, args):
-        if name == 'cd':
+        if name in ('alias', 'unalias'):
+            self._alias(name, args)
+        elif name == 'cd':
             if len(args) > 1:
                 raise ValueError('expected at most one directory')
             path = args[0] if args else os.environ.get('HOME')
@@ -698,6 +900,26 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
         else:
             return self._job_command(name, args)
         return 0
+
+    def _alias(self, command, args):
+        if command == 'unalias' and args == ['-a']:
+            self.aliases.clear()
+            return
+        if command == 'unalias' and not args:
+            raise ValueError('expected an alias name')
+        for item in args or sorted(self.aliases):
+            name, equal, value = item.partition('=')
+            if command == 'alias' and equal:
+                argv = shlex.split(value)
+                if not re.fullmatch(r'[\w.-]+', name) or not argv or not argv[0]:
+                    raise ValueError('expected name=program')
+                self.aliases[name] = argv
+            elif name not in self.aliases:
+                raise ValueError(f'unknown alias: {name}')
+            elif command == 'unalias':
+                del self.aliases[name]
+            else:
+                self._out(f'{name}={shlex.quote(shlex.join(self.aliases[name]))}\n')
 
     @staticmethod
     def _environment(name, args):
@@ -742,7 +964,8 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
             return subprocess.CompletedProcess(command, code)
         return super()._shell(command, **options)
 
-    def _pipeline(self, stages, capture, background=False, redirects=None):
+    def _pipeline(self, stages, capture, background=False, redirects=None,
+                  environments=None):
         """Run argv lists concurrently and return the final stage's status."""
         # Validate the entire pipeline before starting any side effects.
         if not isinstance(stages, (list, tuple)) or not stages:
@@ -765,10 +988,11 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
                 self.push(output.read().decode('utf-8', errors='replace'))
                 return code
         target = subprocess.PIPE if capture else None
-        return self._run_stages(stages, fd, background, target, redirects)
+        return self._run_stages(stages, fd, background, target, redirects,
+                                environments)
 
     def _run_stages(self, stages, fd, background, output_target,
-                    redirects=None):
+                    redirects=None, environments=None):
         managed = background or fd is not None
         children = []
         stream = None
@@ -777,6 +1001,8 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
                 last = index == len(stages) - 1
                 target = output_target if last else subprocess.PIPE
                 options = {}
+                if environments:
+                    options['env'] = environments[index]
                 if managed:
                     group = children[0].pid if children else 0
                     if sys.version_info >= (3, 11):
@@ -797,7 +1023,7 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
                             target = stack.enter_context(os.fdopen(write_fd, 'wb'))
                         try:
                             source, target, options['stderr'] = _redirect_files(
-                                stack, redirects[index], source, target)
+                                stack, redirects[index], source, target, self._substitute)
                         except BaseException:
                             if reader:
                                 reader.close()
@@ -857,7 +1083,23 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
 
 
 def main():
-    run_cli(Shell)
+    if sys.argv[1:2] != ['-c']:
+        return run_cli(Shell)
+    if len(sys.argv) != 3:
+        sys.exit('Usage: pfsh.py -c COMMAND')
+    # Leave stdin available to programs, even when launched in a pipeline.
+    try:
+        shell = Shell(startup=True)
+        command = sys.argv[2]
+        if os.name == 'posix':
+            shell._command(command)
+        else:
+            shell._shell(command)
+        sys.exit(shell.status if shell.status >= 0 else 128 - shell.status)
+    except KeyboardInterrupt:
+        sys.exit(130)
+    except Exception as err:
+        sys.exit(f'pfsh: {err}')
 
 
 if __name__ == '__main__':

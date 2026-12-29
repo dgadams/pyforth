@@ -403,6 +403,7 @@
     "words": [
       "env",
       "history",
+      "history-clear",
       "run",
       "capture",
       "pipe",

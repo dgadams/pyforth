@@ -1,5 +1,28 @@
 # Changelog
 
+## 2.0.0
+
+- Run one command with `pfsh.py -c COMMAND`, forwarding stdin and exit status.
+- Test interactive editing, job control, shell expansion and script behavior.
+  Keep structured programming in Forth. Retain `$$` for system shell syntax.
+
+## 1.9.0
+
+- Add parameter defaults, alternatives, required values, length and pattern
+  removal, session aliases, descriptor redirects, combined logs and `<<<`.
+
+## 1.8.0
+
+- Support nested `$(...)` with isolated native PFSH execution and temporary
+  environment assignments for individual external pipeline stages.
+
+## 1.7.0
+
+- Complete commands without a prefix, names after operators, aliases, paths,
+  variables, jobs and common Git subcommands. Refresh jobs before reading.
+- Add history prefix search, Ctrl+R, duplicate suppression, `PFSH_HISTSIZE`
+  and `history-clear`.
+
 ## 1.6.0
 
 - Chain pipelines with `&&`, `||` and `;`. Evaluate only selected commands

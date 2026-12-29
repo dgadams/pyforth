@@ -266,6 +266,7 @@ pushd|"." pushd dirs
 popd|"." pushd popd
 dirs|dirs . cr
 history|history len . cr
+history-clear|history-clear
 run|[] "true" append run
 capture|[] "printf" append "hello" append capture
 pipe|[] [] "true" append append pipe
