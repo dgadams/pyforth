@@ -40,7 +40,7 @@
         "code": [
           ": square ( n -- n2 ) dup * ;",
           "7 square . cr       \\ 49",
-          ": distance ( x y -- r ) {: x y :} x y hypot ;",
+          ": distance ( x y -- r ) {: x y :} x x * y y * + sqrt ;",
           "3 4 distance . cr   \\ 5.0"
         ]
       },

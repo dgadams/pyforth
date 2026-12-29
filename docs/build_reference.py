@@ -318,6 +318,8 @@ def render_guides():
 def render_reference_row(row, y):
     word, descriptions, diagram, return_diagram, inline, code, height = row
     txt(36, y - 11, word, 'Courier-Bold', 11, navy)
+    if word in LIBRARY_WORDS['words']:
+        txt(116, y - 11, 'stdlib.fs', 'Helvetica-Bold', 9, teal)
     baseline = y - 11
     if inline:
         draw_diagram(diagram, 195, baseline)
@@ -437,6 +439,8 @@ def build(output):
             x = 36 + col * 182
             y = 619 - row * 15
             txt(x, y, w, 'Courier', 9, navy)
+            if w in LIBRARY_WORDS['words']:
+                txt(x + 92, y, 'stdlib.fs', 'Helvetica-Bold', 8, teal)
             txt(x + 145, y, str(wordpage[w]), 'Helvetica', 9, teal)
             c.linkRect('', f'page{wordpage[w]}', (x, y - 3, x + 170, y + 10), relative=0, thickness=0)
         end()

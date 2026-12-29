@@ -4,18 +4,19 @@
 \ stdlib.fs — Utility library for pyforth.py
 
 \ --- Stack and constants ---
+: 1+   ( n -- n+1 ) {: n :} n 1 + ;
+: 1-   ( n -- n-1 ) {: n :} n 1 - ;
+: 0==  ( n -- flag ) {: n :} n 0 == ;
+: 0!=  ( n -- flag ) {: n :} n 0 != ;
+
+\ Bind both items together so underflow leaves the stack intact.
+: 2drop ( a b -- )         {: a b :} ;
+: 2dup  ( a b -- a b a b ) {: a b :} a b a b ;
+: nip   ( a b -- b )       {: a b :} b ;
+: tuck  ( a b -- b a b )   {: a b :} b a b ;
 : -rot  ( a b c -- c a b ) rot rot ;
 
 1 5 sqrt + 2 / constant phi  \ Golden ratio
-
-\ --- Data Structures ---
-: array ( n "name" -- )
-  \ Define a zero-filled list: 5 array vec  vec 42 2 set drop  vec 2 get .
-  [] swap 0 do 0 append loop constant ;
-
-: enum ( start -- next )
-  \ Define sequential constants: 0 enum RED enum GREEN enum BLUE drop
-  dup constant 1+ ;
 
 \ --- Collection Helpers ---
 
@@ -31,59 +32,7 @@
 : skip ( seq n -- seq2 )
   {: seq n :} seq n 0 max seq len slice ;
 
-: zip ( a b -- pairs )
-  \ Pair elements up to the length of the shorter sequence.
-  {: a b | result :}
-  [] to result
-  a len b len min 0 do
-    result [] a i get append b i get append tuple append drop
-  loop
-  result ;
-
-: enumerate ( seq -- pairs )
-  \ Produce (index, value) tuples.
-  {: seq | result :}
-  [] to result
-  seq for
-    [] i append swap append tuple result swap append drop
-  endfor
-  result ;
-
-: flatten ( seq -- list )
-  \ Flatten one level of iterables.
-  {: seq | result :}
-  [] to result
-  seq for result swap extend drop endfor
-  result ;
-
-: unique ( seq -- list )
-  \ Preserve the first occurrence of each value, including unhashable values.
-  {: seq | result :}
-  [] to result
-  seq for
-    dup result swap in? if drop else result swap append drop then
-  endfor
-  result ;
-
-\ --- Higher-Order List Utilities ---
-
-: any? ( seq xt -- flag )
-  {: seq pred :}
-  seq for pred execute if true exit then endfor
-  false ;
-
-: all? ( seq xt -- flag )
-  {: seq pred :}
-  seq for pred execute invert if false exit then endfor
-  true ;
-
-: find ( seq xt -- value found? )
-  {: seq pred :}
-  seq for dup pred execute if true exit then drop endfor
-  none false ;
-
 : sum   ( seq -- total )    0 swap ['] + each ;
-: prod  ( seq -- product )  1 swap ['] * each ;
 
 : println ( x -- )
   \ Print item and a newline, with no trailing space
@@ -125,3 +74,11 @@
 : die ( message -- )
   \ Print to standard error and exit with status 1
   etype ecr 1 (bye) ;
+
+\ --- Shell shortcuts ---
+: sh ( cmd$ -- )
+  \ Execute shell command and discard exit code
+  system drop ;
+: sh? ( cmd$ -- ok? )
+  \ Execute shell command and push True if exit code is 0
+  system 0== ;

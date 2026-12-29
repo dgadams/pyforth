@@ -4,13 +4,29 @@
       "description": "Move the top item below the next two",
       "effect": "a b c -- c a b"
     },
-    "all?": {
-      "description": "Test whether every item satisfies a predicate",
-      "effect": "seq xt -- flag"
+    "0!=": {
+      "description": "True if n is not zero",
+      "effect": " n -- flag "
     },
-    "any?": {
-      "description": "Test whether any item satisfies a predicate",
-      "effect": "seq xt -- flag"
+    "0==": {
+      "description": "True if n equals zero",
+      "effect": " n -- flag "
+    },
+    "1+": {
+      "description": "Add one",
+      "effect": " n -- n+1 "
+    },
+    "1-": {
+      "description": "Subtract one",
+      "effect": " n -- n-1 "
+    },
+    "2drop": {
+      "description": "Discard top pair of items",
+      "effect": " a b -- "
+    },
+    "2dup": {
+      "description": "Duplicate top pair of items",
+      "effect": " a b -- a b a b "
     },
     "append-line": {
       "description": "Append a value and a newline to a text file",
@@ -20,10 +36,6 @@
       "description": "Return script arguments as a list, excluding the program name",
       "effect": "-- list"
     },
-    "array": {
-      "description": "Define a zero-filled list of n items",
-      "effect": "n \"name\" --"
-    },
     "date": {
       "description": "Return the local date as YYYY-MM-DD",
       "effect": "-- s"
@@ -32,28 +44,12 @@
       "description": "Print a message to standard error and exit with status 1",
       "effect": "message --"
     },
-    "enum": {
-      "description": "Define a constant with the current value and return the next value",
-      "effect": "start -- next"
-    },
-    "enumerate": {
-      "description": "Return index/value tuples",
-      "effect": "seq -- pairs"
-    },
-    "find": {
-      "description": "Return the first matching value and a success flag",
-      "effect": "seq xt -- value found?"
-    },
     "first": {
       "description": "Get the first element of a sequence",
       "effect": "seq -- x"
     },
-    "flatten": {
-      "description": "Flatten one level of iterables into a list",
-      "effect": "seq -- list"
-    },
     "getenv-or": {
-      "description": "Read an environment variable, using a default if empty or unset",
+      "description": "Use the default when an environment variable is unset or empty",
       "effect": "name default -- value"
     },
     "last": {
@@ -64,6 +60,10 @@
       "description": "Split a string at line boundaries",
       "effect": "str -- list"
     },
+    "nip": {
+      "description": "Drop second item",
+      "effect": " a b -- b "
+    },
     "phi": {
       "description": "Golden ratio constant",
       "effect": "-- x"
@@ -72,13 +72,17 @@
       "description": "Print a value followed by a newline",
       "effect": "x --"
     },
-    "prod": {
-      "description": "Multiply the numbers in a list",
-      "effect": "list -- product"
-    },
     "read-lines": {
       "description": "Read a text file into a list of lines",
       "effect": "path -- list"
+    },
+    "sh": {
+      "description": "Run a shell command and discard its exit code",
+      "effect": "cmd$ --"
+    },
+    "sh?": {
+      "description": "Run a shell command and return true for exit code zero",
+      "effect": "cmd$ -- ok?"
     },
     "skip": {
       "description": "Skip the first n elements",
@@ -96,13 +100,9 @@
       "description": "Return the local time as HH:MM:SS",
       "effect": "-- s"
     },
-    "unique": {
-      "description": "Remove duplicates while preserving order",
-      "effect": "seq -- list"
-    },
-    "zip": {
-      "description": "Pair elements from two sequences",
-      "effect": "a b -- pairs"
+    "tuck": {
+      "description": "Copy top item below second item",
+      "effect": " a b -- b a b "
     }
   },
   "return_effects": {

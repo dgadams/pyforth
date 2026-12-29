@@ -52,7 +52,6 @@ abort|' abort catch
 abort"|: check 0== abort" zero" ; 1 check
 abs|-7 abs
 accept|accept
-acos|1 acos
 again|: count 0 begin 1 + dup 3 == if exit then again ; count
 and|true false and
 append|[] 42 append
@@ -61,11 +60,7 @@ append-line|"hello" "pyforth-example.tmp" append-line
 arg|0 arg
 argc|argc
 args|args
-array|5 array v~NL~v 42 2 set drop~NL~v 2 get .
-asin|0 asin
 assert|2 3 + 5 == assert
-atan|0 atan
-atan2|1 1 atan2
 base|base @
 base-to|s" FF" 16 base-to
 begin|0 begin 1 + dup 3 == until
@@ -99,13 +94,11 @@ endcase|: kind case 1 of 10 endof 20 endcase ; 1 kind
 endif|true if 7 endif
 endof|: kind case 1 of 10 endof 20 endcase ; 1 kind
 ends-with?|"hello" "lo" ends-with?
-enum|0 enum RED enum GREEN drop RED GREEN
 epoch|epoch
 etype|"hello" etype
 evaluate|s" 2 3 +" evaluate
 execute|2 3 ' + execute
 exit|: positive dup 0 < if drop 0 exit then ; -3 positive
-exp|0 exp
 file-exists?|"stdlib.fs" file-exists?
 filter|: big 2 > ; [] 1 append 3 append ' big filter
 float|"2.5" float
@@ -116,7 +109,6 @@ getenv|"PATH" getenv
 getenv-or|"PYFORTH_EXAMPLE" "default" getenv-or
 help|help dup
 hex|hex 255 decimal
-hypot|3 4 hypot
 i|3 0 do i . loop
 if|true if 7 else 8 then
 in?|"abc" "b" in?
@@ -124,7 +116,6 @@ include|"stdlib.fs" include
 int|"42" int
 invert|true invert
 is|defer op ' dup is op 4 op
-isqrt|81 isqrt
 j|2 0 do 3 0 do j . loop loop
 join|[] "a" append "b" append "-" join
 key|key
@@ -133,7 +124,6 @@ leave|5 0 do i 3 == if leave then i . loop
 len|"abc" len
 lines|s" one\ntwo" lines
 ln|1 ln
-log10|100 log10
 loop|3 0 do i . loop
 lower|"HELLO" lower
 lshift|1 3 lshift
@@ -157,7 +147,6 @@ page|page
 path-join|"/tmp" "notes.txt" path-join
 pi|pi
 println|42 println
-prod|[] 2 append 3 append prod
 py-call|3 4 2 "math.hypot" py-call
 py-eval|"2 + 3" py-eval
 py:|py:~NL~answer = 42~NL~;py
@@ -182,6 +171,8 @@ s"|s" one\ntwo"
 see|: twice 2 * ; see twice
 set|{} 42 "answer" set
 setenv|"hello" "PYFORTH_EXAMPLE" setenv
+sh|"echo hello" sh
+sh?|"echo hello" sh?
 sh>|"echo hello" sh>
 sin|0 sin
 slice|"abcdef" 1 4 slice
@@ -249,13 +240,6 @@ first|3 0 range first
 last|3 0 range last
 take|3 0 range 2 take
 skip|3 0 range 2 skip
-zip|3 0 range "abc" zip
-enumerate|"abc" enumerate
-flatten|[] [] 1 append append [] 2 append append flatten
-unique|[] 1 append 1 append 2 append unique
-any?|3 0 range :noname 0 > ; any?
-all?|3 0 range :noname 0 < ; all?
-find|3 0 range :noname 0 > ; find
 range-step|1 20 2 range-step
 -rot|1 2 3 -rot
 2swap|1 2 3 4 2swap

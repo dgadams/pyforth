@@ -23,8 +23,8 @@
         "heading": "Startup and the prompt",
         "description": "The interpreter loads pyforth.conf beside pyforth.py, then ~/.config/pyforth.conf if present. The bundled configuration loads stdlib.fs and compatibility aliases. Load extras.fs separately for optional helpers. Ctrl+C cancels unfinished input.",
         "code": [
-          "help zip",
-          "see enumerate",
+          "help append",
+          "see first",
           "words-like range",
           "bye"
         ]
@@ -106,6 +106,7 @@
         "heading": "Pair and visit values",
         "description": "ZIP pairs elements up to the shorter sequence. Each pair is a tuple. FOR pushes each pair, and FORMAT expands the tuple into the fields.",
         "code": [
+          "\"extras.fs\" require",
           "\"abc\" 4 1 range zip",
           "for \"{} -> {}\" format println endfor"
         ]

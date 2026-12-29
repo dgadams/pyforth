@@ -127,16 +127,8 @@ WORD_INFO = {
                    ('stack',),  _stack(2, (0, 1, 0))),
     'rot':        ('( a b c -- b c a ) Rotate top three items',
                    ('stack',),  _stack(3, (1, 2, 0))),
-    'nip':        ('( a b -- b ) Drop second item',
-                   ('stack',),  _stack(2, (1,))),
-    'tuck':       ('( a b -- b a b ) Copy top item below second item',
-                   ('stack',),  _stack(2, (1, 0, 1))),
-    '2dup':       ('( a b -- a b a b ) Duplicate top pair of items',
-                   ('stack',),  _stack(2, (0, 1, 0, 1))),
     '2swap':      ('( a b c d -- c d a b ) Exchange the top two pairs',
                    ('stack',),  _stack(4, (2, 3, 0, 1))),
-    '2drop':      ('( a b -- ) Discard top pair of items',
-                   ('stack',),  _stack(2, ())),
     '?dup':       ('( x -- x x | 0 ) Duplicate only if true',
                    (),          lambda vm: vm._qdup),
     'clear':      ('( ... -- ) Empty the data stack',
@@ -179,10 +171,6 @@ WORD_INFO = {
                    (),          _op(1, abs)),
     'negate':     ('( n -- -n ) Change sign',
                    (),          _op(1, operator.neg)),
-    '1+':         ('( n -- n+1 ) Add one',
-                   (),          _op(1, lambda x: x + 1)),
-    '1-':         ('( n -- n-1 ) Subtract one',
-                   (),          _op(1, lambda x: x - 1)),
     'min':        ('( a b -- min ) Smaller of two items',
                    (),          _op(2, min)),
     'max':        ('( a b -- max ) Larger of two items',
@@ -201,10 +189,6 @@ WORD_INFO = {
                    (),          _op(2, operator.gt)),
     '>=':         ('( a b -- f ) Greater or equal',
                    (),          _op(2, operator.ge)),
-    '0==':        ('( n -- flag ) True if n equals zero',
-                   (),          _op(1, lambda x: x == 0)),
-    '0!=':        ('( n -- flag ) True if n is not zero',
-                   (),          _op(1, lambda x: x != 0)),
     'and':        ('( a b -- f ) Logical and',
                    (),          _op(2, lambda a, b: bool(a and b))),
     'or':         ('( a b -- f ) Logical or',
@@ -243,32 +227,14 @@ WORD_INFO = {
                    (),          _op(1, round)),
     'sqrt':       ('( x -- r ) Square root',
                    (),          _op(1, math.sqrt)),
-    'isqrt':      ('( n -- r ) Integer square root, rounded down; n must '
-                   'be nonnegative',
-                   (),          _op(1, math.isqrt)),
     'sin':        ('( rad -- r ) Sine',
                    (),          _op(1, math.sin)),
     'cos':        ('( rad -- r ) Cosine',
                    (),          _op(1, math.cos)),
     'tan':        ('( rad -- r ) Tangent',
                    (),          _op(1, math.tan)),
-    'asin':       ('( x -- rad ) Arc sine',
-                   (),          _op(1, math.asin)),
-    'acos':       ('( x -- rad ) Arc cosine',
-                   (),          _op(1, math.acos)),
-    'atan':       ('( x -- rad ) Arc tangent',
-                   (),          _op(1, math.atan)),
-    'atan2':      ('( y x -- rad ) Angle of the point (x, y) in radians',
-                   (),          _op(2, math.atan2)),
-    'hypot':      ('( x y -- r ) Euclidean length of a two-dimensional '
-                   'vector',
-                   (),          _op(2, math.hypot)),
     'ln':         ('( x -- r ) Natural log',
                    (),          _op(1, math.log)),
-    'log10':      ('( x -- r ) Base 10 log',
-                   (),          _op(1, math.log10)),
-    'exp':        ('( x -- r ) e to the power x',
-                   (),          _op(1, math.exp)),
     'pi':         ('( -- x ) Pi',
                    (),          lambda vm: lambda: vm.push(math.pi)),
     'e':          ("( -- x ) Euler's number",
@@ -656,13 +622,6 @@ WORD_INFO = {
     'py-eval':    ('( expr -- val ) Evaluate Python expression string',
                    (),          lambda vm: vm._py_eval),
 }
-
-# These synonyms work even without pyforth.conf. Reuse the original help
-# and category entries here, and bind the same callable in Forth.__init__.
-BUILTIN_ALIASES = {'push': 'append', 'q': 'bye', 'quit': 'bye'}
-WORD_INFO.update({
-    alias: WORD_INFO[target] for alias, target in BUILTIN_ALIASES.items()
-})
 
 DOCS = {name: info[0] for name, info in WORD_INFO.items()}
 WORD_GROUPS = {
@@ -1206,10 +1165,8 @@ class Forth(Terminal):
         self.words = {
             name: _Word(name, bind(self), kind='builtin')
             for name, (_, _, bind) in WORD_INFO.items()
-            if bind is not None and name not in BUILTIN_ALIASES
+            if bind is not None
         }
-        for alias, target in BUILTIN_ALIASES.items():
-            self._synonym(alias, target)
 
     # ------------------------------------------------------------------
     # Parser
@@ -1285,30 +1242,46 @@ class Forth(Terminal):
             self.py_lines = None
             exec(compile(source, '<py:>', 'exec'), self._py_namespace())
 
+    def _token_name(self, raw):
+        name = raw.lower()
+        return self.syntax_aliases.get(name, name)
+
+    @staticmethod
+    def _operand_count(tok, word):
+        """Names parsed from a body, excluding names supplied by callers."""
+        if getattr(word, 'defines', False):
+            return 0
+        return PARSE_SKIP.get(tok, getattr(word, 'names', 0))
+
     def _structure(self, tokens, start=0):
         """Skip parsed names so HELP IF cannot open a conditional."""
         i = start
         while i < len(tokens):
-            tok = tokens[i].lower()
-            tok = self.syntax_aliases.get(tok, tok)
-            yield i, tok
+            tok = self._token_name(tokens[i])
             word = getattr(tokens[i], 'word', None) or self.words.get(tok)
-            # Defining words may take their name from the caller instead.
-            names = (0 if getattr(word, 'defines', False)
-                     else getattr(word, 'names', 0))
-            i += 1 + PARSE_SKIP.get(tok, names)
+            yield i, tok, word
+            i += 1 + self._operand_count(tok, word)
 
     def _open_block_depth(self, tokens):
         """Return nesting depth of unclosed IF/DO/BEGIN/CASE blocks."""
         stack = []
         in_colon = self.compiling
-        for _, t in self._structure(tokens):
+        # A new THEN alias can close a block later on the same line.
+        closers = set()
+        for i, t, word in self._structure(tokens):
             if in_colon:
                 if t == ';':
                     in_colon = False
                 continue
             if t in (':', ':noname'):
                 in_colon = True
+            elif (getattr(word, 'name', None) == 'synonym'
+                  and i + 2 < len(tokens)
+                  and (self._token_name(tokens[i + 2]) == 'then'
+                       or tokens[i + 2].lower() in closers)):
+                closers.add(tokens[i + 1].lower())
+            elif t in closers and stack and 'then' in stack[-1]:
+                stack.pop()
             elif t in BLOCK_OPENERS:
                 stack.append(BLOCK_OPENERS[t])
             elif t in BLOCK_CLOSERS and stack and t in stack[-1]:
@@ -1335,7 +1308,8 @@ class Forth(Terminal):
 
     def _word_defined(self, name):
         name = name.lower()
-        return name in CONSTANTS or name in self._all_word_names()
+        return (name in CONSTANTS or name in self.words or name in self.control
+                or name in SYNTAX or name in self.syntax_aliases)
 
     def _defined_token(self, tok, tokens, i):
         if i >= len(tokens):
@@ -1352,12 +1326,10 @@ class Forth(Terminal):
         Bind known calls immediately so redefinitions cannot change them.
         Leave forward references as strings for lookup when the word runs.
         """
-        tok = raw.lower()
+        tok = self._token_name(raw)
         if self.current_word is None:
-            self.current_word = tok
+            self.current_word = raw.lower()
             self.local_names = set()
-        elif tok in self.syntax_aliases:
-            return self._compile(self.syntax_aliases[tok], tokens, i)
         elif tok in ('[defined]', '[undefined]'):
             flag = self._defined_token(tok, tokens, i)
             self.current_def.append(self._literal(f"{raw} {tokens[i]}", flag))
@@ -1411,7 +1383,7 @@ class Forth(Terminal):
             self.current_def.append(self._literal(f"{raw} {tokens[i]}", word))
             i += 1
         else:
-            item = raw
+            item = self.syntax_aliases.get(raw.lower(), raw)
             # Freeze literals now so later BASE changes do not alter them.
             # Bind known words now; unknown names are looked up when run.
             if tok in self.control or tok in SYNTAX:
@@ -1420,12 +1392,11 @@ class Forth(Terminal):
                 word = self.words[tok]
                 item = _Ref(raw, word)
                 # Arguments such as HELP CHAR are names, not instructions.
-                if not getattr(word, 'defines', False):
-                    count = getattr(word, 'names', 0)
-                    if count and i + count <= len(tokens):
-                        self.current_def.append(item)
-                        self.current_def.extend(tokens[i:i + count])
-                        return i + count
+                count = self._operand_count(tok, word)
+                if count and i + count <= len(tokens):
+                    self.current_def.append(item)
+                    self.current_def.extend(tokens[i:i + count])
+                    return i + count
             else:
                 try:
                     item = self._literal(raw, self.parse_literal(raw))
@@ -1446,6 +1417,9 @@ class Forth(Terminal):
         bar = names.index('|') if '|' in names else len(names)
         args, spare = names[:bar], names[bar + 1:]
         for name in args + spare:
+            if name in self.local_names:
+                raise SyntaxError(f"Duplicate local name: {name}")
+            self.local_names.add(name)
             if (name in self.control or name in SYNTAX
                     or name in self.syntax_aliases):
                 raise SyntaxError(f"Invalid local name: {name}")
@@ -1457,7 +1431,6 @@ class Forth(Terminal):
 
         source = ' '.join(['{:', *tokens[i:end], ':}'])
         self.current_def.append(_Ref(source, bind))
-        self.local_names.update(args + spare)
         return end + 1
 
     def _link_blocks(self, body, start=None):
@@ -1468,8 +1441,7 @@ class Forth(Terminal):
         """
         blocks = []
         defines = False
-        for i, tok in self._structure(body, start or 0):
-            word = getattr(body[i], 'word', None) or self.words.get(tok)
+        for i, tok, word in self._structure(body, start or 0):
             defines |= getattr(word, 'defines', False)
             if tok in BLOCK_OPENERS:
                 body[i] = _Block(body[i])
@@ -1550,8 +1522,7 @@ class Forth(Terminal):
         i = 0
         while i < len(tokens):
             raw = tokens[i]
-            tok = raw.lower()
-            tok = self.syntax_aliases.get(tok, tok)
+            tok = self._token_name(raw)
             i += 1
             if self.compiling:
                 i = self._compile(raw, tokens, i)
@@ -1918,7 +1889,7 @@ class Forth(Terminal):
             self._out(f"variable {name} ( value: {word.cell.value!r} ) ")
         elif word and word.kind == 'marker':
             self._out(f"marker {name} ")
-        elif name in self._all_word_names():
+        elif self._word_defined(name):
             self._out(f"<built-in word: {original}> ")
         else:
             raise NameError(f"Undefined word: {name}")
@@ -1980,6 +1951,8 @@ class Forth(Terminal):
         except Exception as err:
             # Preserve the stack lists exposed to Python.
             # Mutable values and other side effects are not rolled back.
+            if self.compiling:
+                self._cancel_input()
             self.stack[:] = stack
             self.rstack[:] = rstack
             self.push(getattr(err, 'code', str(err)))
@@ -2073,7 +2046,7 @@ class Forth(Terminal):
     def _synonym(self, new, old):
         target = self.syntax_aliases.get(old, old)
         if target == 'then':
-            if new in self._all_word_names() or new in CONSTANTS:
+            if self._word_defined(new):
                 raise SyntaxError(f"Cannot redefine: {new}")
             self.syntax_aliases[new] = target
             return

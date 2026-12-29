@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- Start with 249 names. Keep `phi`, `time` and `date` in the standard library
+  and define all nine aliases in the bundled configuration.
+- Include `sh` and `sh?` alongside `append-line` and `getenv-or` in the standard
+  library. Remove the Unix shortcuts `ls` and `pwd`.
+- Implement eight stack and arithmetic words in Forth. Move 18 helpers to
+  [extras.fs](docs/migration.md#optional-vocabulary).
+- Recognize inline aliases for `then`, reject duplicate locals and recover
+  from compilation errors caught during `evaluate`.
+
 ## 0.16.0
 
 - Store source, behavior and storage together per definition. Preserve old

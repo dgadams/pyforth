@@ -1,0 +1,18 @@
+acos|1 acos
+array|5 array v~NL~v 42 2 set drop~NL~v 2 get .
+asin|0 asin
+atan|0 atan
+atan2|1 1 atan2
+enum|0 enum RED enum GREEN drop RED GREEN
+exp|0 exp
+hypot|3 4 hypot
+isqrt|81 isqrt
+log10|100 log10
+prod|[] 2 append 3 append prod
+zip|3 0 range "abc" zip
+enumerate|"abc" enumerate
+flatten|[] [] 1 append append [] 2 append append flatten
+unique|[] 1 append 1 append 2 append unique
+any?|3 0 range :noname 0 > ; any?
+all?|3 0 range :noname 0 < ; all?
+find|3 0 range :noname 0 > ; find

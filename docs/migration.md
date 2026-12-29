@@ -1,5 +1,48 @@
 # Upgrading PyForth
 
+## Vocabulary changes
+
+Keep `pyforth.conf` and `stdlib.fs` beside the interpreter for normal startup.
+The library now defines `1+`, `1-`, `0==`, `0!=`, `nip`, `tuck`, `2dup` and
+`2drop` in Forth. It still provides `phi`, `time` and `date`. Standalone
+scripts can load `"stdlib.fs" require` explicitly. Use `append` and `bye`
+without the configuration file.
+
+The standard library now includes `sh` and `sh?`. Both run a shell command.
+Use `sh` to discard the exit code or `sh?` to get a flag that is true on
+success. The Unix shortcuts `ls` and `pwd` have been removed. Use
+`"ls -lh" sh` and `"pwd" sh` on Unix.
+
+The standard library also provides `append-line` to append text with a
+newline and `getenv-or` to supply a default for an empty or missing
+environment variable.
+
+### Optional vocabulary
+
+Eighteen previously available names now require `extras.fs`. Load it once
+after the standard library. In a script, relative paths resolve from the
+file containing the `require`.
+
+~~~forth
+"extras.fs" require
+3 4 hypot . cr
+"abc" 4 1 range zip . cr
+~~~
+
+| Words moved | Purpose |
+| --- | --- |
+| `asin`, `acos`, `atan`, `atan2` | Inverse trigonometry in radians. Use `y x atan2`. |
+| `hypot`, `isqrt`, `exp`, `log10` | Two-dimensional length, integer square root, exponential and base-ten logarithm |
+| `array`, `enum` | Define zero-filled lists and sequential constants |
+| `zip`, `enumerate` | Pair elements or attach zero-based indices |
+| `flatten`, `unique` | Flatten one level or keep first occurrences |
+| `any?`, `all?`, `find` | Apply a predicate. `find` returns a value and flag, or `none false`. |
+| `prod` | Multiply a sequence, starting at one |
+
+See the [tested examples](content/extras-examples.txt) for each moved word.
+Each line gives the word and its example separated by `|`. Replace `~NL~`
+with a newline.
+
 ## Moving to 0.16
 
 `first` and `last` remain in `stdlib.fs`. The standalone interpreter now
@@ -29,7 +72,7 @@ and truncates the file. It rejects `r/o` before opening the path.
 ## Moving from 0.14
 
 Use `==` and `!=` for comparisons and `0==` and `0!=` to test against zero.
-The library adds `-rot`. The standalone script includes `q`
+The library adds `-rot`. The configuration includes `q`
 and `quit` as aliases for `bye`.
 
 `push` is an alias for `append`. It adds an item to the end of a list
@@ -40,17 +83,19 @@ returns that item. Use `dup` to keep the modified list.
 [] 10 push 20 push dup -1 pop .s   \ leaves [10] and 20
 ~~~
 
-The following spellings come from `pyforth.conf`. Use the core spelling
+The following spellings come from `pyforth.conf`. Use the replacement
 when distributing a script with only `pyforth.py`.
 
-| Configured alias | Core spelling |
+| Configured alias | Standalone replacement |
 | --- | --- |
 | `endif` | `then` |
 | `break` | `leave` |
 | `??` | `.s` |
-| `0=` | `0==` |
-| `0<>` | `0!=` |
+| `0=` | `0 ==` |
+| `0<>` | `0 !=` |
 | `keys` | `list` |
+| `push` | `append` |
+| `q`, `quit` | `bye` |
 
 Use `read-lines` for a list of lines or `read-file` (formerly `slurp-file`)
 for the entire text. The library includes `phi`, `time` and `date`.
@@ -64,7 +109,7 @@ Replace `?do`, `[char]` and `has-key?` with `do`, `char` and `in?`.
 To restore optional helpers, run `"extras.fs" require` from the project
 directory or put it after the library load in the bundled configuration.
 It also provides `sq`, `cube`, `even?`, `odd?`, `deg>rad`, `rad>deg`,
-`empty?`, `rest`, `sh`, `sh?`, and the Unix shell shortcuts `ls` and `pwd`.
+`empty?` and `rest`.
 
 Definitions now check control structures at `;`. Redefining a variable,
 value or deferred word creates fresh storage. Previously compiled calls

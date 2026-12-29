@@ -34,6 +34,16 @@ with just `pyforth.py`, using its built-in words. For additional helpers,
 keep `extras.fs` alongside the library and run `"extras.fs" require` from
 the project directory.
 
+| Startup | Names available |
+| --- | ---: |
+| Standalone `pyforth.py` | 214 |
+| With the bundled library and nine aliases | 249 |
+| With `extras.fs` loaded too | 281 |
+
+The default library includes `phi`, `time` and `date`. For specialized math
+and collection helpers such as `hypot` and `zip`, see the
+[optional vocabulary](docs/migration.md#optional-vocabulary).
+
 Run only trusted scripts and configuration files. PyForth can execute
 Python code and shell commands with your account’s permissions.
 
@@ -66,7 +76,7 @@ At the interactive prompt, enter
 ~~~
 
 Use `.s` to inspect the stack and `help dup` to look up a word.
-Type `bye`, `q` or `quit` to exit.
+Type `bye` to exit. The bundled configuration also accepts `q` and `quit`.
 
 Run an expression or a script from the terminal
 
