@@ -378,5 +378,61 @@
       "py-eval"
     ],
     "notes": []
+  },
+  {
+    "title": "PFSH only / Files and directories",
+    "description": "These words extend the shared file vocabulary. CWD returns a string in both interpreters. PWD prints it in PFSH. CD changes the current process directory.",
+    "example": "\".\" pushd dirs . cr popd",
+    "words": [
+      "cd",
+      "pwd",
+      "glob",
+      "which",
+      "pushd",
+      "popd",
+      "dirs"
+    ],
+    "notes": []
+  },
+  {
+    "title": "PFSH only / Session and commands",
+    "description": "Use a list of strings for one command and a list of such lists for a pipeline. These examples use POSIX executables. In both interpreters, SYSTEM and SH> take a command string.",
+    "example": "env \"PATH\" in? . cr",
+    "words": [
+      "env",
+      "history",
+      "prompt",
+      "run",
+      "capture",
+      "pipe",
+      "pipe>"
+    ],
+    "notes": []
+  },
+  {
+    "title": "PFSH only / Managing jobs",
+    "description": "On POSIX, a job number identifies one managed process group. PID identifies PFSH itself. Use the job number with FG, BG, WAIT and SIGNAL.",
+    "example": "jobs",
+    "words": [
+      "pid",
+      "spawn",
+      "pipe&",
+      "jobs",
+      "$!",
+      "wait"
+    ],
+    "notes": []
+  },
+  {
+    "title": "PFSH only / Foreground and signals",
+    "description": "These POSIX words take a session job number. The examples start their own jobs. A finished job leaves the table when FG or WAIT collects its status.",
+    "example": "help signal",
+    "words": [
+      "fg",
+      "bg",
+      "signal",
+      "kill"
+    ],
+    "notes": []
   }
 ]

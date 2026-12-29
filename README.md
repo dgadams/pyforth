@@ -1,4 +1,4 @@
-# PyForth 1.0.0
+# PyForth 1.1.0
 
 PyForth is a Forth-inspired interpreter written in Python. It runs interactively
 or executes `.fs` scripts. It uses Python objects on the data stack and does
@@ -6,6 +6,22 @@ not aim for full ANS Forth or Gforth compatibility.
 
 [Reference manual](docs/pyforth-reference.pdf) · [Examples](examples/examples.fs) ·
 [Migration notes](docs/migration.md) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
+
+## Choose PyForth or PFSH
+
+| Command | Prompt | Default vocabulary |
+| --- | --- | --- |
+| `python3 pyforth.py` | `=>` | 257 names |
+| `python3 pfsh.py` | `pfsh>` | All 257 PyForth names plus 24 shell words |
+| `python3 pyforth.py --shell` | `pfsh>` | The same PFSH session, for existing scripts |
+
+Both programs run Forth. Choose PFSH for interactive `$ ` command lines,
+directory changes, argument lists, native pipelines and job control. Plain
+PyForth can already run a shell command from a string and capture output.
+
+[Complete vocabulary by program and source file](docs/vocabulary.md) ·
+[Shell walkthrough](#optional-shell-mode) ·
+[Upgrade instructions](docs/migration.md)
 
 ## Quick start
 
@@ -35,16 +51,17 @@ before starting a session.
 ~~~sh
 python3 pyforth.py --version
 python3 pyforth.py --script examples/examples.fs
-python3 pyforth.py --shell
+python3 pfsh.py
 ~~~
 
-The version command should print `pyforth 1.0.0`. The example script prints
+The version command should print `pyforth 1.1.0`. The example script prints
 two hexadecimal conversions and the number vocabulary, then exits with
 status zero. At the `pfsh>` prompt, type `bye` to exit. For the regular
-Forth prompt, omit `--shell`.
+Forth prompt, run `python3 pyforth.py`.
 
 
 Keep `pyforth.py`, `pyforth.conf` and `stdlib.fs` together in a directory.
+For PFSH, add the matching `pfsh.py` and `shell.fs`.
 The configuration loads the bundled library. The interpreter can also run
 with just `pyforth.py`, using its built-in words. For additional helpers,
 keep `extras.fs` alongside the library and run `"extras.fs" require` from
@@ -55,7 +72,8 @@ the project directory.
 | Standalone `pyforth.py` | 222 |
 | With the bundled library and six aliases | 257 |
 | With `extras.fs` loaded too | 289 |
-| Default configuration with `--shell` | 281 |
+| PFSH with the bundled configuration | 281 |
+| PFSH with `extras.fs` loaded too | 313 |
 
 Run only trusted scripts and configuration files. PyForth can execute
 Python code and shell commands with your account’s permissions.
@@ -80,9 +98,63 @@ or newer. Windows runs natively without WSL.
 
 ## Optional shell mode
 
-Keep `shell.fs` next to `pyforth.py`. Start a session with
-`python3 pyforth.py --shell`. At the `pfsh>` prompt, enter these lines
-without typing the prompt itself.
+Keep `pfsh.py`, `pyforth.py` and `shell.fs` together. Start PFSH with
+`./pfsh.py` or `python3 pfsh.py`. The compatibility command
+`python3 pyforth.py --shell` runs the same class and startup files.
+
+### Which words can I use?
+
+The table lists **all 24 PFSH additions** alongside related words you can
+use in either program. Counts assume the supplied configuration and no
+personal definitions. The [complete vocabulary](docs/vocabulary.md) lists
+every word with its stack effect, purpose and manual page.
+
+| Task | Both PyForth and PFSH | Additional words in PFSH |
+| --- | --- | --- |
+| Work with files and directories | `cwd` `path-join` `file-size` `file-exists?` `dir-exists?` | `cd` `pwd` `glob` `pushd` `popd` `dirs` |
+| Inspect programs and environment | `getenv` `getenv-or` `setenv` `unsetenv` | `which` `env` `pid` |
+| Run commands or capture output | `system` `sh` `sh?` `sh>` `$?` | `run` `capture` `pipe` `pipe>` |
+| Manage the session | `words` `help` `see` `bye` `q` `quit` | `prompt` `history` |
+| Manage background jobs on POSIX | No job-control words | `spawn` `pipe&` `jobs` `$!` `wait` `fg` `bg` `signal` `kill` |
+
+In both programs, `words` shows everything currently defined. Try these
+lines at either prompt. The first flag is true in both. The second is
+true only in PFSH with the supplied configuration.
+
+~~~forth
+[defined] cwd . cr
+[defined] cd . cr
+cwd type cr
+"echo hello" sh> type cr
+$? . cr
+~~~
+
+In PFSH, use `words-in shell` to see just the 24 additions. `help`
+explains a word's stack effect. `see` shows how a Forth word is defined.
+
+~~~forth
+words-in shell
+help capture
+see run
+~~~
+
+**Choosing a command form.** These examples use POSIX programs.
+
+| Input | Available in | Result |
+| --- | --- | --- |
+| `"echo hello" system` | Both | Prints hello and leaves the exit status. |
+| `"echo hello" sh` | Both with stdlib.fs | Prints hello and discards the status. |
+| `"echo hello" sh?` | Both with stdlib.fs | Prints hello and leaves a success flag. |
+| `"echo hello" sh>` | Both | Leaves the text without trailing newlines. Read `$?` for status. |
+| `$ echo hello` | PFSH | Prints hello and leaves the stack unchanged. |
+| `[] "echo" append "hello" append capture` | PFSH | Leaves text including the newline, then status. |
+
+The `$ ` prefix is input syntax. The word `$?` and hexadecimal literals
+such as `$FF` work in both programs. The job number `$!` belongs to PFSH.
+
+### First shell session
+
+At the `pfsh>` prompt, enter these lines without the prompt itself.
 
 ~~~forth
 $ echo hello
@@ -116,8 +188,11 @@ changes only the child shell. Use `system` or `sh>` inside Forth definitions.
 The prefix is inactive inside definitions, unfinished blocks and Python
 blocks. Hex numbers such as `$FF` still work.
 
-The normal configuration files load first. With `--shell`, PyForth then
-loads the bundled `shell.fs` and, if present, `~/.config/pyforth/shell.fs`.
+The normal configuration files load first. PFSH then registers the shell
+primitives, loads the pure Forth definitions in `shell.fs` and reads
+`~/.config/pyforth/shell.fs` if present. Keep shell-specific definitions
+in that personal file. Loading `shell.fs` alone in plain PyForth cannot
+supply the operating-system primitives.
 For example, add `: home "~" cd ;` to the personal file. Only load trusted
 source. Shell commands run with your account's permissions.
 
@@ -130,7 +205,7 @@ python3 pyforth.py --shell --no-repl -e '$ echo hello' -e '$? . cr'
 
 ### Background jobs and signals in 0.21.0
 
-Run `python3 pyforth.py --shell` on Linux or macOS. Leave a space before
+Run `python3 pfsh.py` on Linux or macOS. Leave a space before
 the final `&` to start a managed shell command. PyForth prints its job
 number in brackets and its process group ID. The job number is local to
 this session. Use that number with the job words.
@@ -184,7 +259,7 @@ foreground commands still work on Windows.
 
 ### Direct execution and native pipelines in 0.20.0
 
-Start with `python3 pyforth.py --shell`. An **argv** is a list of strings
+Start with `python3 pfsh.py`. An **argv** is a list of strings
 with the executable first, followed by one entry per argument. A pipeline
 is a list of these lists in execution order. The following examples use
 the POSIX programs `printf` and `tr` on Linux or macOS.
@@ -344,7 +419,7 @@ and collection helpers such as `hypot` and `zip`, see the
 | Option | Purpose |
 | --- | --- |
 | `-e EXPR` | Evaluate an expression |
-| `--shell` | Load shell.fs and enable top-level `$ ` commands |
+| `--shell` | Launch PFSH from pyforth.py for compatibility |
 | `--no-repl` | Exit after processing the supplied input |
 | `--script FILE [ARGS...]` | Run one script with the remaining arguments, then exit |
 | `-` | Read Forth source from standard input |
@@ -367,12 +442,33 @@ PyForth loads `pyforth.conf` beside the interpreter, then
 `~/.config/pyforth.conf` if present. On Windows the user configuration is
 in `%USERPROFILE%\.config\pyforth.conf`. Both files contain Forth source and
 are optional. The bundled configuration loads `stdlib.fs`.
-With `--shell`, PyForth then loads `shell.fs` beside the interpreter and
-the optional personal file `~/.config/pyforth/shell.fs`.
+PFSH next loads its primitives, `shell.fs` beside `pfsh.py` and the optional
+personal file `~/.config/pyforth/shell.fs`. Put commands common to both
+programs in `~/.config/pyforth.conf`.
+
+## Using the interpreters from Python
+
+`pfsh.Shell` subclasses `pyforth.Forth`. Both constructors skip startup
+configuration by default. `Shell()` still installs its native words and
+loads the bundled `shell.fs`. Use `startup=True` for the CLI configuration
+including personal startup files.
+
+~~~python
+from pyforth import Forth
+from pfsh import Shell
+
+forth = Forth()
+shell = Shell()
+forth.feed_line("6 7 *")
+shell.feed_line('"*.fs" glob')
+print(forth.stack, shell.stack)
+~~~
 
 ## Testing
 
-Run `python3 pyforth.py --test` for the full suite.
+Run `python3 pyforth.py --test` or `python3 pfsh.py --test` for the full suite.
+Use `python3 -m unittest discover -s regression -p test_pfsh.py` to focus
+on the shell, including the compatibility entry point.
 The suite checks the word index and runs reference examples in temporary
 directories. On Linux and macOS it also runs local subprocesses, pipelines
 and a separate pseudo-terminal to test Ctrl+Z, background resume, foreground

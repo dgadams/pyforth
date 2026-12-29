@@ -1,5 +1,23 @@
 # Upgrading PyForth
 
+## Moving to 1.1.0
+
+For ordinary PyForth, keep `pyforth.py`, `pyforth.conf` and `stdlib.fs`.
+For PFSH, also install the matching `pfsh.py` and `shell.fs`. Run
+`python3 pfsh.py` or keep using `python3 pyforth.py --shell`. Existing
+`--shell --script` invocations continue to work.
+
+If you manually added `"shell.fs" require` to a Forth startup file, remove
+it. The pure Forth library now depends on primitives registered by PFSH.
+Move any aliases or startup commands that use shell words to
+`~/.config/pyforth/shell.fs`. Keep shared words in `~/.config/pyforth.conf`.
+Personal files load in the same order as before. History needs no conversion.
+
+For Python integrations use `from pfsh import Shell` and `Shell()` in place
+of setting `Forth.shell_mode` or calling private pipeline helpers. The
+[availability guide](vocabulary.md) lists the 257 shared names and 24
+PFSH additions. In PFSH, run `words-in shell` to see the additions.
+
 ## Moving to 1.0.0
 
 From 0.21.0, replace `pyforth.py`, `pyforth.conf`, `stdlib.fs`, `extras.fs`

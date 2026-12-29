@@ -4,6 +4,7 @@
 """Build the task-based PyForth reference. Requires ReportLab."""
 from pathlib import Path
 import argparse
+import html
 import json
 import re
 import sys
@@ -23,18 +24,18 @@ PRIMER = load_content('primer.json')
 GUIDE_PAGES = load_content('guides.json')
 PREFACE = load_content('preface.json')
 LICENSE = (ROOT / 'LICENSE').read_text(encoding='utf-8').strip().split('\n\n')
-from pyforth import VERSION
+from pyforth import VERSION, DOCS, Forth
+from pfsh import SHELL_DOCS, Shell
 
 def entries():
-    from pyforth import DOCS, Forth
-
-    forth = Forth()
+    forth = Shell()
+    docs = {**DOCS, **SHELL_DOCS}
     forth.load_file(str(ROOT / 'pyforth.conf'))
     words = sorted(forth._all_word_names(), key=lambda word: (word.lower(), word))
     result = []
     for word in words:
         target = forth._resolve(word)
-        help_text = DOCS.get(target, '')
+        help_text = docs.get(target, '')
         effect_match = re.match(r'^\((.*?)\)', help_text)
         effect = effect_match[1].strip() if effect_match else LIBRARY_WORDS['words'].get(target, {}).get('effect')
         if effect is None:
@@ -43,8 +44,8 @@ def entries():
             description = f'Alias for {target}'
         elif word == '{:':
             description = 'Name local values in a definition'
-        elif word in DOCS:
-            description = re.sub(r'^\(.*?--.*?\)\s*', '', DOCS[word]).strip()
+        elif word in docs:
+            description = re.sub(r'^\(.*?--.*?\)\s*', '', docs[word]).strip()
         else:
             description = LIBRARY_WORDS['words'].get(word, {}).get('description')
         if not description:
@@ -318,7 +319,9 @@ def render_guides():
 def render_reference_row(row, y):
     word, descriptions, diagram, return_diagram, inline, code, height = row
     txt(36, y - 11, word, 'Courier-Bold', 11, navy)
-    if word in LIBRARY_WORDS['words']:
+    if word in SHELL_DOCS:
+        txt(116, y - 11, 'PFSH only', 'Helvetica-Bold', 9, teal)
+    elif word in LIBRARY_WORDS['words']:
         txt(116, y - 11, 'stdlib.fs', 'Helvetica-Bold', 9, teal)
     baseline = y - 11
     if inline:
@@ -358,8 +361,8 @@ def build(output):
     txt(44, 560, 'Reference', 'Helvetica', 32, '#ffffff')
     txt(44, 510, f'Version {VERSION}', 'Helvetica-Bold', 16, '#a9d9d7')
     line(44, 471, 568, 471, '#507287')
-    txt(44, 425, 'A task-based reference for the interpreter,', 'Helvetica', 15, '#ffffff')
-    txt(44, 402, 'bundled library and language syntax.', 'Helvetica', 15, '#ffffff')
+    txt(44, 425, 'PyForth and PFSH, the optional Forth shell.', 'Helvetica', 15, '#ffffff')
+    txt(44, 402, '257 shared names and 24 PFSH additions.', 'Helvetica', 15, '#ffffff')
     txt(44, 54, f'{LICENSE[1]}  /  {LICENSE[0]}', 'Helvetica', 10, '#a9d9d7')
     c.linkRect('', 'license', (44, 49, 260, 68), thickness=0)
     txt(44, 81, 'Primer  /  User guide  /  Word reference  /  A-Z index', 'Helvetica', 11, '#a9d9d7')
@@ -386,12 +389,12 @@ def build(output):
     navigation += [('Alphabetical word index', index_start, 'index'),
                    (LICENSE[0], license_page, 'license')]
     # Leave room for the stack diagram legend below the last divider.
-    spacing = min(23, (y - 108) // len(navigation))
+    spacing = min(23, (y - 108) / len(navigation))
     for title, page_number, target in navigation:
-        txt(42, y, title, 'Helvetica-Bold', 11, navy)
+        txt(42, y, title, 'Helvetica-Bold', 10, navy)
         txt(539, y, str(page_number), 'Helvetica', 10, teal)
-        c.linkRect('', target, (36, y - 6, 576, y + 13), relative=0, thickness=0)
-        line(36, y - 9, 576, y - 9)
+        c.linkRect('', target, (36, y - 4, 576, y + 11), relative=0, thickness=0)
+        line(36, y - 5, 576, y - 5)
         y -= spacing
     para(36, 92, 'D = data stack, R = return stack, Ex = example. Blue boxes show inputs, green boxes show outputs. The top of each stack is on the right.', size=10, leading=14, fill=muted)
     end()
@@ -434,14 +437,16 @@ def build(output):
         if offset == 0:
             dest('index', 'Alphabetical word index', 1)
         frame(n, 'Alphabetical word index', 'Lookup' + ('  /  continued' if offset else ''))
-        txt(36, 646, 'Select a word or page number to open its reference page.', 'Helvetica', 11, muted)
+        txt(36, 646, 'PFSH marks shell-only words. All other entries are shared with configured PyForth.', 'Helvetica', 11, muted)
         for k, w in enumerate(words[offset:offset + per]):
             col = k // 37
             row = k % 37
             x = 36 + col * 182
             y = 619 - row * 15
             txt(x, y, w, 'Courier', 9, navy)
-            if w in LIBRARY_WORDS['words']:
+            if w in SHELL_DOCS:
+                txt(x + 92, y, 'PFSH', 'Helvetica-Bold', 8, teal)
+            elif w in LIBRARY_WORDS['words']:
                 txt(x + 92, y, 'stdlib.fs', 'Helvetica-Bold', 8, teal)
             txt(x + 145, y, str(wordpage[w]), 'Helvetica', 9, teal)
             c.linkRect('', f'page{wordpage[w]}', (x, y - 3, x + 170, y + 10), relative=0, thickness=0)
@@ -457,6 +462,49 @@ def build(output):
     end()
     c.save()
 
+def vocabulary_guide():
+    """Show exactly which names each distribution file contributes."""
+    core = Forth()
+    builtin = set(core._all_word_names())
+    core.load_file(ROOT / 'pyforth.conf')
+    common = set(core._all_word_names())
+    core.load_file(ROOT / 'extras.fs')
+    extras = set(core._all_word_names()) - common
+    shell = set(SHELL_DOCS)
+    library = set(LIBRARY_WORDS['words'])
+    aliases = common - builtin - library
+    assert set(data) == common | shell and not common & shell
+    lines = [
+        f'# PyForth and PFSH {VERSION} vocabulary', '',
+        f'With the bundled configuration, **PyForth has {len(common)} names**. '
+        f'**PFSH has {len(common | shell)}**, including every PyForth name. '
+        'Personal configuration can add or replace words.', '',
+        'Run `python3 pfsh.py` or `python3 pyforth.py --shell` for PFSH. '
+        'Use `words-in shell` there to list its additions. '
+        'Use `[defined] cd .` in either interpreter to check the current session.', '',
+        'The [PDF reference](pyforth-reference.pdf) gives stack effects and examples. '
+        'The page numbers below refer to that manual.', '',
+    ]
+    for heading, names in [
+            ('PFSH only', shell),
+            ('Both programs / built into pyforth.py', builtin),
+            ('Both programs / stdlib.fs', library),
+            ('Both programs / pyforth.conf aliases', aliases)]:
+        lines += [f'## {heading} ({len(names)})', '',
+                  '| Word | Stack effect | Meaning | Page |', '|---|---|---|---:|']
+        for word in sorted(names):
+            desc, effect = data[word]
+            effect = effect.replace('|', r'\|')
+            desc = html.escape(desc, quote=False)
+            lines.append(f'| `{word}` | `{effect.strip()}` | {desc} | {wordpage[word]} |')
+        lines.append('')
+    lines += [f'## Optional in either program ({len(extras)})', '',
+              'Run `"extras.fs" require` from the distribution directory. '
+              'These words are absent from both default sessions.', '',
+              ' '.join(f'`{name}`' for name in sorted(extras)), '']
+    return '\n'.join(lines)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path, default=ROOT / 'docs' / 'pyforth-reference.pdf')
@@ -467,11 +515,12 @@ def main():
     if args.update_index or args.check_index:
         index = ROOT / 'docs' / 'word-index.json'
         expected = json.dumps(wordpage, indent=2, sort_keys=True) + '\n'
-        if args.check_index:
-            if not index.exists() or index.read_text() != expected:
-                parser.exit(1, 'Word index is out of date. Run build_reference.py --update-index.\n')
-        else:
-            index.write_text(expected)
+        vocabulary = ROOT / 'docs' / 'vocabulary.md'
+        for path, text in [(index, expected), (vocabulary, vocabulary_guide())]:
+            if args.update_index:
+                path.write_text(text, encoding='utf-8')
+            elif not path.exists() or path.read_text(encoding='utf-8') != text:
+                parser.exit(1, f'{path.name} is stale. Run build_reference.py --update-index.\n')
     else:
         build(args.output)
 if __name__ == '__main__':

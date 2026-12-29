@@ -25,7 +25,6 @@ import math
 import operator
 import os
 import re
-import shlex
 import shutil
 import signal
 import subprocess
@@ -51,7 +50,7 @@ except ImportError:
     termios = tty = None
     import msvcrt
 
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 
 
 # ----------------------------------------------------------------------
@@ -723,58 +722,6 @@ def term_rows_cols():
     return rows, cols
 
 
-def _executables(prefix):
-    """Find each runnable name once, even if PATH repeats a directory."""
-    names = set()
-    for folder in os.get_exec_path():
-        try:
-            with os.scandir(folder or '.') as entries:
-                for entry in entries:
-                    if (entry.name.startswith(prefix)
-                            and entry.name.isprintable()
-                            and entry.is_file()
-                            and os.access(entry.path, os.X_OK)):
-                        names.add(entry.name)
-        except OSError:
-            continue
-    return [shlex.quote(name) + ' ' for name in sorted(names)]
-
-
-def _path_options(text, shell):
-    """Preserve typed directories and leave directory matches open."""
-    quote = text[:1] if text.startswith(('"', "'")) else ''
-    path = text[len(quote):]
-    folder, partial = os.path.split(path)
-    options = []
-    try:
-        with os.scandir(os.path.expanduser(folder or '.')) as entries:
-            for entry in entries:
-                if not entry.name.startswith(partial):
-                    continue
-                if entry.name.startswith('.') and not partial.startswith('.'):
-                    continue
-                name = os.path.join(folder, entry.name)
-                directory = entry.is_dir()
-                if directory:
-                    name += os.sep
-                if not name.isprintable():
-                    continue
-                if shell and not quote:
-                    name = shlex.quote(os.path.expanduser(name))
-                elif quote == "'":
-                    name = shlex.quote(name)
-                else:
-                    if shell:
-                        name = re.sub(r'([\\"$`])', r'\\\1', name)
-                    else:
-                        name = name.replace('\\', '\\\\').replace('"', '\\"')
-                    name = '"' + name + ('' if directory else '"')
-                options.append(name if directory else name + ' ')
-    except OSError:
-        return []
-    return sorted(options)
-
-
 def _history_paths():
     """History file to write, and an older location to read if it is absent."""
     state = (os.environ.get('XDG_STATE_HOME')
@@ -803,177 +750,6 @@ def _use_utf8():
     for stream in (sys.stdin, sys.stdout, sys.stderr):
         if hasattr(stream, 'reconfigure'):
             stream.reconfigure(encoding='utf-8', errors=stream.errors)
-
-
-# ----------------------------------------------------------------------
-# POSIX job control
-# ----------------------------------------------------------------------
-
-class _Job:
-    """One process group. Only this class waits on its direct children."""
-
-    def __init__(self, children, label):
-        self.children = {child.pid: child for child in children}
-        self.group = children[0].pid
-        self.last = children[-1]
-        self.label = ''.join(c if c.isprintable() else '?' for c in label)
-        self.stopped = {}
-        self.modes = None
-
-    def update(self, block=False):
-        flags = os.WUNTRACED | os.WCONTINUED
-        while self.children:
-            waiting = block and len(self.stopped) < len(self.children)
-            pid, status = os.waitpid(
-                -self.group, flags if waiting else flags | os.WNOHANG)
-            if not pid:
-                break
-            if os.WIFSTOPPED(status):
-                self.stopped[pid] = os.WSTOPSIG(status)
-            else:
-                self.stopped.pop(pid, None)
-                if not os.WIFCONTINUED(status):
-                    child = self.children.pop(pid)
-                    child.returncode = os.waitstatus_to_exitcode(status)
-
-    @property
-    def state(self):
-        if not self.children:
-            return f'Done ({self.last.returncode})'
-        if len(self.stopped) == len(self.children):
-            return 'Stopped'
-        return 'Running'
-
-    def send(self, sig):
-        if not self.children:
-            raise ValueError("Job already finished")
-        os.killpg(self.group, sig)
-        if sig == signal.SIGCONT:
-            self.stopped.clear()
-
-
-def _terminal_fd():
-    """Only take over a controlling terminal we currently own."""
-    if os.name == 'posix' and sys.stdin.isatty():
-        with contextlib.suppress(OSError, ValueError):
-            fd = sys.stdin.fileno()
-            if os.tcgetpgrp(fd) == os.getpgrp():
-                return fd
-    return None
-
-
-@contextlib.contextmanager
-def _foreground(job, fd):
-    """Lend the terminal to a group and reclaim it even after a stop."""
-    if fd is None:
-        yield
-        return
-    modes = termios.tcgetattr(fd)
-    # The shell is in the background when it calls tcsetpgrp to reclaim.
-    mask = signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGTTOU})
-    try:
-        os.tcsetpgrp(fd, job.group)
-        if job.modes is not None:
-            termios.tcsetattr(fd, termios.TCSADRAIN, job.modes)
-        yield
-    finally:
-        try:
-            os.tcsetpgrp(fd, os.getpgrp())
-            if job.stopped:
-                job.modes = termios.tcgetattr(fd)
-            termios.tcsetattr(fd, termios.TCSADRAIN, modes)
-        finally:
-            signal.pthread_sigmask(signal.SIG_SETMASK, mask)
-
-
-class _Jobs:
-    """Translate session-local job numbers to owned process groups."""
-
-    def __init__(self, vm):
-        self.vm = vm
-        self.table = {}
-        self.latest = 0
-        self.reading = False
-
-    def remember(self, job):
-        self.latest += 1
-        self.table[self.latest] = job
-        return self.latest
-
-    def refresh(self):
-        for job in self.table.values():
-            job.update()
-
-    def child_changed(self, *_):
-        # The foreground wait owns waitpid while a command is executing.
-        if self.reading:
-            self.reading = False
-            try:
-                self.refresh()
-            finally:
-                self.reading = True
-
-    def show(self):
-        self.refresh()
-        for number, job in self.table.items():
-            self.vm._out(f'[{number}] {job.state} {job.group} {job.label}\n')
-
-    def get(self, number):
-        if type(number) is not int or number not in self.table:
-            raise ValueError(f"Unknown job: {number}")
-        job = self.table[number]
-        job.update()
-        return job
-
-    def send(self, number, name):
-        if os.name != 'posix':
-            raise NotImplementedError("Job control requires POSIX")
-        key = str(name).upper().removeprefix('SIG')
-        sig = getattr(signal, 'SIG' + key, None)
-        if not isinstance(sig, signal.Signals):
-            raise ValueError(f"Unknown signal: {name}")
-        job = self.get(number)
-        job.send(sig)
-        if sig == signal.SIGTERM and job.stopped:
-            with contextlib.suppress(ProcessLookupError):
-                job.send(signal.SIGCONT)
-
-    def wait(self, number, foreground=False):
-        job = self.get(number)
-        if foreground and job.children:
-            self.foreground(job, _terminal_fd())
-        else:
-            job.update(block=True)
-        if not job.children:
-            del self.table[number]
-        return self.result(job)
-
-    def foreground(self, job, fd):
-        with _foreground(job, fd):
-            # A fast reader may have received SIGTTIN before the handoff.
-            # Check after the handoff. Sending CONT to a running command
-            # can trigger its signal handlers even though it never stopped.
-            job.update()
-            if job.stopped:
-                with contextlib.suppress(ProcessLookupError):
-                    job.send(signal.SIGCONT)
-            job.update(block=True)
-
-    def result(self, job):
-        if job.stopped:
-            self.vm.status = 128 + next(iter(job.stopped.values()))
-        else:
-            self.vm.status = job.last.returncode
-        return self.vm.status
-
-    def close(self):
-        # Wake stopped jobs so they can handle the hangup before exit.
-        self.refresh()
-        for job in self.table.values():
-            if job.children:
-                with contextlib.suppress(ProcessLookupError):
-                    job.send(signal.SIGHUP)
-                    job.send(signal.SIGCONT)
 
 
 # ----------------------------------------------------------------------
@@ -1072,25 +848,6 @@ class Terminal:
     def _completion_options(self, text):
         if self.py_lines is not None and not text:
             return ['    ']  # Tab indents Python
-        if self.shell_mode and self.py_lines is None:
-            before = readline.get_line_buffer()[:readline.get_begidx()]
-            command = before.lstrip()
-            shell = (self._mode() == "INTERP"
-                     and command.startswith(('$ ', '$\t')))
-            if shell and not text.startswith(('/', '.', '~', '"', "'")):
-                prefix = command[1:].rstrip()
-                if not prefix or prefix.endswith(('|', ';', '&&', '||')):
-                    return _executables(text)
-            # Readline splits on spaces even inside a quoted path. Only
-            # replace the suffix it handed us, keeping the earlier text.
-            quoted = re.search(r'(?:^|\s)("[^"]*)$', before)
-            if quoted:
-                head = quoted[1]
-                return [item[len(head):]
-                        for item in _path_options(head + text, shell)
-                        if item.startswith(head)]
-            if shell or text.startswith('"'):
-                return _path_options(text, shell)
         low = text.lower()
         return [w + ' ' for w in self._all_word_names() if w.startswith(low)]
 
@@ -1136,26 +893,18 @@ class Terminal:
     def _prompt_str(self):
         if self._mode() != "INTERP":
             return ".. "
-        if not self.shell_mode:
-            return "=> "
-        if self._kind('prompt') != 'value':
-            return "pfsh> "
-        template = self.words['prompt'].cell.value
-        if not isinstance(template, str):
-            return "pfsh> "
-        try:
-            cwd = os.getcwd()
-        except OSError:
-            cwd = '?'
-        cwd = ''.join(c if c.isprintable() else '?' for c in cwd)
-        fields = {'cwd': cwd, 'depth': len(self.stack), 'status': self.status}
-        # Substitute known names only. Never evaluate user input on redraw.
-        return re.sub(r'{(cwd|depth|status)}',
-                      lambda m: str(fields[m[1]]), template)
+        return "=> "
+
+    def _prepare_terminal(self):
+        _enable_ansi()
+        self._page()
+
+    def _read_line_input(self):
+        return input(self._prompt_str())
 
     def _on_resize(self, _signum, _frame):
         """Move the status bar and prompt to the new bottom rows."""
-        if not self.status_enabled or not self.jobs.reading:
+        if not self.status_enabled or not self._reading:
             return
         self._clear_status()
         sys.stdout.write("\r\033[2K")
@@ -1167,8 +916,6 @@ class Terminal:
     def repl(self):
         """Run interactive REPL with status bar, tab-complete & history."""
         self._setup_readline()
-        if self.shell_mode and os.name == 'posix':
-            signal.signal(signal.SIGCHLD, self.jobs.child_changed)
         if hasattr(signal, 'SIGWINCH'):
             signal.signal(signal.SIGWINCH, self._on_resize)
         while True:
@@ -1176,12 +923,11 @@ class Terminal:
                 self._make_room_for_prompt()
                 self._draw_status()
                 try:
-                    self.jobs.reading = True
+                    self._reading = True
                     try:
-                        self.jobs.child_changed()
-                        line = input(self._prompt_str())
+                        line = self._read_line_input()
                     finally:
-                        self.jobs.reading = False
+                        self._reading = False
                 except EOFError:
                     print()
                     break
@@ -1448,7 +1194,7 @@ class Forth(Terminal):
     # Setup
     # ------------------------------------------------------------------
 
-    def __init__(self):
+    def __init__(self, *, args=None, startup=False, interactive=False):
         # The right end of each list is the top. Data and return stacks
         # hold Python objects. DO and FOR put indices on a separate stack
         # so I and J still work when a word uses >R or R>.
@@ -1489,10 +1235,9 @@ class Forth(Terminal):
 
         # Python, I/O and terminal state
         self.py_env = {"__builtins__": __builtins__, "math": math, "os": os}
-        self.args = ['pyforth']
+        self.args = args if args is not None else ['pyforth']
         self.status = 0
-        self.shell_mode = False
-        self.jobs = _Jobs(self)
+        self._reading = False
         self.status_enabled = True
         self._bar_row = None
         self._midline = False
@@ -1504,6 +1249,13 @@ class Forth(Terminal):
             for name, (_, _, bind) in WORD_INFO.items()
             if bind is not None
         }
+        if startup or interactive:
+            atexit.register(self._clear_status)
+        if interactive:
+            self._prepare_terminal()
+        if startup:
+            for path in config_files():
+                self.load_file(path)
 
     # ------------------------------------------------------------------
     # Parser
@@ -1566,15 +1318,6 @@ class Forth(Terminal):
 
     def feed_line(self, line):
         """Take one source line, collecting py: ... ;py blocks verbatim."""
-        # Dispatch before tokenization so quotes and pipes reach the shell
-        # unchanged. Require whitespace to preserve $? and $FF.
-        if self.shell_mode and self._mode() == "INTERP":
-            match = re.match(r'^[ \t]*\$[ \t]+', line)
-            if match:
-                command = line[match.end():].rstrip('\r\n')
-                if command:
-                    self._command(command)
-                return
         word = line.strip().lower()
         if self.py_lines is None:
             if word != 'py:':
@@ -2628,121 +2371,15 @@ class Forth(Terminal):
     # Shell and error output
     # ------------------------------------------------------------------
 
-    def _command(self, command):
-        """Only a separate trailing & requests a managed background job."""
-        if os.name == 'posix' and re.search(r'\s&\s*$', command):
-            command = command.rstrip()[:-1].rstrip()
-            number = self._pipeline([['/bin/sh', '-c', command]], False, True)
-            self._out(f'[{number}] {self.jobs.table[number].group}\n')
-        else:
-            self._shell(command)
-
     def _shell(self, command, **options):
-        if self.shell_mode and not options and _terminal_fd() is not None:
-            code = self._pipeline([['/bin/sh', '-c', str(command)]], False)
-            return subprocess.CompletedProcess(command, code)
         result = subprocess.run(str(command), shell=True, **options)
         self.status = result.returncode
         return result
 
-    def _pipeline(self, stages, capture, background=False):
-        """Run argv lists concurrently and return the final stage's status."""
-        # Validate the entire pipeline before starting any side effects.
-        if not isinstance(stages, (list, tuple)) or not stages:
-            raise ValueError("Expected a nonempty list of commands")
-        for argv in stages:
-            if (not isinstance(argv, (list, tuple)) or not argv
-                    or not all(isinstance(s, str) and '\0' not in s
-                               for s in argv) or not argv[0]):
-                raise ValueError("Expected a program and string arguments")
-
-        if background and os.name != 'posix':
-            raise NotImplementedError("Job control requires POSIX")
-        fd = _terminal_fd() if self.shell_mode else None
-        if fd is not None and capture:
-            # A stopped writer cannot close a pipe. Spool interactive
-            # captures so waitpid can report a stop without waiting for EOF.
-            with tempfile.TemporaryFile() as output:
-                code = self._run_stages(stages, fd, False, output)
-                output.seek(0)
-                self.push(output.read().decode('utf-8', errors='replace'))
-                return code
-        target = subprocess.PIPE if capture else None
-        return self._run_stages(stages, fd, background, target)
-
-    def _run_stages(self, stages, fd, background, output_target):
-        managed = background or fd is not None
-        children = []
-        stream = None
-        try:
-            for index, argv in enumerate(stages):
-                last = index == len(stages) - 1
-                target = output_target if last else subprocess.PIPE
-                options = {}
-                if managed:
-                    group = children[0].pid if children else 0
-                    if sys.version_info >= (3, 11):
-                        options['process_group'] = group
-                    else:
-                        options['preexec_fn'] = lambda: os.setpgid(0, group)
-                source = stream
-                if background and not index and fd is None:
-                    source = subprocess.DEVNULL
-                try:
-                    child = subprocess.Popen(argv, stdin=source,
-                                             stdout=target, **options)
-                except OSError as err:
-                    self.status = 127 if err.errno == errno.ENOENT else 126
-                    raise
-                children.append(child)
-                # Only the next child should hold the read end. Otherwise
-                # an early reader exit can leave its producer blocked.
-                if stream is not None:
-                    stream.close()
-                stream = child.stdout
-            if managed:
-                label = ' | '.join(shlex.join(argv) for argv in stages)
-                job = _Job(children, label)
-                if background:
-                    self.status = 0
-                    return self.jobs.remember(job)
-                self.jobs.foreground(job, fd)
-                if job.stopped:
-                    number = self.jobs.remember(job)
-                    self._out(f'[{number}] Stopped {job.label}\n')
-                return self.jobs.result(job)
-            # Drain stdout before waiting, even if it exceeds a pipe buffer.
-            output, _ = children[-1].communicate()
-            for child in children[:-1]:
-                child.wait()
-        except BaseException:
-            # A later stage can fail to start after producers are running.
-            for child in children:
-                if child.poll() is None:
-                    with contextlib.suppress(OSError):
-                        child.kill()
-            for child in children:
-                child.wait()
-            raise
-        finally:
-            if stream is not None:
-                stream.close()
-
-        self.status = children[-1].returncode
-        if output_target == subprocess.PIPE:
-            self.push(output.decode('utf-8', errors='replace'))
-        return self.status
-
     def _capture(self):
-        command = self.pop()
-        if self.shell_mode and _terminal_fd() is not None:
-            self._pipeline([['/bin/sh', '-c', str(command)]], True)
-            text = self.pop()
-        else:
-            result = self._shell(command, stdout=subprocess.PIPE,
-                                 text=True, errors='replace')
-            text = result.stdout
-        self.push(text.rstrip('\n'))
+        result = self._shell(self.pop(), stdout=subprocess.PIPE, text=True,
+                             errors='replace')
+        self.push(result.stdout.rstrip('\n'))
 
     def _err(self, text):
         sys.stdout.flush()
@@ -2831,8 +2468,7 @@ class Forth(Terminal):
     def _py_namespace(self):
         """Globals shared by py: blocks, py-eval and py-call."""
         self.py_env.update(stack=self.stack, vars=self.vars,
-                           push=self.push, pop=self.pop,
-                           _pipeline=self._pipeline, _jobs=self.jobs)
+                           push=self.push, pop=self.pop)
         return self.py_env
 
     def _eval(self, expr):
@@ -2854,20 +2490,16 @@ class Forth(Terminal):
 # Command line
 # ----------------------------------------------------------------------
 
-def cli_help():
+def cli_help(program):
     """Describe command-line options and input handling."""
-    print("""Usage: pyforth.py [options] [file | -] ... [-- arg ...]
+    print(f"""Usage: {program}.py [options] [file | -] ... [-- arg ...]
 
 Run Forth files in order. A single - reads source from stdin.
 Piped input is read after the arguments unless - is given.
 
   -e EXPR      Run a Forth expression
-  --shell      Load shell.fs and run lines starting with "$ " as commands
-               Use cd, pwd, glob, which, env and $? for command status
-               Tab completes words, commands and paths with readline.
-               Shell words: prompt, history, pushd, popd, dirs
-               Direct argv: run, capture. Lists of argv: pipe, pipe>
-               POSIX: $ command &   spawn pipe& jobs $! fg bg wait kill signal
+  --shell      Start PFSH (also available as ./pfsh.py)
+               Use words-in shell to list the 24 additional words
   --no-repl    Exit after running the supplied input
   --script F   Run F, pass it the remaining arguments, then exit
   --           Pass the remaining arguments to the program
@@ -2882,7 +2514,7 @@ all take Python escapes, such as \\n \\t \\" \\\\ \\x41 \\u00e9.
 Startup files, both optional, loaded in this order:
   pyforth.conf beside pyforth.py
   ~/.config/pyforth.conf
-With --shell, then load shell.fs beside pyforth.py (required)
+PFSH additionally loads shell.fs beside pfsh.py (required)
 and ~/.config/pyforth/shell.fs (optional).
 """)
 
@@ -2896,32 +2528,45 @@ def config_files():
     return [str(path) for path in found.values()]
 
 
-def main():
+def _run_tests(options):
+    """Discover both suites, retaining the 1.0 TestClass.method syntax."""
+    tests = Path(__file__).resolve().parent / 'regression'
+    if not (tests / 'test_pyforth.py').is_file():
+        sys.exit("Error: --test needs regression/test_pyforth.py")
+    sys.path.insert(0, str(tests))
+    argv = [sys.argv[0]]
+    if options and options[0].startswith('Test'):
+        for arg in options:
+            if arg.startswith('Test'):
+                module = ('test_pfsh' if arg.startswith('TestShellMode')
+                          else 'test_pyforth')
+                arg = f'{module}.{arg}'
+            argv.append(arg)
+    else:
+        argv.extend(['discover', '-s', str(tests), *options])
+    unittest.main(module=None, argv=argv)
+
+
+def main(interpreter=Forth):
     """Run scripts, expressions or stdin, and enter the REPL on a terminal."""
     _use_utf8()
-    if sys.argv[1:2] == ['--test']:
-        del sys.argv[1]
-        sys.path.insert(0, str(Path(__file__).resolve().parent / "regression"))
-        try:
-            import test_pyforth
-        except ModuleNotFoundError as err:
-            if err.name != 'test_pyforth':
-                raise
-            sys.exit("Error: --test needs regression/test_pyforth.py")
-        unittest.main(module=test_pyforth)
-
+    program = "pyforth" if interpreter is Forth else "pfsh"
     actions = []
     no_repl = False
-    shell_mode = False
     script = None
     script_args = []
     args = iter(sys.argv[1:])
     for arg in args:
+        if arg == '--test':
+            _run_tests(list(args))
+            return
         if arg in ('-h', '--help'):
-            cli_help()
+            cli_help(program)
+            if getattr(interpreter, 'cli_notes', None):
+                print(interpreter.cli_notes)
             return
         if arg == '--version':
-            print(f"pyforth {VERSION}")
+            print(f"{program} {VERSION}")
             return
         if arg == '--':
             script_args = list(args)
@@ -2933,7 +2578,15 @@ def main():
             script_args = list(args)
             no_repl = True
         elif arg == '--shell':
-            shell_mode = True
+            if interpreter is Forth:
+                try:
+                    from pfsh import Shell
+                except ModuleNotFoundError as err:
+                    if err.name != 'pfsh':
+                        raise
+                    sys.exit("Error: --shell requires pfsh.py and shell.fs")
+                interpreter = Shell
+            program = "pfsh"
         elif arg == '--no-repl':
             no_repl = True
         elif arg == '-e':
@@ -2948,29 +2601,9 @@ def main():
 
     explicit_stdin = any(arg == '-' for arg, _ in actions)
     interactive = sys.stdin.isatty() and not explicit_stdin and not no_repl
-    forth = Forth()
-    atexit.register(forth._clear_status)
-    forth.args = [script or sys.argv[0], *script_args]
-    if interactive:
-        # A shell launched asynchronously can inherit ignored interrupts.
-        # A caught signal resets to its default on exec, unlike SIG_IGN.
-        if shell_mode and os.name == 'posix':
-            if signal.getsignal(signal.SIGINT) == signal.SIG_IGN:
-                signal.signal(signal.SIGINT, signal.default_int_handler)
-        _enable_ansi()
-        forth._page()
     try:
-        for path in config_files():
-            forth.load_file(path)
-        if shell_mode:
-            forth.shell_mode = True
-            if os.name == 'posix':
-                atexit.register(forth.jobs.close)
-            library = Path(__file__).resolve().with_name('shell.fs')
-            forth.load_file(library)
-            personal = Path.home() / '.config' / 'pyforth' / 'shell.fs'
-            if personal.is_file() and not personal.samefile(library):
-                forth.load_file(personal)
+        argv = [script or sys.argv[0], *script_args]
+        forth = interpreter(args=argv, startup=True, interactive=interactive)
         for arg, expr in actions:
             if arg == '-':
                 forth.load_stream(sys.stdin)
@@ -2987,7 +2620,6 @@ def main():
     except BrokenPipeError:
         # The reader went away: discard further output and exit quietly.
         os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
-        forth._midline = False
         sys.exit(141)
     except Exception as err:
         sys.exit(f"Error: {err}")
@@ -2998,4 +2630,6 @@ def main():
 
 
 if __name__ == "__main__":
+    # Let the optional shell import this same interpreter and its types.
+    sys.modules.setdefault('pyforth', sys.modules[__name__])
     main()

@@ -255,3 +255,27 @@ sort-by|[] -3 append 2 append ' abs sort-by
 partition|5 0 range :noname 2 mod 0== ; partition
 cwd|cwd .
 file-size|"stdlib.fs" file-size
+cd|"." cd
+pwd|pwd
+glob|"*.fs" glob
+which|"python3" which
+env|env "PATH" in?
+prompt|"{cwd} [{depth}]> " to prompt
+pushd|"." pushd dirs
+popd|"." pushd popd
+dirs|dirs . cr
+history|history len . cr
+run|[] "true" append run
+capture|[] "printf" append "hello" append capture
+pipe|[] [] "true" append append pipe
+pipe>|[] [] "printf" append "abc" append append [] "wc" append "-c" append append pipe>
+spawn|[] "true" append spawn wait
+pipe&|[] [] "true" append append pipe& wait
+jobs|[] "true" append spawn jobs wait
+$!|[] "true" append spawn drop $! wait
+wait|[] "true" append spawn wait
+fg|[] "true" append spawn fg
+bg|[] "sleep" append "10" append spawn dup "STOP" signal dup wait drop dup bg dup kill wait
+signal|[] "sleep" append "10" append spawn dup "TERM" signal wait
+kill|[] "sleep" append "10" append spawn dup kill wait
+pid|pid . cr

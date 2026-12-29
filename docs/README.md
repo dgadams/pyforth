@@ -26,7 +26,7 @@ For a preview at another path
 ./build-reference.sh --output /path/to/preview.pdf
 ~~~
 
-This also updates the JSON index. On Windows, install ReportLab in a virtual
+This also updates the JSON index and [vocabulary guide](vocabulary.md). On Windows, install ReportLab in a virtual
 environment and run the builder directly from the project root
 
 ~~~powershell
@@ -49,7 +49,11 @@ Documentation sources live in `docs/content/`.
 - `library-words.json` contains bundled library descriptions and stack effects.
 - `word-examples.txt` contains per-word examples. Use `~NL~` for line breaks.
 
-Built-in word metadata comes from the interpreter. After changing the
+Shared built-in word metadata comes from `pyforth.py`. PFSH descriptions
+come from `SHELL_DOCS` in `pfsh.py`. The manual and availability guide
+use both dictionaries without loading personal configuration. The guide
+also lists the optional names from `extras.fs`. Edit these sources rather
+than the generated `vocabulary.md`. After changing the
 vocabulary or layout, rebuild the PDF and index. To check the index without
 writing it, run `python3 docs/build_reference.py --check-index`.
 

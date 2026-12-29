@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.1.0
+
+- Launch PFSH directly with `pfsh.py` or keep using `pyforth.py --shell`.
+  The shell subclasses the standalone interpreter. Its Python operations
+  live in `pfsh.py`, and `shell.fs` contains only Forth.
+- Keep all 257 configured PyForth names and all 24 PFSH additions.
+  List them with `words-in shell` in PFSH. See the
+  [migration notes](docs/migration.md) for manually loaded shell libraries.
+- Document both programs in the [availability guide](docs/vocabulary.md),
+  reference pages and alphabetical index. Split the regression suite into
+  interpreter and shell tests and run both from either executable.
+
 ## 1.0.0
 
 - Keep the 0.21.0 vocabulary and startup defaults. The optional shell uses

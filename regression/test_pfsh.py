@@ -1,0 +1,552 @@
+# Copyright (c) 2026 dgadams
+# SPDX-License-Identifier: MIT
+
+"""PFSH integration, command-line compatibility and terminal tests."""
+
+import contextlib
+import errno
+import io
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+import unittest.mock
+
+import pfsh
+import pyforth
+from pfsh import Shell
+from pyforth import Forth
+
+ROOT = Path(pyforth.__file__).resolve().parent
+CONTENT = ROOT / 'docs' / 'content'
+
+
+class TestShellMode(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.home = Path(folder.name).resolve()
+        self.env = dict(os.environ, HOME=str(self.home),
+                        USERPROFILE=str(self.home), PYFORTH_TEST='sample')
+
+    def cli(self, *args, source='', program=pyforth.__file__):
+        return subprocess.run(
+            [sys.executable, program, *args], cwd=self.home,
+            env=self.env, input=source, capture_output=True, text=True,
+            timeout=10)
+
+    @unittest.skipUnless(os.name == 'posix', 'POSIX job examples')
+    def test_job_guide(self):
+        pages = json.loads((CONTENT / 'guides.json').read_text(encoding='utf-8'))
+        page = next(p for p in pages if p['title'] == 'Background jobs and signals')
+        source = '\n'.join(line for section in page['sections']
+                           for line in section['code'])
+        result = self.cli(program=pfsh.__file__, source=source)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('[1]', result.stdout)
+        self.assertTrue(result.stdout.endswith('0 \n0 \n'), result.stdout)
+
+    @unittest.skipUnless(os.name == 'posix', 'POSIX process groups')
+    def test_background_command(self):
+        result = self.cli('--shell', source=(
+            '$ echo "literal &"\n$ exit 7 &\n$! wait . $? . cr\njobs\n'))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertRegex(result.stdout, r'^literal &\n\[1\] \d+\n7 7 \n$')
+
+    @unittest.skipUnless(os.name == 'posix', 'POSIX process groups')
+    def test_pipeline_group_and_last_exit(self):
+        f = Shell()
+        f.push([[sys.executable, '-c', 'print("x"*300000)'],
+                [sys.executable, '-c',
+                 'import sys; sys.exit(9 if len(sys.stdin.read())>300000 else 1)']])
+        f.feed_line('pipe&')
+        job = f.jobs.table[f.stack[-1]]
+        self.assertNotEqual(job.group, os.getpgrp())
+        f.feed_line('wait $?')
+        self.assertEqual(f.stack, [9, 9])
+        self.assertFalse(f.jobs.table)
+        self.assertFalse(job.children)
+
+    @unittest.skipUnless(os.name == 'posix', 'POSIX process groups')
+    def test_job_controls(self):
+        result = self.cli('--shell', source=(
+            'py:\nimport sys\n'
+            'push([[sys.executable, "-c", "import time; time.sleep(30)"]] * 2)\n'
+            ';py\npipe& dup "STOP" signal dup wait . cr jobs\n'
+            'dup bg jobs dup kill wait . cr jobs\n'))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('[1] Stopped ', result.stdout)
+        self.assertIn('[1] Running ', result.stdout)
+        self.assertTrue(result.stdout.endswith('-15 \n'), result.stdout)
+
+    @unittest.skipUnless(os.name == 'posix', 'POSIX process groups')
+    def test_completed_job_and_invalid_ids(self):
+        f = Shell()
+        f.push([sys.executable, '-c', 'raise SystemExit(4)'])
+        f.feed_line('spawn')
+        job = f.jobs.table[1]
+        job.update(block=True)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            f.feed_line('jobs')
+        self.assertIn('[1] Done (4)', out.getvalue())
+        with self.assertRaises(ValueError):
+            f.jobs.send(1, 'TERM')
+        f.feed_line('fg')
+        self.assertEqual(f.stack, [4])
+        with unittest.mock.patch.object(os, 'killpg') as send:
+            for bad in (0, -1, 1, True, '1', os.getpid()):
+                with self.assertRaises(ValueError):
+                    f.jobs.send(bad, 'INT')
+            with self.assertRaises(ValueError):
+                f.jobs.send(2, 'NOTASIGNAL')
+            send.assert_not_called()
+
+    @unittest.skipUnless(os.name == 'posix', 'POSIX process groups')
+    def test_exit_hangs_up_stopped_jobs(self):
+        f = Shell()
+        f.push([sys.executable, '-c', 'import time; time.sleep(10)'])
+        f.feed_line('spawn dup "SIGSTOP" signal dup wait drop')
+        f.jobs.close()
+        f.feed_line('wait')
+        self.assertEqual(f.stack, [-1])
+
+    @unittest.skipUnless(os.name == 'posix', 'POSIX controlling terminal')
+    def test_terminal_job_control(self):
+        import pty
+        import select
+        import time
+
+        # Establish a separate controlling terminal in a fresh interpreter.
+        setup = ('import os,fcntl,termios,sys,signal; os.setsid(); '
+                 'signal.signal(signal.SIGINT, signal.SIG_IGN); '
+                 'fcntl.ioctl(0, termios.TIOCSCTTY, 0); '
+                 'os.execv(sys.executable, [sys.executable] + sys.argv[1:])')
+        master, slave = pty.openpty()
+        self.addCleanup(os.close, master)
+        try:
+            proc = subprocess.Popen(
+                [sys.executable, '-c', setup, pfsh.__file__],
+                stdin=slave, stdout=slave, stderr=slave, env=self.env,
+                cwd=self.home)
+        finally:
+            os.close(slave)
+
+        def receive(marker=b'pfsh> '):
+            buf = b''
+            deadline = time.monotonic() + 6
+            while marker not in buf:
+                remaining = max(0, deadline - time.monotonic())
+                self.assertTrue(select.select([master], [], [], remaining)[0],
+                                buf[-500:])
+                data = os.read(master, 4096)
+                self.assertTrue(data, buf[-500:])
+                buf += data
+            return buf
+
+        try:
+            receive()
+            # Synchronize on the child's actual foreground ownership, not
+            # the PTY master's platform-dependent tcgetpgrp behavior.
+            (self.home / 'reader.py').write_text(
+                'import os, time\n'
+                'print("READY", flush=True)\n'
+                'for i in range(600):\n'
+                '    if os.tcgetpgrp(0) == os.getpgrp():\n'
+                '        print("ACTIVE", flush=True)\n'
+                '    time.sleep(.02)\n')
+            os.write(master, b'$ exec "' + os.fsencode(sys.executable) +
+                     b'" reader.py\n')
+            receive(b'READY\r\n')
+            os.write(master, b'\x1a')
+            self.assertIn(b'[1] Stopped', receive())
+            os.write(master, b'1 bg jobs\n')
+            self.assertIn(b'[1] Running', receive())
+            os.write(master, b'1 fg . cr\n')
+            receive(b'ACTIVE\r\n')
+            os.write(master, b'\x03')
+            self.assertIn(b'-2 ', receive())
+            os.write(master, b'42 . cr\n')
+            self.assertIn(b'42 \r\n', receive())
+            os.write(master, b'bye\n')
+            # Drain terminal teardown output before waiting on macOS.
+            deadline = time.monotonic() + 5
+            while proc.poll() is None and time.monotonic() < deadline:
+                if select.select([master], [], [], .1)[0]:
+                    try:
+                        if not os.read(master, 4096):
+                            break
+                    except OSError as err:
+                        if err.errno != errno.EIO:
+                            raise
+                        break
+            self.assertEqual(proc.wait(timeout=2), 0)
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+                proc.wait()
+
+    @unittest.skipUnless(os.name == 'posix', 'POSIX signals')
+    def test_foreground_resumes_only_stopped_jobs(self):
+        jobs = Shell().jobs
+        job = unittest.mock.Mock()
+        job.stopped = {}
+        with unittest.mock.patch.object(pfsh, '_foreground',
+                                        return_value=contextlib.nullcontext()):
+            jobs.foreground(job, 0)
+            job.send.assert_not_called()
+            job.stopped = {42: pyforth.signal.SIGTTIN}
+            jobs.foreground(job, 0)
+            job.send.assert_called_once_with(pyforth.signal.SIGCONT)
+
+    def test_bundled_script_from_another_directory(self):
+        result = self.cli('--script', str(ROOT / 'examples' / 'examples.fs'))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('base-to', result.stdout)
+
+    @unittest.skipUnless(os.name == 'posix', 'POSIX example programs')
+    def test_shell_reference_examples(self):
+        lines = (CONTENT / 'word-examples.txt').read_text(encoding='utf-8')
+        examples = dict(line.split('|', 1) for line in lines.splitlines())
+        for word in pfsh.SHELL_DOCS:
+            with self.subTest(word=word):
+                result = self.cli('--no-repl', '-e', examples[word],
+                                  program=pfsh.__file__)
+                self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_cli_selects_shell_tests(self):
+        result = self.cli('--test', '-v', '-k', 'test_shell_library_is_forth')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('test_shell_library_is_forth', result.stderr)
+        self.assertIn('Ran 1 test', result.stderr)
+
+    def test_legacy_shell_test_selector(self):
+        result = self.cli('--shell', '--test',
+                          'TestShellMode.test_shell_library_is_forth')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('Ran 1 test', result.stderr)
+
+    def test_entry_points_and_arguments(self):
+        config = self.home / '.config' / 'pyforth'
+        config.mkdir(parents=True)
+        (config.parent / 'pyforth.conf').write_text(
+            '[undefined] cd assert 12 value before-shell')
+        (config / 'shell.fs').write_text(
+            '[defined] cd assert : after-shell before-shell 1 + ;')
+        script = self.home / 'example.fs'
+        script.write_text('after-shell . 1 arg type cr\n$ echo ready\n')
+        for command in (['--shell'], []):
+            program = pyforth.__file__ if command else pfsh.__file__
+            result = self.cli(*command, '--script', str(script), '--shell',
+                              program=program)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result.stdout, '13 --shell\nready\n')
+        result = self.cli('--', '--shell', source='[defined] cd . 1 arg type')
+        self.assertEqual(result.stdout, 'False --shell\n', result.stderr)
+
+    def test_shell_vocabulary_is_isolated(self):
+        core = Forth()
+        shell = Shell()
+        for vm in (core, shell):
+            vm.load_file(ROOT / 'pyforth.conf')
+        plain = set(core._all_word_names())
+        extended = set(shell._all_word_names())
+        self.assertEqual((len(plain), len(extended)), (257, 281))
+        self.assertEqual(plain | set(pfsh.SHELL_DOCS), extended)
+        self.assertEqual(extended - plain, set(pfsh.SHELL_DOCS))
+        self.assertTrue({'sh', 'sh?', 'sh>', '$?', 'system', 'cwd'} <= plain)
+        self.assertNotIn('_pipeline', core._py_namespace())
+        self.assertFalse(hasattr(core, 'jobs'))
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            shell.feed_line('words-in shell')
+        self.assertEqual(out.getvalue().split(), sorted(pfsh.SHELL_DOCS))
+        for name, description in pfsh.SHELL_DOCS.items():
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                shell.feed_line('help ' + name)
+            self.assertEqual(out.getvalue(), f'{name}: {description}\n')
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            shell.feed_line(': cd 17 ; help cd')
+        self.assertEqual(out.getvalue(), ': cd 17 ;\n')
+
+    def test_standalone_interpreter(self):
+        path = self.home / 'pyforth.py'
+        shutil.copyfile(pyforth.__file__, path)
+        result = self.cli('-e', '2 3 + . [defined] cd .', program=path)
+        self.assertEqual(result.stdout, '5 False \n', result.stderr)
+        result = self.cli('--shell', program=path)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('pfsh.py', result.stderr)
+        self.assertNotIn('Traceback', result.stderr)
+
+    def test_shell_library_is_forth(self):
+        source = (ROOT / 'shell.fs').read_text()
+        for token in ('py:', ';py', 'py-call', 'py-eval'):
+            self.assertNotIn(token, source.lower())
+        with self.assertRaisesRegex(pyforth.ForthThrow, 'pfsh.py'):
+            Forth().load_file(ROOT / 'shell.fs')
+        with unittest.mock.patch.object(Forth, '_eval',
+                                        side_effect=AssertionError):
+            shell = Shell()
+            shell.feed_line('dirs len pid')
+            self.assertEqual(shell.stack, [1, os.getpid()])
+            self.assertEqual(shell._kind('run'), 'user')
+            self.assertEqual(shell._kind('pipe'), 'builtin')
+
+    def test_process_words_are_optional(self):
+        f = Forth()
+        for name in ('run', 'capture', 'pipe', 'pipe>'):
+            self.assertFalse(f._word_defined(name))
+        result = self.cli('--shell', '-e', '[defined] run [defined] pipe> .s')
+        self.assertEqual(result.stdout.strip(), '<2> True True', result.stderr)
+
+    @unittest.skipUnless(os.name == 'posix', 'POSIX printf and tr')
+    def test_native_pipeline_guide(self):
+        pages = json.loads((CONTENT / 'guides.json').read_text(encoding='utf-8'))
+        page = next(p for p in pages
+                    if p['title'] == 'Direct execution and native pipelines')
+        source = '\n'.join(line for section in page['sections']
+                           for line in section['code'])
+        result = self.cli(program=pfsh.__file__, source=source)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout, 'one argument\n0 \n0 $HOME *\n'
+                         'HELLO WORLD\n0 \n0 HELLO WORLD\n0 \n')
+
+    def test_literal_arguments_and_capture(self):
+        f = Shell()
+        args = ['', 'a b', '$HOME', '*', ';', '|', 'a"b', 'π']
+        code = ('import sys; sys.stdout.buffer.write('
+                '("|".join(sys.argv[1:]) + "\\n\\n").encode()); sys.exit(7)')
+        f.push([sys.executable, '-c', code, *args])
+        f.feed_line('capture $?')
+        self.assertEqual(f.stack, ['|'.join(args) + '\n\n', 7, 7])
+
+    def test_run_and_pipe_inherit_stdout(self):
+        # Use the running Python executable even if it is not on PATH.
+        command = '[] "__import__(\'sys\').executable" py-eval append "-c" append '
+        emit = command + '"print(42)" append'
+        read = command + '"import sys; print(int(sys.stdin.read())+1)" append'
+        result = self.cli('--shell', source=(
+            emit + ' run . cr\n[] ' + emit + ' append ' + read +
+            ' append pipe . $? . cr\n'))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout, '42\n0 \n43\n0 0 \n')
+
+    def test_capture_keeps_stderr_separate(self):
+        result = self.cli('--shell', source=(
+            '[] "__import__(\'sys\').executable" py-eval append "-c" append '
+            '"import sys; print(55, file=sys.stderr); sys.exit(9)" append '
+            'capture . len . $? . cr\n'))
+        self.assertEqual(result.stdout, '9 0 9 \n')
+        self.assertEqual(result.stderr, '55\n')
+
+    def test_large_native_pipeline(self):
+        # Use a timeout so a wait-before-read regression cannot hang CI.
+        result = self.cli('--shell', source="""py:
+import sys
+def stage(code):
+    return [sys.executable, '-c', 'import sys; ' + code]
+push([stage("print('a'*300000); sys.exit(3)"),
+      stage("print(sys.stdin.read().upper().strip())"),
+      stage("print(sys.stdin.read().strip()); sys.exit(6)")])
+;py
+pipe> . dup 0 get . strip len . $? . cr
+""")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout, '6 A 300000 6 \n')
+
+    def test_validate_before_spawn(self):
+        f = Shell()
+        with unittest.mock.patch.object(subprocess, 'Popen') as spawn:
+            for stages in ([], 'echo', ['echo'], [[]], [['']], [['a', 1]],
+                           [['a'], ['b', 'bad\0arg']]):
+                f.push(stages)
+                with self.assertRaises(ValueError):
+                    f.feed_line('pipe>')
+            spawn.assert_not_called()
+
+    def test_launch_failure_reaps_producer(self):
+        f = Shell()
+        children = []
+        popen = subprocess.Popen
+
+        def launch(*args, **kwargs):
+            child = popen(*args, **kwargs)
+            children.append(child)
+            return child
+
+        f.push([[sys.executable, '-c', 'import time; time.sleep(10)'],
+                [str(self.home / 'nonexistent')]])
+        with unittest.mock.patch.object(subprocess, 'Popen', launch):
+            with self.assertRaises(FileNotFoundError):
+                f.feed_line('pipe')
+        self.assertEqual(f.status, 127)
+        self.assertEqual(len(children), 1)
+        self.assertIsNotNone(children[0].returncode)
+        self.assertTrue(children[0].stdout.closed)
+
+    def test_directory_stack(self):
+        (self.home / 'a').mkdir()
+        (self.home / 'b').mkdir()
+        result = self.cli('--shell', source=(
+            '"a" pushd "../b" pushd dirs . cr\n'
+            'popd pwd popd pwd dirs len . cr\n'))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        paths = [str(self.home / name) for name in ('b', 'a', '.')]
+        self.assertEqual(result.stdout.splitlines(),
+                         [repr(paths) + ' ', *paths[1:], '1 '])
+
+    def test_failed_directory_changes_preserve_stack(self):
+        f = Shell()
+        with contextlib.ExitStack() as ctx:
+            ctx.callback(os.chdir, os.getcwd())
+            ctx.enter_context(unittest.mock.patch.dict(os.environ))
+            old = self.home / 'old'
+            old.mkdir()
+            os.chdir(old)
+            with self.assertRaises(IndexError):
+                f.feed_line('popd')
+            with self.assertRaises(OSError):
+                f.feed_line('"missing" pushd')
+            f.feed_line('".." pushd')
+            old.rmdir()
+            with self.assertRaises(OSError):
+                f.feed_line('popd')
+            f.feed_line('dirs')
+            self.assertEqual(f.pop(), [str(self.home), str(old)])
+            old.mkdir()
+            f.feed_line('popd')
+            self.assertEqual(Path.cwd(), old)
+
+    def test_prompt_template(self):
+        f = Forth()
+        self.assertEqual(f._prompt_str(), '=> ')
+        f = Shell()
+        self.assertEqual(f._prompt_str(), 'pfsh> ')
+        f.feed_line('42 "{cwd} {depth} {status} {other}> " to prompt')
+        f.status = 7
+        self.assertEqual(f._prompt_str(), f'{os.getcwd()} 1 7 {{other}}> ')
+        self.assertEqual(f.stack, [42])
+        f.feed_line(': sample')
+        self.assertEqual(f._prompt_str(), '.. ')
+
+    @unittest.skipUnless(os.name == 'posix', 'POSIX path syntax')
+    def test_tab_completion(self):
+        f = Shell()
+        exe = self.home / 'test-command'
+        exe.touch(mode=0o700)
+        (self.home / 'test-data').touch()
+        (self.home / 'two words').touch()
+        (self.home / 'folder').mkdir()
+        with contextlib.ExitStack() as ctx:
+            ctx.callback(os.chdir, os.getcwd())
+            os.chdir(self.home)
+            ctx.enter_context(unittest.mock.patch.dict(os.environ, PATH='.'))
+            reader = ctx.enter_context(unittest.mock.patch.object(
+                pfsh, 'readline'))
+
+            def complete(before, text):
+                reader.get_line_buffer.return_value = before + text
+                reader.get_begidx.return_value = len(before)
+                return f._completer(text, 0)
+
+            self.assertEqual(complete('', 'PUSH'), 'pushd ')
+            self.assertEqual(complete('$ ', 'test-'), 'test-command ')
+            self.assertIsNone(f._completer('test-', 1))
+            self.assertEqual(complete('$ cat x | ', 'test-'), 'test-command ')
+            self.assertEqual(complete('$ cat ', 'two'), "'two words' ")
+            self.assertEqual(complete('"two ', 'wo'), 'words" ')
+            self.assertEqual(complete('', '"fol'), '"folder/')
+            self.assertEqual(complete('', '/mod'), '/mod ')
+
+    @unittest.skipIf(pyforth.readline is None, 'requires readline')
+    def test_history_round_trip(self):
+        # Isolate the process-global readline buffer and exit callbacks.
+        code = """
+import pfsh, readline
+f = pfsh.Shell()
+f._setup_readline()
+f.feed_line('history .')
+readline.add_history('42 2 /')
+"""
+        self.env['XDG_STATE_HOME'] = str(self.home)
+        for expected in ('[]', "['42 2 /']"):
+            run = subprocess.run([sys.executable, '-c', code], cwd=ROOT,
+                                 env=self.env, capture_output=True,
+                                 text=True, timeout=10)
+            self.assertEqual(run.stdout.strip(), expected, run.stderr)
+        path = self.home / 'pyforth' / 'history'
+        self.assertTrue(path.is_file())
+        if os.name == 'posix':
+            self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+
+    def test_opt_in_and_startup_order(self):
+        config = self.home / '.config'
+        (config / 'pyforth').mkdir(parents=True)
+        (config / 'pyforth.conf').write_text('10 value seed')
+        (config / 'pyforth/shell.fs').write_text(
+            ': local-word seed 2 + ; [defined] glob assert')
+        check = '[defined] cd [defined] local-word .s'
+        normal = self.cli('-e', check)
+        self.assertEqual(normal.stdout.strip(), '<2> False False', normal.stderr)
+        shell = self.cli('--shell', '-e', 'local-word ' + check)
+        self.assertEqual(shell.stdout.strip(), '<3> 12 True True', shell.stderr)
+        self.assertNotEqual(self.cli('-e', '$ echo disabled').returncode, 0)
+        self.assertIn('--shell', self.cli('--help').stdout)
+
+    def test_status_stack_and_hex(self):
+        result = self.cli('--shell', '-e', '42', '-e', '$ exit 7',
+                          source='$? $ff .s cr\n  $ echo hello\n$? . cr\n')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.splitlines(),
+                         ['<3> 42 7 255 ', 'hello', '0 '])
+
+    def test_directory_and_glob(self):
+        directory = self.home / 'two words'
+        directory.mkdir()
+        for name in ('b.fs', 'a.fs', 'other.txt'):
+            (directory / name).touch()
+        result = self.cli('--shell', source=(
+            '"~/two words" cd pwd\n'
+            '"*.fs" glob . cr "*.missing" glob . cr\n'
+            'env "PWD" get cwd == . cr\n'
+            '$ echo child\n'))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.splitlines(),
+                         [str(directory), "['a.fs', 'b.fs'] ", '[] ',
+                          'True ', 'child'])
+
+    def test_env_snapshot_and_which(self):
+        f = Shell()
+        with unittest.mock.patch.dict(os.environ, PYFORTH_TEST='sample'):
+            f.feed_line('env "changed" "PYFORTH_TEST" set drop')
+            self.assertEqual(os.environ['PYFORTH_TEST'], 'sample')
+        f.push(sys.executable)
+        f.feed_line('which "pyforth-missing-92ac74" which')
+        self.assertEqual(Path(f.stack[0]).resolve(), Path(sys.executable).resolve())
+        self.assertEqual(f.stack[1], '')
+
+    def test_prefix_only_on_top_level_lines(self):
+        f = Shell()
+        with unittest.mock.patch.object(f, '_shell') as run:
+            f.feed_line('  $\techo "a b" | cat > out\n')
+            run.assert_called_once_with('echo "a b" | cat > out')
+            run.reset_mock()
+            for line in (': never', '$ echo nope', ';', 'false if',
+                         '$ echo nope', 'then', 'py:', 's = """',
+                         '$ echo nope', '"""', ';py', '$   '):
+                f.feed_line(line)
+            run.assert_not_called()
+
+    @unittest.skipUnless(os.name == 'posix', 'POSIX shell syntax')
+    def test_script_pipeline_and_child_directory(self):
+        script = self.home / 'task.fs'
+        script.write_text('$ printf "a b" | tr a-z A-Z > result\n'
+                          '$ cd /\npwd\n')
+        result = self.cli('--script', str(script), program=pfsh.__file__)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), str(self.home))
+        self.assertEqual((self.home / 'result').read_text(), 'A B')
