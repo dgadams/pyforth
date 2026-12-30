@@ -21,7 +21,7 @@ import subprocess
 import sys
 import tempfile
 
-from pyforth import Forth, main as run_cli, readline, termios
+from pyforth import Forth, main as run_cli, readline, termios, term_rows_cols
 
 
 # The same descriptions drive HELP, the printed glossary and its index.
@@ -501,7 +501,9 @@ class _Jobs:
     def wait(self, number, foreground=False):
         job = self.get(number)
         if foreground and job.children:
-            self.foreground(job, _terminal_fd())
+            fd = _terminal_fd()
+            with self.vm._lend_display(fd):
+                self.foreground(job, fd)
         else:
             job.update(block=True)
         if not job.children:
@@ -1164,6 +1166,25 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
             return subprocess.CompletedProcess(command, code)
         return super()._shell(command, **options)
 
+    @contextlib.contextmanager
+    def _lend_display(self, fd):
+        """Give foreground programs all rows, then restore the scroll region."""
+        if fd is None or self._bar_row is None or not sys.stdout.isatty():
+            yield
+            return
+        self._clear_status()
+        try:
+            yield
+        finally:
+            rows, _ = term_rows_cols()
+            if self.status_enabled and rows > 1:
+                # Editors can reset margins or resize the terminal. Index down
+                # and move back up to scroll only if on the last row. Save
+                # the resulting cursor because setting margins homes it.
+                sys.stdout.write(f"\033D\033[A\0337\033[1;{rows - 1}r\0338")
+                sys.stdout.flush()
+                self._bar_row = rows
+
     def _pipeline(self, stages, capture, background=False, redirects=None,
                   environments=None):
         """Run argv lists concurrently and return the final stage's status."""
@@ -1188,8 +1209,10 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
                 self.push(output.read().decode('utf-8', errors='replace'))
                 return code
         target = subprocess.PIPE if capture else None
-        return self._run_stages(stages, fd, background, target, redirects,
-                                environments)
+        # Release the row before spawning, even for fast terminal writers.
+        with self._lend_display(None if background else fd):
+            return self._run_stages(stages, fd, background, target, redirects,
+                                    environments)
 
     def _run_stages(self, stages, fd, background, output_target,
                     redirects=None, environments=None):

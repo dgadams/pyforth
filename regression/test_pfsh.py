@@ -129,6 +129,9 @@ class TestShellMode(unittest.TestCase):
                  'signal.signal(signal.SIGINT, signal.SIG_IGN); '
                  'fcntl.ioctl(0, termios.TIOCSCTTY, 0); '
                  'os.execv(sys.executable, [sys.executable] + sys.argv[1:])')
+        # Let the PTY dimensions take precedence over inherited shell hints.
+        self.env.pop("LINES", None)
+        self.env.pop("COLUMNS", None)
         master, slave = pty.openpty()
         self.addCleanup(os.close, master)
         try:
@@ -160,6 +163,17 @@ class TestShellMode(unittest.TestCase):
                 self.assertIn(b'817 \r\n', receive())
                 os.write(master, b'\x1b[A\n')
                 self.assertIn(b'817 \r\n', receive())
+            # Simulate an editor resetting margins and resizing the display.
+            (self.home / 'editor.py').write_text(
+                'import fcntl, struct, termios\n'
+                'fcntl.ioctl(1, termios.TIOCSWINSZ, struct.pack("HHHH", 32, 80, 0, 0))\n'
+                'print("\\033[1;32rEDITOR", end="")\n')
+            os.write(master, b'$ "' + os.fsencode(sys.executable) + b'" editor.py\n')
+            output = receive()
+            before, after = output.split(b'EDITOR')
+            self.assertIn(b'\x1b[r', before)
+            self.assertIn(b'\x1b[1;31r', after)
+            self.assertIn(b'\x1b[32;1H\x1b[7m', after)
             os.write(master, b'printf blue | tr a-z A-Z\n')
             self.assertIn(b'BLUE', receive())
             os.write(master, b': printf 73 ; printf . cr\n')
@@ -185,7 +199,9 @@ class TestShellMode(unittest.TestCase):
             os.write(master, b'1 fg . cr\n')
             receive(b'ACTIVE\r\n')
             os.write(master, b'\x03')
-            self.assertIn(b'-2 ', receive())
+            resumed = receive()
+            self.assertIn(b'-2 ', resumed)
+            self.assertIn(b'\x1b[1;31r', resumed)
             os.write(master, b'42 . cr\n')
             self.assertIn(b'42 \r\n', receive())
             os.write(master, b'bye\n')
