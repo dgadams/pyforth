@@ -1287,13 +1287,20 @@ class TestRegressions(unittest.TestCase):
             self.run_source('file-size cwd')
             self.assertEqual(self.f.stack, [2, os.getcwd()])
 
-    def test_configured_exit_aliases(self):
+    def test_configured_exit_alias(self):
         self.f.load_file(ROOT / 'pyforth.fs')
-        for name in ('q', 'quit'):
-            self.assertIs(self.f.words[name], self.f.words['bye'])
-            with self.assertRaises(SystemExit) as err:
-                self.run_source(name)
-            self.assertEqual(err.exception.code, 0)
+        self.assertFalse(self.f._word_defined('quit'))
+        self.assertIs(self.f.words['q'], self.f.words['bye'])
+        with self.assertRaises(SystemExit) as err:
+            self.run_source('q')
+        self.assertEqual(err.exception.code, 0)
+
+    def test_configured_cls(self):
+        self.f.load_file(ROOT / 'pyforth.fs')
+        self.run_source('1 2 page')
+        self.assertEqual(self.f.stack, [1, 2])
+        self.run_source('cls')
+        self.assertEqual(self.f.stack, [])
 
     def test_list_append_and_pop(self):
         self.f.load_file(ROOT / 'pyforth.fs')
@@ -1303,7 +1310,7 @@ class TestRegressions(unittest.TestCase):
         self.assertEqual(self.f.stack, [[10], 20])
 
     def test_config_aliases_and_library(self):
-        aliases = 'endif break 0= 0<> q quit cls'.split()
+        aliases = 'endif break 0= 0<> q'.split()
         self.assertFalse(set(aliases).intersection(self.f._all_word_names()))
         self.f.load_file(os.path.join(os.path.dirname(pyforth.__file__), 'pyforth.fs'))
         self.assertTrue(set(aliases).issubset(self.f._all_word_names()))
@@ -1657,7 +1664,7 @@ class TestReference(unittest.TestCase):
                 f.load_stream(io.StringIO(source), name)
             except SystemExit as err:
                 exit_status = err.code
-            expected = {'die': 1, '(bye)': 0, 'q': 0, 'quit': 0, 'bye': 0,
+            expected = {'die': 1, '(bye)': 0, 'q': 0, 'bye': 0,
                         'Startup and the prompt': 0, 'Exit the prompt': 0}
             self.assertEqual(exit_status, expected.get(name))
             self.assertFalse(f.loops)

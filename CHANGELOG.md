@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.2.1
+
+- Give foreground programs the full terminal in PFSH. Restore the status
+  line and scrolling area when an editor exits or suspends, including
+  after a terminal resize.
+- **Compatibility change** — `cls` now clears the data stack as well as
+  the screen. Use `page` to preserve the stack. The bundled configuration
+  no longer defines `quit`. Use `bye` or `q` to exit.
+
 ## 2.2.0
 
 - Rename the bundled `pyforth.conf` to `pyforth.fs` beside `pyforth.py`.

@@ -1,4 +1,4 @@
-# PyForth 2.2.0
+# PyForth 2.2.1
 
 PyForth is a Forth-inspired interpreter written in Python. It runs interactively
 or executes `.fs` scripts. It uses Python objects on the data stack and does
@@ -11,8 +11,8 @@ not aim for full ANS Forth or Gforth compatibility.
 
 | Command | Prompt | Default vocabulary |
 | --- | --- | --- |
-| `python3 pyforth.py` | `=>` | 259 names |
-| `python3 pfsh.py` | `pfsh>` | All 259 PyForth names plus 24 shell words |
+| `python3 pyforth.py` | `=>` | 258 names |
+| `python3 pfsh.py` | `pfsh>` | All 258 PyForth names plus 24 shell words |
 
 Both programs run Forth. Choose PFSH for interactive commands,
 directory changes, argument lists, native pipelines and job control. Plain
@@ -53,7 +53,7 @@ python3 pyforth.py --script examples/examples.fs
 python3 pyforth.py
 ~~~
 
-The version command should print `pyforth 2.2.0`. The example script prints
+The version command should print `pyforth 2.2.1`. The example script prints
 two hexadecimal conversions and the number vocabulary, then exits with
 status zero. At the `=>` prompt, type `bye` to exit.
 
@@ -67,8 +67,8 @@ the project directory.
 | Startup | Names available |
 | --- | ---: |
 | Standalone `pyforth.py` | 223 |
-| With the bundled library and seven aliases | 259 |
-| With `extras.fs` loaded too | 291 |
+| With the bundled library and configured words | 258 |
+| With `extras.fs` loaded too | 290 |
 
 Run only trusted scripts and configuration files. PyForth can execute
 Python code and shell commands with your account’s permissions.
@@ -118,7 +118,8 @@ At the interactive prompt, enter
 ~~~
 
 Use `.s` to inspect the stack and `help dup` to look up a word.
-Use `page` or its alias `cls` to clear the screen. Type `bye` to exit. The bundled configuration also accepts `q` and `quit`.
+Use `page` to clear the screen while keeping the stack. Use `cls` to clear
+both the screen and the data stack. Type `bye` or `q` to exit.
 
 Use `>string` to run an execution token and push its standard output as a
 string, preserving spaces and newlines. Any results from the word remain
@@ -222,7 +223,7 @@ PFSH adds these options to the [shared options](#command-line-options).
 
 ### Which words can I use?
 
-PFSH provides 283 names by default and 315 with `extras.fs`.
+PFSH provides 282 names by default and 314 with `extras.fs`.
 The table lists **all 24 PFSH additions** alongside related words you can
 use in either program. Counts assume the supplied configuration and no
 personal definitions. The [complete vocabulary](docs/vocabulary.md) lists
@@ -233,7 +234,7 @@ every word with its stack effect, purpose and manual page.
 | Work with files and directories | `cwd` `path-join` `file-size` `file-exists?` `dir-exists?` | `cd` `pwd` `glob` `pushd` `popd` `dirs` |
 | Inspect programs and environment | `getenv` `getenv-or` `setenv` `unsetenv` | `which` `env` `pid` |
 | Run commands or capture output | `system` `sh` `sh?` `sh>` `$?` | `run` `capture` `pipe` `pipe>` |
-| Manage the session | `words` `help` `see` `bye` `q` `quit` `prompt` | `history` `history-clear` |
+| Manage the session | `words` `help` `see` `bye` `q` `prompt` | `history` `history-clear` |
 | Manage background jobs on POSIX | No job-control words | `spawn` `pipe&` `jobs` `$!` `wait` `fg` `bg` `signal` `kill` |
 
 In both programs, `words` shows everything currently defined. Try these

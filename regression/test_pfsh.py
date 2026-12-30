@@ -288,7 +288,7 @@ class TestShellMode(unittest.TestCase):
             vm.load_file(ROOT / 'pyforth.fs')
         plain = set(core._all_word_names())
         extended = set(shell._all_word_names())
-        self.assertEqual((len(plain), len(extended)), (259, 283))
+        self.assertEqual((len(plain), len(extended)), (258, 282))
         self.assertEqual(plain | set(pfsh.SHELL_DOCS), extended)
         self.assertEqual(extended - plain, set(pfsh.SHELL_DOCS))
         self.assertTrue({'sh', 'sh?', 'sh>', '$?', 'system', 'cwd'} <= plain)

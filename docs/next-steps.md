@@ -1,4 +1,4 @@
-# PyForth and PFSH 2.2.0 — maintenance handoff
+# PyForth and PFSH 2.2.1 — maintenance handoff
 
 ## Start the next chat here
 
@@ -15,7 +15,7 @@
 
 ## Current baseline
 
-The working release is **2.2.0**, based on `2.1.0` (`559ec95`). Check Git
+The working release is **2.2.1**, based on `2.2.0` (`e1582a4`). Check Git
 rather than assuming anything about release tags, the staging area or origin.
 The release workflow is local review, explicit approval for commit and tag,
 then a manual push by the owner. Keep historical copies such as
@@ -27,7 +27,7 @@ then a manual push by the owner. Keep historical copies such as
   loads `shell.fs`, a pure Forth library. Do not restore `pyforth.py --shell`.
 - Shared settings go in `~/.config/pyforth/pyforth.fs`. PFSH then reads
   `~/.config/pyforth/shell.fs`. Both support `prompt`. The default vocabularies
-  have 259 and 283 names respectively.
+  have 258 and 282 names respectively.
 - Prioritize macOS and Linux. WSL is the recommended Windows environment
   for full PFSH behavior. Native Windows retains plain PyForth and limited
   cmd.exe execution. It is not a current development priority.

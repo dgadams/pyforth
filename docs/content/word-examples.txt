@@ -152,7 +152,6 @@ py-call|3 4 2 "math.hypot" py-call
 py-eval|"2 + 3" py-eval
 py:|py:~NL~answer = 42~NL~;py
 q|q
-quit|quit
 r/o|"stdlib.fs" r/o open-file throw close-file throw
 r/w|"stdlib.fs" r/w open-file throw close-file throw
 r>|10 >r r>

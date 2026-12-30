@@ -1,5 +1,11 @@
 # Upgrading PyForth
 
+## Moving from 2.2.0 to 2.2.1
+
+Replace `cls` with `page` in scripts that need to keep stack values.
+Replace `quit` with `bye`, or add `synonym quit bye` to
+`~/.config/pyforth/pyforth.fs` to restore the alias.
+
 ## Moving from 2.1.0 to 2.2.0
 
 Move your personal `~/.config/pyforth.conf` to `~/.config/pyforth/pyforth.fs`.

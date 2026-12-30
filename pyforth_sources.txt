@@ -51,7 +51,7 @@ except ImportError:
     termios = tty = None
     import msvcrt
 
-VERSION = "2.2.0"
+VERSION = "2.2.1"
 
 
 # ----------------------------------------------------------------------
@@ -4021,14 +4021,15 @@ if __name__ == '__main__':
 \ Default vocabulary. The interpreter also runs without this file.
 "stdlib.fs" require
 
+\ word definitions
+: cls page clear ;
+
 \ Compatibility names
 synonym endif    then
 synonym break    leave
 synonym 0=       0==
 synonym 0<>      0!=
 synonym q        bye
-synonym quit     bye
-synonym cls      page
 
 ==> stdlib.fs <==
 \ Copyright (c) 2026 dgadams

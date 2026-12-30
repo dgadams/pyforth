@@ -1,6 +1,6 @@
-# PyForth and PFSH 2.2.0 vocabulary
+# PyForth and PFSH 2.2.1 vocabulary
 
-With the bundled configuration, **PyForth has 259 names**. **PFSH has 283**, including every PyForth name. Personal configuration can add or replace words.
+With the bundled configuration, **PyForth has 258 names**. **PFSH has 282**, including every PyForth name. Personal configuration can add or replace words.
 
 Run `python3 pfsh.py` for PFSH. Use `words-in shell` there to list its additions. Use `[defined] cd .` in either interpreter to check the current session.
 
@@ -297,17 +297,16 @@ The [PDF reference](pyforth-reference.pdf) gives stack effects and examples. The
 | `time` | `-- s` | Return the local time as HH:MM:SS | 50 |
 | `tuck` | `a b -- b a b` | Copy top item below second item | 13 |
 
-## Both programs / pyforth.fs aliases (7)
+## Both programs / pyforth.fs (6)
 
 | Word | Stack effect | Meaning | Page |
 |---|---|---|---:|
 | `0<>` | `n -- flag` | Alias for 0!= | 20 |
 | `0=` | `n -- flag` | Alias for 0== | 20 |
 | `break` | `--` | Alias for leave | 30 |
-| `cls` | `--` | Alias for page | 46 |
+| `cls` | `... --` | Clear the screen and empty the data stack | 46 |
 | `endif` | `--` | Alias for then | 29 |
 | `q` | `--` | Alias for bye | 53 |
-| `quit` | `--` | Alias for bye | 53 |
 
 ## Optional in either program (32)
 

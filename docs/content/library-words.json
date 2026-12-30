@@ -5,6 +5,11 @@
     "r@": "a -- a"
   },
   "words": {
+    "cls": {
+      "source": "pyforth.fs",
+      "description": "Clear the screen and empty the data stack",
+      "effect": "... --"
+    },
     "-rot": {
       "description": "Move the top item below the next two",
       "effect": "a b c -- c a b"

@@ -325,13 +325,17 @@ def render_guides(pages, first, prefix, label, level):
         end()
 
 
+def library_source(word):
+    return LIBRARY_WORDS['words'][word].get('source', 'stdlib.fs')
+
+
 def render_reference_row(row, y):
     word, descriptions, diagram, return_diagram, inline, code, height = row
     txt(36, y - 11, word, 'Courier-Bold', 11, navy)
     if word in SHELL_DOCS:
         txt(116, y - 11, 'PFSH only', 'Helvetica-Bold', 9, teal)
     elif word in LIBRARY_WORDS['words']:
-        txt(116, y - 11, 'stdlib.fs', 'Helvetica-Bold', 9, teal)
+        txt(116, y - 11, library_source(word), 'Helvetica-Bold', 9, teal)
     baseline = y - 11
     if inline:
         draw_diagram(diagram, 195, baseline)
@@ -371,7 +375,7 @@ def build(output):
     txt(44, 510, f'Version {VERSION}', 'Helvetica-Bold', 16, '#a9d9d7')
     line(44, 471, 568, 471, '#507287')
     txt(44, 425, 'PyForth and PFSH, the optional Forth shell.', 'Helvetica', 15, '#ffffff')
-    txt(44, 402, '259 shared names and 24 PFSH additions.', 'Helvetica', 15, '#ffffff')
+    txt(44, 402, '258 shared names and 24 PFSH additions.', 'Helvetica', 15, '#ffffff')
     txt(44, 54, f'{LICENSE[1]}  /  {LICENSE[0]}', 'Helvetica', 10, '#a9d9d7')
     c.linkRect('', 'license', (44, 49, 260, 68), thickness=0)
     txt(44, 81, 'Primer  /  User guide  /  Word reference  /  A-Z index', 'Helvetica', 11, '#a9d9d7')
@@ -465,7 +469,7 @@ def build(output):
             if w in SHELL_DOCS:
                 txt(x + 92, y, 'PFSH', 'Helvetica-Bold', 8, teal)
             elif w in LIBRARY_WORDS['words']:
-                txt(x + 92, y, 'stdlib.fs', 'Helvetica-Bold', 8, teal)
+                txt(x + 92, y, library_source(w), 'Helvetica-Bold', 8, teal)
             txt(x + 145, y, str(wordpage[w]), 'Helvetica', 9, teal)
             c.linkRect('', f'page{wordpage[w]}', (x, y - 3, x + 170, y + 10), relative=0, thickness=0)
         end()
@@ -489,7 +493,7 @@ def vocabulary_guide():
     core.load_file(ROOT / 'extras.fs')
     extras = set(core._all_word_names()) - common
     shell = set(SHELL_DOCS)
-    library = set(LIBRARY_WORDS['words'])
+    library = {w for w in LIBRARY_WORDS['words'] if library_source(w) == 'stdlib.fs'}
     aliases = common - builtin - library
     assert set(data) == common | shell and not common & shell
     lines = [
@@ -507,7 +511,7 @@ def vocabulary_guide():
             ('PFSH only', shell),
             ('Both programs / built into pyforth.py', builtin),
             ('Both programs / stdlib.fs', library),
-            ('Both programs / pyforth.fs aliases', aliases)]:
+            ('Both programs / pyforth.fs', aliases)]:
         lines += [f'## {heading} ({len(names)})', '',
                   '| Word | Stack effect | Meaning | Page |', '|---|---|---|---:|']
         for word in sorted(names):
