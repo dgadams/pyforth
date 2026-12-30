@@ -652,6 +652,27 @@ class TestForth(unittest.TestCase):
                 env={**os.environ, 'HOME': home, 'USERPROFILE': home})
         self.assertEqual(result.stdout, '<2> 1 2 \n', result.stderr)
 
+    def test_personal_symlink_keeps_bundled_require_directory(self):
+        with tempfile.TemporaryDirectory() as folder:
+            home = Path(folder)
+            personal = home / '.config' / 'pyforth' / 'pyforth.fs'
+            personal.parent.mkdir(parents=True)
+            try:
+                personal.symlink_to(ROOT / 'pyforth.fs')
+            except (OSError, NotImplementedError) as error:
+                self.skipTest(f"Cannot create symlinks: {error}")
+            with unittest.mock.patch.object(Path, 'home', return_value=home):
+                self.assertEqual(pyforth.config_files(), [str(ROOT / 'pyforth.fs')])
+            env = dict(os.environ, HOME=folder, USERPROFILE=folder)
+            for launcher in ('pyforth.py', 'pfsh.py'):
+                with self.subTest(launcher=launcher):
+                    result = subprocess.run(
+                        [sys.executable, ROOT / launcher, '--no-repl',
+                         '-e', '41 1+ .'], cwd=folder, env=env,
+                        input='', text=True, capture_output=True, timeout=5)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertEqual(result.stdout.strip(), '42')
+
     def test_cli_stdin_and_options(self):
         with tempfile.TemporaryDirectory() as root:
             env = os.environ.copy()

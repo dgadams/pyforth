@@ -19,6 +19,8 @@ and synonyms keep those objects alive even when a name is reused.
 """
 
 import atexit
+import getpass
+import socket
 import contextlib
 import errno
 import io
@@ -51,7 +53,23 @@ except ImportError:
     termios = tty = None
     import msvcrt
 
-VERSION = "2.2.1"
+VERSION = "2.3.1"
+
+_COLORS = "black red green yellow blue magenta cyan white".split()
+_STYLES = dict(reset=0, bold=1, dim=2, underline=4, reverse=7)
+for offset, color in enumerate(_COLORS):
+    _STYLES[color] = 30 + offset
+    _STYLES['bright-' + color] = 90 + offset
+
+
+def _style(name):
+    if name not in _STYLES:
+        raise ValueError(f"Unknown terminal style: {name}")
+    if (not sys.stdout.isatty() or 'NO_COLOR' in os.environ
+            or os.getenv('TERM') == 'dumb'):
+        return ''
+    return f"\033[{_STYLES[name]}m"
+
 
 
 # ----------------------------------------------------------------------
@@ -605,6 +623,18 @@ WORD_INFO = {
     'system':     ('( cmd -- code ) Run shell command and push exit code',
                    ('system',), lambda vm: lambda:
                                     vm.push(vm._shell(vm.pop()).returncode)),
+    'style':      ('( name -- ) Apply a terminal style. Use "reset" to finish',
+                   ('system',), lambda vm: vm._apply_style),
+    'state':      ('( -- flag ) True while compiling, false when interpreting',
+                   ('compiler',), lambda vm: lambda: vm.push(vm.compiling)),
+    'immediate':  ('( -- ) Run the last named definition at compile time',
+                   ('compiler',), lambda vm: vm._immediate),
+    'literal':    ('( x -- ) Compile a value for later use (run time -- x)',
+                   ('compiler',), lambda vm: vm._compile_top),
+    '[':          ('( -- ) Pause compilation to interpret source',
+                   ('compiler',), lambda vm: vm._pause_compilation),
+    ']':          ('( -- ) Resume the current definition after [',
+                   ('compiler',), lambda vm: vm._resume_compilation),
     'prompt':     ('( -- text ) Read the prompt template. Set with TO PROMPT',
                    (),          lambda vm: lambda: vm.push(vm._prompt.value)),
     'sh>':        ('( command -- text ) Run a shell command and capture '
@@ -775,6 +805,12 @@ class Terminal:
                 raise
             self._midline = not text.endswith('\n')
 
+    def _apply_style(self):
+        sequence = _style(str(self.pop()))
+        if sequence:
+            sys.stdout.write(sequence)
+            sys.stdout.flush()
+
     def _layout(self):
         """Scroll everything above the bottom row; put the cursor there."""
         rows, _ = term_rows_cols()
@@ -885,6 +921,8 @@ class Terminal:
 
     def _mode(self):
         """What the next line of input will be treated as."""
+        if self._paused:
+            return "BRACKET"
         if self.compiling:
             return "COMPILE"
         if self.pending_tokens:
@@ -894,13 +932,14 @@ class Terminal:
         return "INTERP"
 
     def _prompt_str(self):
-        if self._mode() != "INTERP":
+        continuing = self._mode() != "INTERP"
+        template = self.default_prompt
+        if self._kind('prompt') == 'value':
+            value = self.words['prompt'].cell.value
+            if isinstance(value, str):
+                template = value
+        if continuing and '{mode}' not in template:
             return ".. "
-        if self._kind('prompt') != 'value':
-            return self.default_prompt
-        template = self.words['prompt'].cell.value
-        if not isinstance(template, str):
-            return self.default_prompt
         try:
             cwd = os.getcwd()
         except OSError:
@@ -919,16 +958,44 @@ class Terminal:
 
         fields = {'cwd': printable(cwd), 'shortcwd': printable(shortcwd),
                   'depth': len(self.stack), 'status': self.status}
-        # Substitute known names only. Never evaluate user input on redraw.
-        return re.sub(r'{(cwd|shortcwd|depth|status)}',
-                      lambda m: str(fields[m[1]]), template)
+        fields.update(mode=self._mode(), version=VERSION, pid=os.getpid(),
+                      time=time.strftime('%H:%M'))
+        if '{user}' in template:
+            try:
+                fields['user'] = printable(getpass.getuser())
+            except (KeyError, OSError, ImportError):
+                fields['user'] = '?'
+        if '{host}' in template or '{hostname}' in template:
+            try:
+                host = printable(socket.gethostname())
+            except OSError:
+                host = '?'
+            fields.update(hostname=host, host=host.split('.')[0])
+
+        def expand(match):
+            key = match[1]
+            if key in _STYLES:
+                return _style(key)
+            if key == 'failure':
+                if not self.status:
+                    return ''
+                return f"{_style('red')}({self.status}){_style('reset')} "
+            return str(fields.get(key, match[0]))
+
+        return re.sub(r'{([a-z-]+)}', expand, template)
 
     def _prepare_terminal(self):
         _enable_ansi()
         self._page()
 
     def _read_line_input(self):
-        return input(self._prompt_str())
+        prompt = self._prompt_str()
+        if readline and sys.stdin.isatty() and sys.stdout.isatty():
+            # GNU readline counts only visible columns between redraws.
+            if 'libedit' not in (readline.__doc__ or ''):
+                prompt = re.sub(
+                    r'\033\[\d+m', lambda m: '\001' + m[0] + '\002', prompt)
+        return input(prompt)
 
     def _on_resize(self, _signum, _frame):
         """Move the status bar and prompt to the new bottom rows."""
@@ -1002,6 +1069,7 @@ class _Word:
     def __init__(self, name, action, source=None, kind='user', cell=None):
         self.name = name
         self.action = action
+        self.immediate = False
         self.source = source
         self.kind = kind
         self.cell = cell
@@ -1283,6 +1351,10 @@ class Forth(Terminal):
         }
         self.words['prompt'].kind = 'value'
         self.words['prompt'].cell = self._prompt
+        self._latest = None
+        self._compiler_input = None
+        for name in ('[', 'literal'):
+            self.words[name].immediate = True
         if startup or interactive:
             atexit.register(self._clear_status)
         if interactive:
@@ -1356,7 +1428,7 @@ class Forth(Terminal):
         if self.py_lines is None:
             if word != 'py:':
                 self.feed_tokens(self.tokenize(line))
-            elif self.compiling or self.pending_tokens:
+            elif self.compiling or self._paused or self.pending_tokens:
                 raise SyntaxError("PY: cannot be inside a definition or block")
             else:
                 self.py_lines = []
@@ -1390,14 +1462,20 @@ class Forth(Terminal):
     def _open_block_depth(self, tokens):
         """Return nesting depth of unclosed IF/DO/BEGIN/CASE blocks."""
         stack = []
-        in_colon = self.compiling
+        in_colon = self.compiling or self._paused
+        paused = self._paused
         # A new THEN alias can close a block later on the same line.
         closers = set()
         for i, t, word in self._structure(tokens):
             if in_colon:
                 if t == ';':
-                    in_colon = False
-                continue
+                    in_colon = paused = False
+                    continue
+                if t in ('[', ']'):
+                    paused = t == '['
+                    continue
+                if not paused:
+                    continue
             if t in (':', ':noname'):
                 in_colon = True
             elif (getattr(word, 'name', None) == 'synonym'
@@ -1455,15 +1533,83 @@ class Forth(Terminal):
 
     def _start_definition(self, name=None):
         """Enter compile state. None: read a name next. False: :NONAME."""
+        if self._paused or self.compiling:
+            raise SyntaxError("Nested definition")
+        self._latest = None
         self.compiling = True
         self.current_word = name
 
     def _end_definition(self):
         """Reset compiler state without mutating a finished word's body."""
-        self.compiling = False
+        self.compiling = self._paused = False
         self.current_word = None
         self.current_def = []
         self.local_names = set()
+
+    def lookup(self, name):
+        """Return the current execution token for a dictionary word."""
+        return self._lookup(name.lower())
+
+    def define(self, name, action):
+        """Register a zero-argument Python action and return its token."""
+        if not name or any(c.isspace() for c in name):
+            raise ValueError("Expected one word name")
+        if not callable(action):
+            raise TypeError("Expected a callable")
+        return self._define(name.lower(), action)
+
+    def define_immediate(self, name, action):
+        word = self.define(name, action)
+        word.immediate = True
+        return word
+
+    def execute_word(self, name):
+        self.lookup(name)()
+
+    def next_token(self):
+        """Consume one source token from the active compiler callback."""
+        if self._compiler_input is None:
+            raise SyntaxError("No active compiler input")
+        tokens, i = self._compiler_input
+        if i >= len(tokens) or tokens[i] == ';':
+            raise SyntaxError("Missing compiler operand")
+        self._compiler_input = tokens, i + 1
+        return tokens[i]
+
+    def _check_compiling(self):
+        if not self.compiling or self.current_word is None:
+            raise SyntaxError("Expected an active definition")
+
+    def compile_literal(self, value):
+        self._check_compiling()
+        self.current_def.append(self._literal(repr(value), value))
+
+    def compile_call(self, name):
+        self._check_compiling()
+        word = self.lookup(name)
+        if word.names:
+            raise SyntaxError("Cannot emit a parsing word without operands")
+        self.current_def.append(_Ref(name, word))
+
+    def _compile_top(self):
+        self._check_compiling()
+        self.compile_literal(self.pop())
+
+    def _pause_compilation(self):
+        self._check_compiling()
+        self.compiling, self._paused = False, True
+
+    def _resume_compilation(self):
+        if not self._paused:
+            raise SyntaxError("Unexpected ]")
+        self.compiling, self._paused = True, False
+
+    def _immediate(self):
+        word = self._latest
+        if (self.compiling or self._paused or word is None
+                or self.words.get(word.name) is not word or word.defines):
+            raise SyntaxError("IMMEDIATE needs a completed named definition")
+        word.immediate = True
 
     def _literal(self, source, value):
         """A compiled token that pushes a value fixed at compile time."""
@@ -1498,6 +1644,8 @@ class Forth(Terminal):
             i += 1
         elif tok == ';':
             self._finish_definition()
+        elif tok == ']':
+            raise SyntaxError('Unexpected ]')
         elif tok == 'recurse':
             if self.current_word is False:
                 raise SyntaxError("RECURSE needs a named definition")
@@ -1517,6 +1665,14 @@ class Forth(Terminal):
             self.current_def.append(self.syntax_aliases.get(raw.lower(), raw))
         elif tok in self.words:
             word = self.words[tok]
+            if word.immediate:
+                outer = self._compiler_input
+                self._compiler_input = tokens, i
+                try:
+                    word()
+                    return self._compiler_input[1]
+                finally:
+                    self._compiler_input = outer
             self.current_def.append(_Ref(raw, word))
             # Arguments such as HELP CHAR are names, not instructions.
             count = self._operand_count(tok, word)
@@ -1633,6 +1789,7 @@ class Forth(Terminal):
         else:
             word = lambda: self._call(body)
         word = self._define(name, word, body)
+        self._latest = word
         for item in body:
             if isinstance(item, _Ref) and item.word is None:
                 item.word = word  # RECURSE
@@ -1656,15 +1813,17 @@ class Forth(Terminal):
         # Evaluate one string as a sequence of Forth tokens.
         self.run_tokens(self.tokenize(str(self.pop())))
 
-    def run_tokens(self, tokens):
+    def run_tokens(self, tokens, *, source=True):
         """Interpret or compile a list of tokens."""
         i = 0
         while i < len(tokens):
             raw = tokens[i]
             tok = self._token_name(raw)
             i += 1
-            if self.compiling:
+            if source and self.compiling:
                 i = self._compile(raw, tok, tokens, i)
+            elif tok == ';' and self._paused:
+                raise SyntaxError("Missing ] before ;")
             elif tok == ':':
                 self._start_definition()
             elif tok.startswith(('."', 's"', 'abort"')) and tok[-1] == '"':
@@ -1689,7 +1848,7 @@ class Forth(Terminal):
                 self._tick(self._next_token(tokens, i, tok).lower())
                 i += 1
             elif tok in self.control:
-                i = self.control[tok](tokens, i)
+                i = self.control[tok](tokens, i, source)
             else:
                 # A compiled call keeps its binding across redefinitions.
                 word = getattr(raw, 'word', None) or self.words.get(tok)
@@ -1720,7 +1879,7 @@ class Forth(Terminal):
         """Run a definition with its own locals, honouring EXIT."""
         outer_locals, self.locals = self.locals, {}
         try:
-            self.run_tokens(body)
+            self.run_tokens(body, source=False)
         except _ForthExit:
             pass
         finally:
@@ -1751,16 +1910,16 @@ class Forth(Terminal):
         block = tokens[pos]
         return block.marks, pos + block.end
 
-    def _exec_if(self, tokens, i):
+    def _exec_if(self, tokens, i, source):
         marks, end = self._bounds(tokens, i)
         other = i - 1 + marks[0] if marks else end
         if self.pop():
-            self.run_tokens(tokens[i:other])
+            self.run_tokens(tokens[i:other], source=source)
         elif marks:
-            self.run_tokens(tokens[other + 1:end])
+            self.run_tokens(tokens[other + 1:end], source=source)
         return end + 1
 
-    def _exec_case(self, tokens, i):
+    def _exec_case(self, tokens, i, source):
         """selector CASE value OF ... ENDOF ... default ENDCASE.
 
         The selector is popped on entry, so no branch sees it on the stack.
@@ -1770,21 +1929,21 @@ class Forth(Terminal):
         pos = i - 1
         for k in range(0, len(marks), 2):
             of, endof = pos + marks[k], pos + marks[k + 1]
-            self.run_tokens(tokens[i:of])
+            self.run_tokens(tokens[i:of], source=source)
             if selector == self.pop():
-                self.run_tokens(tokens[of + 1:endof])
+                self.run_tokens(tokens[of + 1:endof], source=source)
                 break
             i = endof + 1
         else:
-            self.run_tokens(tokens[i:end])
+            self.run_tokens(tokens[i:end], source=source)
         return end + 1
 
-    def _indexed_iteration(self, body, index):
+    def _indexed_iteration(self, body, index, source):
         """Restore outer indices on every exit, including LEAVE and THROW."""
         depth = len(self.loops)
         self.loops.append(index)
         try:
-            self.run_tokens(body)
+            self.run_tokens(body, source=source)
         except _ForthLeave:
             return False
         except _ForthContinue:
@@ -1793,7 +1952,7 @@ class Forth(Terminal):
             del self.loops[depth:]
         return True
 
-    def _exec_do(self, tokens, i):
+    def _exec_do(self, tokens, i, source):
         """DO excludes the limit, like range(); equal bounds skip the loop.
 
         LOOP advances by one. +LOOP pops its step after each pass, must
@@ -1809,7 +1968,7 @@ class Forth(Terminal):
                 "Descending DO requires +LOOP with a negative step")
         ascending = idx <= limit
         while (idx < limit) if ascending else (idx > limit):
-            if not self._indexed_iteration(body, idx):
+            if not self._indexed_iteration(body, idx, source):
                 break
             step = self.pop() if stepped else 1
             if type(step) is not int or step == 0:
@@ -1819,28 +1978,28 @@ class Forth(Terminal):
             idx += step
         return end + 1
 
-    def _exec_for(self, tokens, i):
+    def _exec_for(self, tokens, i, source):
         """Push each item of an iterable before running the FOR body."""
         _, end = self._bounds(tokens, i)
         body = tokens[i:end]
         for index, item in enumerate(self.pop()):
             self.push(item)
-            if not self._indexed_iteration(body, index):
+            if not self._indexed_iteration(body, index, source):
                 break
         return end + 1
 
-    def _exec_begin(self, tokens, i):
+    def _exec_begin(self, tokens, i, source):
         marks, end = self._bounds(tokens, i)
         mid = i - 1 + marks[0] if marks else end
         before, after = tokens[i:mid], tokens[mid + 1:end]
         kind = tokens[end].lower()
         while True:
             try:
-                self.run_tokens(before)
+                self.run_tokens(before, source=source)
                 if kind == 'repeat':
                     if not self.pop():
                         break
-                    self.run_tokens(after)
+                    self.run_tokens(after, source=source)
                 elif kind == 'until' and self.pop():
                     break
             except _ForthLeave:
@@ -2020,7 +2179,8 @@ class Forth(Terminal):
         """Format stored source consistently for HELP and SEE."""
         if word.kind == 'constant':
             return f"{word.source[0]} constant {name}"
-        return f": {name} {' '.join(word.source)} ;"
+        suffix = " immediate" if word.immediate else ""
+        return f": {name} {' '.join(word.source)} ;{suffix}"
 
     def _show_help(self, name):
         """Display stack effect and description for `name`."""
@@ -2117,7 +2277,7 @@ class Forth(Terminal):
         except Exception as err:
             # Preserve the stack lists exposed to Python.
             # Mutable values and other side effects are not rolled back.
-            if self.compiling:
+            if (self.compiling or self._paused) and not self._compiler_input:
                 self._cancel_input()
             self.stack[:] = stack
             self.rstack[:] = rstack
@@ -2136,6 +2296,7 @@ class Forth(Terminal):
             raise SyntaxError(f"Cannot redefine: {name}")
         if self._kind(name) == 'variable':
             self.vars.bindings.pop(name, None)
+        self._latest = None
         self.words[name] = word
         if word.kind == 'variable':
             self.vars.bindings[name] = word.cell
@@ -2158,6 +2319,7 @@ class Forth(Terminal):
         cells.update((cell, cell.value) for cell in variables.values())
 
         def restore():
+            self._latest = None
             self.words = words.copy()
             self.syntax_aliases = aliases.copy()
             self.required = required.copy()
@@ -2381,7 +2543,7 @@ class Forth(Terminal):
             except Exception as err:
                 self._cancel_input()
                 raise RuntimeError(f"{name}:{lineno}: {err}") from err
-        if self.compiling or self.pending_tokens or self.py_lines is not None:
+        if self._mode() != "INTERP":
             self._cancel_input()
             raise SyntaxError(f"Unclosed block or definition in {name}")
 
@@ -2502,7 +2664,7 @@ class Forth(Terminal):
 
     def _py_namespace(self):
         """Globals shared by py: blocks, py-eval and py-call."""
-        self.py_env.update(stack=self.stack, vars=self.vars,
+        self.py_env.update(vm=self, stack=self.stack, vars=self.vars,
                            push=self.push, pop=self.pop)
         return self.py_env
 
@@ -2557,7 +2719,12 @@ def config_files():
     paths = (Path(__file__).resolve().with_name('pyforth.fs'),
              Path.home() / '.config' / 'pyforth' / 'pyforth.fs')
     # Keep load order while deduplicating paths that resolve to one file.
-    found = {path.resolve(): path for path in paths if path.is_file()}
+    # Relative REQUIRE uses the selected path's directory. A personal
+    # symlink to the bundled file must not replace its original path.
+    found = {}
+    for path in paths:
+        if path.is_file():
+            found.setdefault(path.resolve(), path)
     return [str(path) for path in found.values()]
 
 
@@ -3202,13 +3369,14 @@ class _Jobs:
 class Shell(Forth):
     """PyForth with optional shell words and terminal job control."""
 
-    default_prompt = "pfsh> "
-    cli_notes = """pfsh.py [--strict] [--trace] -c COMMAND
+    default_prompt = ("{green}{user}@{host}{reset} {cyan}{shortcwd}{reset} "
+                      "{yellow}[{depth}]{reset} {failure}{bright-white}pfsh> {reset}")
+    cli_notes = f"""pfsh.py [--strict] [--trace] -c COMMAND
   -c COMMAND  Run a command with stdin available and exit with its status
   --strict    Reject automatic /bin/sh fallback (explicit $$ still works)
   --trace     Show command routing on stderr
 Put PFSH flags before other options. Use $[12 3 *] for a Forth expression.
-PFSH adds 24 words to PyForth. Use words-in shell to list them.
+PFSH adds {len(SHELL_DOCS)} words to PyForth. Use words-in shell to list them.
 On POSIX, type programs at pfsh> or use $ in scripts. Use $$ for a child shell.
 Session commands: cd pwd export unset alias unalias jobs fg bg wait kill
                   type which source umask exec exit
@@ -3509,7 +3677,7 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
                 if condition == '||' and self.status == 0:
                     continue
                 try:
-                    self._execute(stages, background)
+                    self._execute_stages(stages, background)
                 except (OSError, ValueError) as err:
                     self.status = 1
                     self._err(f'pfsh: {err}\n')
@@ -3589,7 +3757,7 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
         self.stack, self.rstack, self.loops, self.locals = [], [], [], {}
         try:
             self.run_tokens(self.tokenize(source))
-            if self.compiling or len(self.stack) != 1 or self.rstack:
+            if self._mode() != "INTERP" or len(self.stack) != 1 or self.rstack:
                 raise ValueError('expected one result and a balanced return stack')
             return str(self.pop())
         except Exception as err:
@@ -3598,7 +3766,7 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
             self._cancel_input()
             self.stack, self.rstack, self.loops, self.locals, self.new_name = saved
 
-    def _execute(self, stages, background):
+    def _execute_stages(self, stages, background):
         commands, redirects, environments = [], [], []
         for words, files in stages:
             changes = {}
@@ -4259,3 +4427,30 @@ synonym q        bye
   len 0== ;
 : rest ( seq -- seq2 )
   1 skip ;
+
+==> colors.fs <==
+\ Copyright (c) 2026 dgadams
+\ SPDX-License-Identifier: MIT
+\ Optional terminal words ( -- ). Load with "colors.fs" require.
+: reset "reset" style ;
+: bold "bold" style ;
+: dim "dim" style ;
+: underline "underline" style ;
+: reverse-video "reverse" style ;
+: black "black" style ;
+: bright-black "bright-black" style ;
+: red "red" style ;
+: bright-red "bright-red" style ;
+: green "green" style ;
+: bright-green "bright-green" style ;
+: yellow "yellow" style ;
+: bright-yellow "bright-yellow" style ;
+: blue "blue" style ;
+: bright-blue "bright-blue" style ;
+: magenta "magenta" style ;
+: bright-magenta "bright-magenta" style ;
+: cyan "cyan" style ;
+: bright-cyan "bright-cyan" style ;
+: white "white" style ;
+: bright-white "bright-white" style ;
+: normal reset ;

@@ -1,4 +1,4 @@
-# PyForth 2.3.0
+# PyForth 2.3.1
 
 PyForth is a Forth-inspired interpreter written in Python. It runs interactively
 or executes `.fs` scripts. It uses Python objects on the data stack and does
@@ -11,8 +11,8 @@ not aim for full ANS Forth or Gforth compatibility.
 
 | Command | Prompt | Default vocabulary |
 | --- | --- | --- |
-| `python3 pyforth.py` | `=>` | 264 names |
-| `python3 pfsh.py` | `pfsh>` | All 264 PyForth names plus 24 shell words |
+| `python3 pyforth.py` | `=>` | Shared Forth words |
+| `python3 pfsh.py` | `pfsh>` | Shared Forth words plus shell words |
 
 Both programs run Forth. Choose PFSH for interactive commands,
 directory changes, argument lists, native pipelines and job control. Plain
@@ -53,7 +53,7 @@ python3 pyforth.py --script examples/examples.fs
 python3 pyforth.py
 ~~~
 
-The version command should print `pyforth 2.3.0`. The example script prints
+The version command should print `pyforth 2.3.1`. The example script prints
 two hexadecimal conversions and the number vocabulary, then exits with
 status zero. At the `=>` prompt, type `bye` to exit.
 
@@ -64,11 +64,15 @@ with just `pyforth.py`, using its built-in words. For additional helpers,
 keep `extras.fs` alongside the library and run `"extras.fs" require` from
 the project directory.
 
-| Startup | Names available |
-| --- | ---: |
-| Standalone `pyforth.py` | 229 |
-| With the bundled library and configured words | 264 |
-| With `extras.fs` loaded too | 296 |
+<!-- vocabulary:start -->
+
+| Startup | PyForth | PFSH |
+| --- | ---: | ---: |
+| Standalone `pyforth.py` | 229 | N/A |
+| Bundled configuration | 264 | 288 |
+| With `extras.fs` loaded too | 296 | 320 |
+
+<!-- vocabulary:end -->
 
 Run only trusted scripts and configuration files. PyForth can execute
 Python code and shell commands with your account’s permissions.
@@ -223,8 +227,7 @@ PFSH adds these options to the [shared options](#command-line-options).
 
 ### Which words can I use?
 
-PFSH provides 288 names by default and 320 with `extras.fs`.
-The table lists **all 24 PFSH additions** alongside related words you can
+The table lists **all PFSH additions** alongside related words you can
 use in either program. Counts assume the supplied configuration and no
 personal definitions. The [complete vocabulary](docs/vocabulary.md) lists
 every word with its stack effect, purpose and manual page.
@@ -249,7 +252,7 @@ cwd type cr
 $? . cr
 ~~~
 
-In PFSH, use `words-in shell` to see just the 24 additions. `help`
+In PFSH, use `words-in shell` to see just the shell additions. `help`
 explains a word's stack effect. `see` shows how a Forth word is defined.
 
 ~~~forth
@@ -680,7 +683,7 @@ Mark a named definition `immediate` to execute it during compilation.
 words through the live interpreter `vm`. Only load trusted extensions.
 
 See [the reference](docs/pyforth-reference.pdf#page=12) for the Forth
-and Python tutorials and [the compiler words](docs/pyforth-reference.pdf#page=19)
+and Python tutorials and [the compiler words](docs/pyforth-reference.pdf#page=21)
 for stack effects. Run [the example](examples/compiler.fs) with either launcher.
 
 ~~~sh

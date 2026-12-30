@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.3.1
+
+- Keep the bundled startup directory when the personal pyforth.fs is a
+  symlink to the bundled file. Both launchers can find stdlib.fs again.
+- Generate vocabulary counts for the manual, README and PFSH help.
+- Expand the reference with examples of flags, numeric types and startup
+  file resolution.
+
 ## 2.3.0
 
 - Add a colored PFSH prompt, shared prompt fields, STYLE and optional colors.fs.

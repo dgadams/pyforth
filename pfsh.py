@@ -543,12 +543,12 @@ class Shell(Forth):
 
     default_prompt = ("{green}{user}@{host}{reset} {cyan}{shortcwd}{reset} "
                       "{yellow}[{depth}]{reset} {failure}{bright-white}pfsh> {reset}")
-    cli_notes = """pfsh.py [--strict] [--trace] -c COMMAND
+    cli_notes = f"""pfsh.py [--strict] [--trace] -c COMMAND
   -c COMMAND  Run a command with stdin available and exit with its status
   --strict    Reject automatic /bin/sh fallback (explicit $$ still works)
   --trace     Show command routing on stderr
 Put PFSH flags before other options. Use $[12 3 *] for a Forth expression.
-PFSH adds 24 words to PyForth. Use words-in shell to list them.
+PFSH adds {len(SHELL_DOCS)} words to PyForth. Use words-in shell to list them.
 On POSIX, type programs at pfsh> or use $ in scripts. Use $$ for a child shell.
 Session commands: cd pwd export unset alias unalias jobs fg bg wait kill
                   type which source umask exec exit

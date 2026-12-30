@@ -29,6 +29,37 @@ LICENSE = (ROOT / 'LICENSE').read_text(encoding='utf-8').strip().split('\n\n')
 from pyforth import VERSION, DOCS, Forth
 from pfsh import SHELL_DOCS, Shell
 
+def vocabulary_layers():
+    """Measure clean sessions without loading personal startup files."""
+    core = Forth()
+    builtin = set(core._all_word_names())
+    core.load_file(ROOT / 'stdlib.fs')
+    library = set(core._all_word_names()) - builtin
+    core = Forth()
+    core.load_file(ROOT / 'pyforth.fs')
+    common = set(core._all_word_names())
+    configured = common - builtin - library
+    core.load_file(ROOT / 'extras.fs')
+    extras = set(core._all_word_names()) - common
+    extended = Shell()
+    extended.load_file(ROOT / 'pyforth.fs')
+    names = set(extended._all_word_names())
+    shell = names - common
+    if not common <= names or shell != set(SHELL_DOCS):
+        raise ValueError("PFSH vocabulary and SHELL_DOCS disagree")
+    return builtin, library, configured, common, extras, shell
+
+
+builtin, library, aliases, common, extras, shell = vocabulary_layers()
+counts = dict(builtin=len(builtin), library=len(library), configured=len(aliases),
+              shared=len(common), shell=len(shell), total=len(common | shell),
+              extras=len(extras))
+for guide in guides:
+    for block in guide['sections']:
+        block['description'] = re.sub(
+            r'@([a-z]+)@', lambda m: str(counts[m[1]]), block['description'])
+
+
 def entries():
     forth = Shell()
     docs = {**DOCS, **SHELL_DOCS}
@@ -375,7 +406,8 @@ def build(output):
     txt(44, 510, f'Version {VERSION}', 'Helvetica-Bold', 16, '#a9d9d7')
     line(44, 471, 568, 471, '#507287')
     txt(44, 425, 'PyForth and PFSH, the optional Forth shell.', 'Helvetica', 15, '#ffffff')
-    txt(44, 402, '264 shared names and 24 PFSH additions.', 'Helvetica', 15, '#ffffff')
+    txt(44, 402, f'{len(common)} shared names and {len(shell)} PFSH additions.',
+        'Helvetica', 15, '#ffffff')
     txt(44, 54, f'{LICENSE[1]}  /  {LICENSE[0]}', 'Helvetica', 10, '#a9d9d7')
     c.linkRect('', 'license', (44, 49, 260, 68), thickness=0)
     txt(44, 81, 'Primer  /  User guide  /  Word reference  /  A-Z index', 'Helvetica', 11, '#a9d9d7')
@@ -486,16 +518,6 @@ def build(output):
 
 def vocabulary_guide():
     """Show exactly which names each distribution file contributes."""
-    core = Forth()
-    builtin = set(core._all_word_names())
-    core.load_file(ROOT / 'pyforth.fs')
-    common = set(core._all_word_names())
-    core.load_file(ROOT / 'extras.fs')
-    extras = set(core._all_word_names()) - common
-    shell = set(SHELL_DOCS)
-    library = {w for w in LIBRARY_WORDS['words'] if library_source(w) == 'stdlib.fs'}
-    aliases = common - builtin - library
-    assert set(data) == common | shell and not common & shell
     lines = [
         f'# PyForth and PFSH {VERSION} vocabulary', '',
         f'With the bundled configuration, **PyForth has {len(common)} names**. '
@@ -527,6 +549,22 @@ def vocabulary_guide():
     return '\n'.join(lines)
 
 
+def readme_counts(path):
+    """Replace only the marked vocabulary table in the project README."""
+    start, end = '<!-- vocabulary:start -->', '<!-- vocabulary:end -->'
+    original = path.read_text(encoding='utf-8')
+    before, rest = original.split(start)
+    _, after = rest.split(end)
+    table = [
+        '| Startup | PyForth | PFSH |',
+        '| --- | ---: | ---: |',
+        f'| Standalone `pyforth.py` | {len(builtin)} | N/A |',
+        f'| Bundled configuration | {len(common)} | {len(common | shell)} |',
+        f'| With `extras.fs` loaded too | {len(common | extras)} | {len(common | extras | shell)} |',
+    ]
+    return '\n'.join([before + start, '', *table, '', end + after])
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path, default=ROOT / 'docs' / 'pyforth-reference.pdf')
@@ -538,9 +576,12 @@ def main():
         index = ROOT / 'docs' / 'word-index.json'
         expected = json.dumps(wordpage, indent=2, sort_keys=True) + '\n'
         vocabulary = ROOT / 'docs' / 'vocabulary.md'
-        for path, text in [(index, expected), (vocabulary, vocabulary_guide())]:
+        readme = ROOT / 'README.md'
+        for path, text in [(index, expected), (vocabulary, vocabulary_guide()),
+                           (readme, readme_counts(readme))]:
             if args.update_index:
-                path.write_text(text, encoding='utf-8')
+                if not path.exists() or path.read_text(encoding='utf-8') != text:
+                    path.write_text(text, encoding='utf-8')
             elif not path.exists() or path.read_text(encoding='utf-8') != text:
                 parser.exit(1, f'{path.name} is stale. Run build_reference.py --update-index.\n')
     else:

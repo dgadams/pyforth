@@ -17,7 +17,9 @@ On macOS or Linux, run from the project root
 
 The script checks Python and ReportLab. If ReportLab is missing, it installs
 it in a local `.venv-docs` environment, which requires internet access.
-It updates and checks `docs/word-index.json` and builds
+It measures the vocabulary without personal configuration, refreshes the
+marked table in the root README, updates `docs/vocabulary.md` and
+`docs/word-index.json`, and builds
 [`docs/pyforth-reference.pdf`](pyforth-reference.pdf).
 
 For a preview at another path
@@ -59,3 +61,9 @@ writing it, run `python3 docs/build_reference.py --check-index`.
 
 The PDF includes the [project license](../LICENSE) from the repository root.
 Rebuild it after changing the license or interpreter version.
+
+Guide descriptions in `content/guides.json` can use `@builtin@`, `@library@`,
+`@configured@`, `@shared@`, `@shell@`, `@extras@` and `@total@` for vocabulary counts.
+The builder expands these fields before rendering. Use
+`python3 docs/build_reference.py --check-index` to check the generated
+index, vocabulary and README table without writing files.

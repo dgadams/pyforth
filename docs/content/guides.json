@@ -228,6 +228,73 @@
     ]
   },
   {
+    "title": "Flags and numeric types",
+    "sections": [
+      {
+        "heading": "Read a comparison result",
+        "description": "A comparison leaves a Python Boolean on the stack. A period prints True or False and consumes the flag. In the default configuration, 0= is another name for 0== and 0<> means 0!=. Here the first two tests print True and the last prints False.",
+        "code": [
+          "0 0= . cr",
+          "5 0<> . cr",
+          "5 0== . cr"
+        ]
+      },
+      {
+        "heading": "Port a traditional Forth flag",
+        "description": "IF consumes its condition. A zero takes the false branch and a nonzero number takes the true branch. In arithmetic, True acts like 1. Some Forth programs expect a true flag to be an all-bits-set integer. Apply NEGATE to a Boolean comparison result to produce -1 or 0. The example prints zero, 2, -1 and 0.",
+        "code": [
+          ": describe 0= if .\" zero\" else .\" nonzero\" then ;",
+          "0 describe cr",
+          "true 1 + . cr",
+          ": zero-mask 0= negate ;",
+          "0 zero-mask . cr",
+          "7 zero-mask . cr"
+        ]
+      },
+      {
+        "heading": "Inspect a value without losing it",
+        "description": "1+ and 1- consume a number and push the result of adding or subtracting one. Integer inputs stay integers and floating-point inputs stay floats. TYPEOF prints the type and consumes the item. DUP makes an extra copy so you can print both the value and its type. Expect 3 int and 1.5 float.",
+        "code": [
+          "2 1+ dup . typeof cr",
+          "2.5 1- dup . typeof cr"
+        ]
+      }
+    ]
+  },
+  {
+    "title": "Startup files and relative paths",
+    "sections": [
+      {
+        "heading": "Follow a relative file name",
+        "description": "At the prompt a relative name starts in the working directory. Inside a source file, INCLUDE and REQUIRE start in the directory of the file that requested the load. Run this example from the project root. The bundled configuration already loaded stdlib.fs, so REQUIRE skips it and the last line prints 42.",
+        "code": [
+          "cwd type cr",
+          "\"stdlib.fs\" require",
+          "41 1+ . cr"
+        ]
+      },
+      {
+        "heading": "Choose between INCLUDE and REQUIRE",
+        "description": "INCLUDE runs a file every time. REQUIRE skips a file already loaded by its resolved path in this session. Use REQUIRE for shared definitions. Use INCLUDE when you intend to repeat setup. A failed first load can be retried after you correct the file.",
+        "code": [
+          "\"stdlib.fs\" require",
+          "\"./stdlib.fs\" require",
+          "[defined] 1+ . cr"
+        ]
+      },
+      {
+        "heading": "Diagnose a missing stdlib.fs at startup",
+        "description": "Both launchers check the bundled pyforth.fs before the personal one. If the personal path is a symlink to the bundled file, 2.3.1 keeps the first path and loads the file once. Its relative request for stdlib.fs therefore uses the project directory. A distinct personal file still loads afterward.",
+        "steps": [
+          "1. Check the file path and line number in the error message.",
+          "2. Check that pyforth.py, pyforth.fs and stdlib.fs are together.",
+          "3. Inspect ~/.config/pyforth/pyforth.fs for a symlink or a separate copy.",
+          "4. Keep personal overrides in a separate file if you want both files to run."
+        ]
+      }
+    ]
+  },
+  {
     "title": "PFSH startup order",
     "group": "PFSH",
     "sections": [
@@ -263,7 +330,7 @@
     "sections": [
       {
         "heading": "Choose your entry point",
-        "description": "PyForth starts at => with 264 names in the default configuration. PFSH starts at pfsh> with the same 264 names plus 24 shell words.",
+        "description": "PyForth starts at => with @shared@ names in the default configuration. PFSH starts at pfsh> with the same @shared@ names plus @shell@ shell words (@total@ names in all).",
         "code": [
           "python3 pyforth.py",
           "python3 pfsh.py"
@@ -271,7 +338,7 @@
       },
       {
         "heading": "Available in both",
-        "description": "The interpreter provides 229 names. The bundled library adds 29, including SH and SH?, and pyforth.fs adds five aliases and CLS, which clears the screen and data stack. SYSTEM runs a command string. SH> captures its output. $? returns the last status. CWD returns a directory string.",
+        "description": "The interpreter provides @builtin@ names. The bundled library adds @library@, including SH and SH?, and pyforth.fs adds @configured@ names including aliases and CLS, which clears the screen and data stack. SYSTEM runs a command string. SH> captures its output. $? returns the last status. CWD returns a directory string.",
         "code": [
           "cwd type cr",
           "\"echo hello\" sh> type cr",
@@ -280,7 +347,7 @@
       },
       {
         "heading": "Only in PFSH",
-        "description": "Use WORDS-IN SHELL to list the additions. The PFSH label in the glossary and alphabetical index marks these 24 names. Plain PyForth cannot load them by reading shell.fs alone.",
+        "description": "Use WORDS-IN SHELL to list the additions. The PFSH label in the glossary and alphabetical index marks these @shell@ names. Plain PyForth cannot load them by reading shell.fs alone.",
         "code": [
           "words-in shell",
           "help capture",
@@ -289,7 +356,7 @@
       },
       {
         "heading": "Check an unfamiliar session",
-        "description": "[DEFINED] checks a name without running it. With the bundled configuration, CWD is true in both programs. CD is true only in PFSH. Both can load 32 more words from extras.fs.",
+        "description": "[DEFINED] checks a name without running it. With the bundled configuration, CWD is true in both programs. CD is true only in PFSH. Both can load @extras@ more words from extras.fs.",
         "code": [
           "[defined] cwd . [defined] cd . cr",
           "\"extras.fs\" require"

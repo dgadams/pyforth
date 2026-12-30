@@ -52,7 +52,7 @@ except ImportError:
     termios = tty = None
     import msvcrt
 
-VERSION = "2.3.0"
+VERSION = "2.3.1"
 
 _COLORS = "black red green yellow blue magenta cyan white".split()
 _STYLES = dict(reset=0, bold=1, dim=2, underline=4, reverse=7)
@@ -2718,7 +2718,12 @@ def config_files():
     paths = (Path(__file__).resolve().with_name('pyforth.fs'),
              Path.home() / '.config' / 'pyforth' / 'pyforth.fs')
     # Keep load order while deduplicating paths that resolve to one file.
-    found = {path.resolve(): path for path in paths if path.is_file()}
+    # Relative REQUIRE uses the selected path's directory. A personal
+    # symlink to the bundled file must not replace its original path.
+    found = {}
+    for path in paths:
+        if path.is_file():
+            found.setdefault(path.resolve(), path)
     return [str(path) for path in found.values()]
 
 
