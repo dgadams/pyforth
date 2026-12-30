@@ -22,8 +22,8 @@ def load_content(name):
 LIBRARY_WORDS = load_content('library-words.json')
 PRIMER = load_content('primer.json')
 guides = load_content('guides.json')
-GUIDE_PAGES = [g for g in guides if not g.get('group')]
-SHELL_GUIDES = [g for g in guides if g.get('group') == 'PFSH']
+lessons = PRIMER + guides
+chapters = load_content('chapters.json')
 PREFACE = load_content('preface.json')
 LICENSE = (ROOT / 'LICENSE').read_text(encoding='utf-8').strip().split('\n\n')
 from pyforth import VERSION, DOCS, Forth
@@ -54,7 +54,7 @@ builtin, library, aliases, common, extras, shell = vocabulary_layers()
 counts = dict(builtin=len(builtin), library=len(library), configured=len(aliases),
               shared=len(common), shell=len(shell), total=len(common | shell),
               extras=len(extras))
-for guide in guides:
+for guide in lessons:
     for block in guide['sections']:
         block['description'] = re.sub(
             r'@([a-z]+)@', lambda m: str(counts[m[1]]), block['description'])
@@ -90,7 +90,7 @@ def entries():
 def word_examples():
     """Read one example per word. ~NL~ separates source lines."""
     examples = {}
-    for line in (ROOT / 'docs' / 'content' / 'word-examples.txt').read_text().splitlines():
+    for line in (ROOT / 'docs' / 'content' / 'word-examples.txt').read_text(encoding='utf-8').splitlines():
         if not line:
             continue
         word, source = line.split('|', 1)
@@ -179,8 +179,15 @@ def frame(n, title, kicker):
     txt(36, 761, f'PYFORTH  /  {VERSION}', 'Helvetica-Bold', 11, '#ffffff')
     txt(36, 710, kicker.upper(), 'Helvetica-Bold', 9, teal)
     txt(36, 680, title, 'Helvetica-Bold', 24, navy)
+    footer(n)
+
+
+def footer(n):
     line(36, 42, 576, 42)
-    txt(36, 25, 'PyForth  /  Quick reference', 'Helvetica', 8, muted)
+    txt(36, 25, 'PyForth  /  Guide and Reference', 'Helvetica', 8, muted)
+    for x, key, label in [(360, 'reference', 'Reference'), (442, 'index', 'Index')]:
+        txt(x, 25, label, 'Helvetica', 8, teal)
+        c.linkRect('', key, (x - 3, 19, x + 45, 36), thickness=0)
     txt(500, 25, 'Contents', 'Helvetica', 8, teal)
     c.linkRect('', 'contents', (496, 20, 535, 35), relative=0, thickness=0)
     txt(550, 25, str(n), 'Helvetica-Bold', 9, muted)
@@ -281,26 +288,46 @@ for title, desc, example, words in sections2:
     chunk, used = [], 0
     for word in words:
         row = reference_row(word)
-        if chunk and used + row[-1] > 440:
+        # Only the first page needs space for the introduction and example.
+        capacity = 552 if chunks else 440
+        if chunk and used + row[-1] > capacity:
             chunks.append(chunk)
             chunk, used = [], 0
         chunk.append(row)
         used += row[-1]
     if chunk:
         chunks.append(chunk)
+    # Keep each word with its diagram and example. Share a short final
+    # page with its predecessor without changing the topic order.
+    if len(chunks) > 1:
+        left, right = chunks[-2:]
+        gap = sum(row[-1] for row in left) - sum(row[-1] for row in right)
+        while len(left) > 1 and gap > left[-1][-1]:
+            gap -= 2 * left[-1][-1]
+            right.insert(0, left.pop())
     plans.append(chunks)
 
 starts = []
-page = 4 + len(PRIMER) + len(GUIDE_PAGES)
-shell_start = next(i for i, section in enumerate(sections2)
-                   if section[0].startswith('PFSH only /'))
-for i, chunks in enumerate(plans):
-    if i == shell_start:
-        shell_page = page
-        page += len(SHELL_GUIDES)
+chapter_pages = {}
+lesson_pages = {}
+page = 4
+for lesson in lessons:
+    chapter = lesson['chapter']
+    if chapter not in chapter_pages:
+        chapter_pages[chapter] = page
+        page += 1
+    lesson_pages[lesson['title']] = page
+    page += 1
+if list(chapter_pages) != list(chapters) or len(lesson_pages) != len(lessons):
+    raise ValueError('Check chapter order and unique lesson titles')
+shell_page = chapter_pages['PFSH']
+reference_page = page
+page = reference_page + 1
+for chunks in plans:
     starts.append(page)
     page += len(chunks)
 index_start = page
+index_entries = index_start + 1
 wordpage = {
     row[0]: starts[i] + j
     for i, chunks in enumerate(plans)
@@ -309,51 +336,172 @@ wordpage = {
 }
 
 
-def render_primer():
-    for i, page in enumerate(PRIMER):
-        title, blocks = page['title'], page['sections']
-        if i == 0:
-            dest('primer', 'Beginner primer', 1)
-        frame(4 + i, title, f'Beginner primer  /  {i + 1} of {len(PRIMER)}')
-        y = 640
-        for block in blocks:
-            heading, description = block['heading'], block['description']
-            code = block['steps'] if 'steps' in block else block['code']
-            txt(36, y, heading, 'Helvetica-Bold', 15, navy)
-            y = para(36, y - 23, description, size=11, leading=16) - 6
-            height = 15 * len(code) + 12
+def nav_row(x, y, width, title, number, key):
+    size = min(11, (width - 29) / stringWidth(title, 'Helvetica', 1))
+    txt(x, y, title, 'Helvetica', size, navy)
+    c.setFont('Helvetica-Bold', 10)
+    color(teal)
+    c.drawRightString(x + width, y, str(number))
+    line(x, y - 6, x + width, y - 6)
+    c.linkRect('', key, (x, y - 5, x + width, y + 13), thickness=0)
+
+
+def part_header(n, number, title, subtitle):
+    """A common opening page for teaching chapters and lookup sections."""
+    color(navy)
+    c.rect(0, 595, W, 197, fill=1, stroke=0)
+    txt(42, 749, f'PYFORTH  /  {VERSION}', 'Helvetica-Bold', 10, '#a9d9d7')
+    txt(477, 685, f'{number:02d}', 'Helvetica-Bold', 78, '#395b73')
+    txt(42, 680, title, 'Helvetica-Bold', 30, '#ffffff')
+    txt(43, 636, subtitle, 'Helvetica', 13, '#c5e8e6')
+    footer(n)
+
+
+def chapter_key(name):
+    return 'pfsh' if name == 'PFSH' else f'chapter{chapter_pages[name]}'
+
+
+def contents(license_page):
+    dest('contents', 'Contents')
+    frame(3, 'Contents', 'Navigation')
+    para(36, 642, 'Select a section title for its opening example, or go straight to a lesson.')
+    for col, names in enumerate((list(chapters)[:2], list(chapters)[2:])):
+        x, y = 36 + col * 288, 598
+        for name in names:
+            txt(x, y, name, 'Helvetica-Bold', 13, teal)
+            txt(x + 233, y, str(chapter_pages[name]), 'Helvetica-Bold', 10, teal)
+            c.linkRect('', chapter_key(name), (x, y - 5, x + 252, y + 14), thickness=0)
+            y -= 24
+            for i, lesson in enumerate(lessons):
+                if lesson['chapter'] == name:
+                    title = lesson['title']
+                    nav_row(x, y, 252, title, lesson_pages[title], f'lesson{i}')
+                    y -= 21
+            y -= 14
+        if y < 42:
+            raise ValueError('Contents exceeds page height')
+    txt(x, y, 'Lookup and license', 'Helvetica-Bold', 13, teal)
+    for title, n, key in [('Word reference', reference_page, 'reference'),
+                          ('Alphabetical word index', index_start, 'index'),
+                          (LICENSE[0], license_page, 'license')]:
+        y -= 23
+        if y < 54:
+            raise ValueError('Contents links exceed page height')
+        nav_row(x, y, 252, title, n, key)
+    end()
+
+
+def chapter_opener(name):
+    example = chapters[name]
+    topics = [(i, lesson['title']) for i, lesson in enumerate(lessons)
+              if lesson['chapter'] == name]
+    dest(chapter_key(name), name)
+    part_header(chapter_pages[name], list(chapters).index(name) + 1, name,
+                f"{len(topics)} lessons    /    Pages {lesson_pages[topics[0][1]]}"
+                f" to {lesson_pages[topics[-1][1]]}")
+    txt(42, 545, example['heading'], 'Helvetica-Bold', 17, navy)
+    y = para(42, 516, example['description'], width=517, size=12, leading=17) - 8
+    color(pale)
+    c.rect(42, y - 69, 528, 75, fill=1, stroke=0)
+    for j, row in enumerate(example['code']):
+        txt(56, y - 13 - 16 * j, row, 'Courier', 11, navy)
+    txt(56, y - 54, 'OUTPUT', 'Helvetica-Bold', 9, teal)
+    txt(116, y - 54, example['expected'], 'Courier-Bold', 11, navy)
+    y -= 112
+    txt(42, y, 'In this section', 'Helvetica-Bold', 13, teal)
+    step = min(32, (y - 64) / len(topics))
+    if step < 20:
+        raise ValueError(f'Too many lessons in {name}')
+    for i, title in topics:
+        y -= step
+        nav_row(42, y, 528, title, lesson_pages[title], f'lesson{i}')
+    end()
+
+
+def lesson_body(lesson, size, draw):
+    """Measure and render with the same line breaks and example spacing."""
+    x, width, y = 56, 500, 646
+    def paragraph(text, intro=False):
+        nonlocal y
+        point = size + 1 if intro else size
+        for row in wrap(text, 'Times-Roman', point, width):
+            if draw:
+                txt(x, y, row, 'Times-Roman', point, navy if intro else ink)
+            y -= point * 1.32
+        y -= 9 if intro else 3
+
+    code_step = 13 if sum(len(b.get('code', [])) for b in lesson['sections']) > 15 else 14
+    paragraph(lesson['lead'], True)
+    for block in lesson['sections']:
+        heading = block['heading']
+        if stringWidth(heading, 'Helvetica-Bold', 12) > width:
+            raise ValueError(f'Example title too wide: {heading}')
+        if draw:
+            txt(x, y, heading, 'Helvetica-Bold', 12, teal)
+        y -= 18
+        paragraph(block['description'])
+        steps = 'steps' in block
+        rows = block['steps'] if steps else block['code']
+        font = 'Helvetica' if steps else 'Courier'
+        point = min(10.5, 476 / max(stringWidth(t, font, 1) for t in rows))
+        if point < 8.5:
+            raise ValueError(f"Example too wide in {lesson['title']}")
+        height = code_step * len(rows) + 9
+        if draw:
             color(pale)
-            c.roundRect(36, y - height + 5, 540, height, 5, fill=1, stroke=0)
-            for code_line in code:
-                txt(46, y - 10, code_line, 'Courier', 9, navy)
-                y -= 15
-            y -= 22
-        if y < 48:
-            raise ValueError(f'Primer page {i + 1} exceeds the page height')
+            c.rect(x, y - height + 5, width, height, fill=1, stroke=0)
+            color(teal)
+            c.rect(x, y - height + 5, 2, height, fill=1, stroke=0)
+            for j, row in enumerate(rows):
+                txt(x + 12, y - 10 - code_step * j, row, font, point, navy)
+        y -= height + 19
+        if 'expected' in block:
+            output = block['expected'].splitlines()
+            if draw:
+                txt(x + 10, y + 4, 'OUTPUT', 'Helvetica-Bold', 8, teal)
+                for j, row in enumerate(output):
+                    txt(x + 64, y + 4 - j * 13, row, 'Courier-Bold', 10, navy)
+            y -= 23 + 13 * (len(output) - 1)
+    if lesson.get('close'):
+        paragraph(lesson['close'])
+    return y
+
+
+def render_lessons():
+    chapter = None
+    for i, lesson in enumerate(lessons):
+        if chapter != lesson['chapter']:
+            chapter = lesson['chapter']
+            chapter_opener(chapter)
+        dest(f'lesson{i}', lesson['title'], 1)
+        frame(lesson_pages[lesson['title']], lesson['title'], chapter)
+        for size in (13, 12.75, 12.5, 12.25, 12, 11.75, 11.5, 11.25, 11):
+            if lesson_body(lesson, size, False) >= 45:
+                break
+        else:
+            raise ValueError(f"Shorten {lesson['title']}")
+        lesson_body(lesson, size, True)
         end()
 
 
-def render_guides(pages, first, prefix, label, level):
-    for i, page in enumerate(pages):
-        title, blocks = page['title'], page['sections']
-        dest(f'{prefix}{i}', title, level)
-        frame(first + i, title, label)
-        y = 640
-        for block in blocks:
-            heading, description = block['heading'], block['description']
-            code = block['steps'] if 'steps' in block else block['code']
-            txt(36, y, heading, 'Helvetica-Bold', 15, navy)
-            y = para(36, y - 23, description, size=11, leading=16) - 6
-            height = 15 * len(code) + 12
-            color(pale)
-            c.roundRect(36, y - height + 5, 540, height, 5, fill=1, stroke=0)
-            for code_line in code:
-                txt(46, y - 10, code_line, 'Courier', 9, navy)
-                y -= 15
-            y -= 22
-        if y < 48:
-            raise ValueError(f'{title} exceeds the page height')
-        end()
+def reference_contents():
+    dest('reference', 'Word reference')
+    part_header(reference_page, 5, 'Word reference',
+                f'{len(data)} words    /    {len(sections2)} topics')
+    txt(36, 548, 'How to read a stack diagram', 'Helvetica-Bold', 15, navy)
+    txt(36, 515, 'swap', 'Courier-Bold', 12, navy)
+    draw_diagram(diagram_parts('a b -- b a', 'D'), 107, 515)
+    txt(329, 515, 'Ex   3 4 swap .s', 'Courier', 11, navy)
+    para(36, 484, 'D marks the data stack and R the return stack. Read each side with the top item '
+         'on the right. SWAP takes 3 and 4 from the blue input side and leaves 4 and 3 on the '
+         'green output side. The top item is now 3. The example uses .s to show both items.', width=532)
+    for i, (title, *_) in enumerate(sections2):
+        col, row = divmod(i, (len(sections2) + 1) // 2)
+        if row >= 12:
+            raise ValueError('Reference directory exceeds page height')
+        nav_row(36 + 282 * col, 400 - 29 * row, 258, title, starts[i], f's{i}')
+    nav_row(36, 81, 540, 'Alphabetical word index', index_start, 'index')
+    end()
 
 
 def library_source(word):
@@ -392,7 +540,7 @@ def render_reference_row(row, y):
 def build(output):
     """Render the task-based reference to a PDF."""
     global c
-    c = canvas.Canvas(str(output), pagesize=(W, H), pageCompression=1)
+    c = canvas.Canvas(str(output), pagesize=(W, H), pageCompression=1, invariant=1)
     c.setTitle(f'PyForth {VERSION} | Reference')
     c.setAuthor('dgadams')
     c.setCreator('PyForth documentation builder')
@@ -400,9 +548,9 @@ def build(output):
     dest('cover', 'PyForth reference')
     color(navy)
     c.rect(0, 0, 612, 792, fill=1, stroke=0)
-    txt(44, 726, 'LANGUAGE REFERENCE', 'Helvetica-Bold', 12, '#a9d9d7')
+    txt(44, 726, 'FORTH IN PYTHON', 'Helvetica-Bold', 12, '#a9d9d7')
     txt(44, 610, 'PyForth', 'Helvetica-Bold', 50, '#ffffff')
-    txt(44, 560, 'Reference', 'Helvetica', 32, '#ffffff')
+    txt(44, 560, 'Guide and Reference', 'Helvetica', 32, '#ffffff')
     txt(44, 510, f'Version {VERSION}', 'Helvetica-Bold', 16, '#a9d9d7')
     line(44, 471, 568, 471, '#507287')
     txt(44, 425, 'PyForth and PFSH, the optional Forth shell.', 'Helvetica', 15, '#ffffff')
@@ -410,7 +558,17 @@ def build(output):
         'Helvetica', 15, '#ffffff')
     txt(44, 54, f'{LICENSE[1]}  /  {LICENSE[0]}', 'Helvetica', 10, '#a9d9d7')
     c.linkRect('', 'license', (44, 49, 260, 68), thickness=0)
-    txt(44, 81, 'Primer  /  User guide  /  Word reference  /  A-Z index', 'Helvetica', 11, '#a9d9d7')
+    txt(44, 81, 'PyForth  /  PFSH  /  Word reference  /  A-Z index  /  License', 'Helvetica', 11, '#a9d9d7')
+    for j, (key, title, n) in enumerate([
+            ('contents', 'Contents', 3),
+            ('pfsh', 'PFSH', shell_page),
+            ('reference', 'Word reference', reference_page),
+            ('index', 'Alphabetical word index', index_start)]):
+        y = 314 - 38 * j
+        txt(44, y, title, 'Helvetica', 13, '#ffffff')
+        txt(307, y, str(n), 'Helvetica-Bold', 12, '#a9d9d7')
+        line(44, y - 10, 332, y - 10, '#507287')
+        c.linkRect('', key, (44, y - 8, 332, y + 16), thickness=0)
     end()
     dest('preface', PREFACE['title'])
     frame(2, PREFACE['title'], 'Introduction')
@@ -420,45 +578,16 @@ def build(output):
     if y <= 60:
         raise ValueError('Preface exceeds one page')
     end()
-    dest('contents', 'Contents')
-    frame(3, 'Contents', 'Navigation')
-    txt(36, 646, 'Select a topic or use the A-Z index at the end.', 'Helvetica', 11, muted)
-    y = 612
-    navigation = [('Beginner primer', 4, 'primer')]
-    navigation += [(page['title'], 4 + len(PRIMER) + i, f'guide{i}')
-                   for i, page in enumerate(GUIDE_PAGES)]
-    navigation += [(title, starts[i], f's{i}')
-                   for i, (title, *_) in enumerate(sections2)]
-    navigation += [(page['title'], shell_page + i, f'shell{i}')
-                   for i, page in enumerate(SHELL_GUIDES)]
-    navigation.sort(key=lambda entry: entry[1])
     per = 111
-    license_page = index_start + (len(data) + per - 1) // per
-    navigation += [('Alphabetical word index', index_start, 'index'),
-                   (LICENSE[0], license_page, 'license')]
-    # Leave room for the stack diagram legend below the last divider.
-    spacing = min(23, (y - 108) / len(navigation))
-    for title, page_number, target in navigation:
-        if page_number == shell_page:
-            title = 'PFSH / Startup order'
-        indent = 12 if shell_page < page_number < index_start else 0
-        txt(42 + indent, y, title, 'Helvetica-Bold', 10, navy)
-        txt(539, y, str(page_number), 'Helvetica', 10, teal)
-        c.linkRect('', target, (36, y - 4, 576, y + 11), relative=0, thickness=0)
-        line(36, y - 5, 576, y - 5)
-        y -= spacing
-    para(36, 92, 'D = data stack, R = return stack, Ex = example. Blue boxes show inputs, green boxes show outputs. The top of each stack is on the right.', size=10, leading=14, fill=muted)
-    end()
-    render_primer()
-    render_guides(GUIDE_PAGES, 4 + len(PRIMER), 'guide', 'User guide', 1)
+    license_page = index_entries + (len(data) + per - 1) // per
+    contents(license_page)
+    render_lessons()
+    reference_contents()
     for si, (title, desc, example, words) in enumerate(sections2):
-        if si == shell_start:
-            dest('pfsh', 'PFSH', 1)
-            render_guides(SHELL_GUIDES, shell_page, 'shell', 'PFSH', 2)
         for j, chunk in enumerate(plans[si]):
             n = starts[si] + j
             if j == 0:
-                dest(f's{si}', title, 2 if si >= shell_start else 1)
+                dest(f's{si}', title, 1)
             c.bookmarkPage(f'page{n}')
             frame(n, title, f'Reference  /  {si + 1:02d}' + (f'  /  continued {j + 1}' if j else ''))
             y = 648
@@ -482,14 +611,45 @@ def build(output):
                     txt(36, y, note['heading'], 'Helvetica-Bold', 12, navy)
                     for paragraph in note['paragraphs']:
                         y = para(36, y - 20, paragraph, size=11, leading=16, fill=muted) - 12
+            guide = None
+            if 'include' in words and j == 0:
+                guide = 'INCLUDE and REQUIRE'
+            elif any(row[0] in ('.', 'type') for row in chunk):
+                guide = 'Printing values, text, spaces and newlines'
+            if guide:
+                lesson = next(i for i, item in enumerate(lessons)
+                              if item['title'] == guide)
+                if y < 98:
+                    raise ValueError(f'{title} overlaps the lesson link')
+                nav_row(36, 74, 540, f'Examples  /  {guide}',
+                        lesson_pages[guide], f'lesson{lesson}')
             if y < 48:
                 raise ValueError(f'{title} exceeds the page height on page {n}')
             end()
     words = sorted(data, key=lambda x: (x.lower(), x))
+    dest('index', 'Alphabetical word index')
+    part_header(index_start, 6, 'Alphabetical word index',
+                f'{len(words)} names    /    Select a range or a word')
+    txt(42, 540, 'Where would you look for a word?', 'Helvetica-Bold', 16, navy)
+    para(42, 512, 'Names are sorted without regard to case. For symbols like + and .s, '
+         'try the first range. Select a range below, then choose a name to jump to its stack '
+         'diagram and example. The PFSH label identifies shell-only words.', size=12, leading=18)
+    for j, offset in enumerate(range(0, len(words), per)):
+        group = words[offset:offset + per]
+        nav_row(42, 415 - 35 * j, 528, f'{group[0]}   through   {group[-1]}',
+                index_entries + j, f'range{j}')
+    txt(42, 275, 'Try a direct lookup', 'Helvetica-Bold', 15, teal)
+    for j, (name, question) in enumerate([
+            ('.s', 'How can I see my stack without changing it?'),
+            ('require', 'How do I load a file just once?'),
+            ('save-words', 'How can I keep my latest definitions?'),
+            ('jobs', 'Which background jobs are still running?')]):
+        nav_row(42, 239 - 36 * j, 528, f'{name}     /     {question}',
+                wordpage[name], f'page{wordpage[name]}')
+    end()
     for offset in range(0, len(words), per):
-        n = index_start + offset // per
-        if offset == 0:
-            dest('index', 'Alphabetical word index', 1)
+        n = index_entries + offset // per
+        c.bookmarkPage(f'range{offset // per}')
         frame(n, 'Alphabetical word index', 'Lookup' + ('  /  continued' if offset else ''))
         txt(36, 646, 'PFSH marks shell-only words. All other entries are shared with configured PyForth.', 'Helvetica', 11, muted)
         for k, w in enumerate(words[offset:offset + per]):
@@ -506,7 +666,19 @@ def build(output):
             c.linkRect('', f'page{wordpage[w]}', (x, y - 3, x + 170, y + 10), relative=0, thickness=0)
         end()
     dest('license', LICENSE[0])
-    frame(license_page, LICENSE[0], 'Redistribution')
+    part_header(license_page, 7, LICENSE[0], 'Copyright and permissions')
+    txt(42, 542, LICENSE[1], 'Helvetica-Bold', 14, teal)
+    para(42, 500, 'The next page reproduces the license supplied with PyForth. '
+         'You can also find it in the LICENSE file at the top of the project directory.',
+         width=500, size=13, leading=20)
+    nav_row(42, 370, 528, 'Read the complete license', license_page + 1, 'license-text')
+    txt(42, 247, 'Return to the guide', 'Helvetica-Bold', 14, teal)
+    nav_row(42, 207, 528, 'Contents', 3, 'contents')
+    nav_row(42, 173, 528, 'Word reference', reference_page, 'reference')
+    nav_row(42, 139, 528, 'Alphabetical word index', index_start, 'index')
+    end()
+    dest('license-text', 'License text', 1)
+    frame(license_page + 1, LICENSE[0], 'Redistribution')
     txt(36, 636, LICENSE[1], 'Helvetica-Bold', 12, teal)
     y = 596
     for paragraph in LICENSE[2:]:
@@ -549,10 +721,23 @@ def vocabulary_guide():
     return '\n'.join(lines)
 
 
-def readme_counts(path):
-    """Replace only the marked vocabulary table in the project README."""
+def readme_reference(path):
+    """Refresh the vocabulary table and existing links to manual pages."""
     start, end = '<!-- vocabulary:start -->', '<!-- vocabulary:end -->'
     original = path.read_text(encoding='utf-8')
+    links = {
+        'Printing values, text, spaces and newlines': lesson_pages['Printing values, text, spaces and newlines'],
+        'INCLUDE and REQUIRE': lesson_pages['INCLUDE and REQUIRE'],
+        'PFSH guide': shell_page,
+        'Word reference': reference_page,
+        'Alphabetical index': index_start,
+        'worked example and recovery steps': lesson_pages['Saving interactive definitions'],
+        'the reference': lesson_pages['What runs during compilation?'],
+        'the compiler words': wordpage['literal'],
+    }
+    for label, number in links.items():
+        prefix = f'[{label}](docs/pyforth-reference.pdf#page='
+        original = re.sub(re.escape(prefix) + r'\d+\)', f'{prefix}{number})', original)
     before, rest = original.split(start)
     _, after = rest.split(end)
     table = [
@@ -565,12 +750,20 @@ def readme_counts(path):
     return '\n'.join([before + start, '', *table, '', end + after])
 
 
+def source_bundle():
+    """Match tail -n +1 with the same file headers on all platforms."""
+    names = ('pyforth.py', 'pfsh.py', 'pyforth.fs', 'stdlib.fs', 'shell.fs',
+             'extras.fs', 'colors.fs')
+    return '\n'.join(f'==> {name} <==\n' + (ROOT / name).read_text(encoding='utf-8')
+                     for name in names)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path, default=ROOT / 'docs' / 'pyforth-reference.pdf')
     index_options = parser.add_mutually_exclusive_group()
-    index_options.add_argument('--update-index', action='store_true', help='Write the word index')
-    index_options.add_argument('--check-index', action='store_true', help='Check the word index')
+    index_options.add_argument('--update-index', action='store_true', help='Update generated text files')
+    index_options.add_argument('--check-index', action='store_true', help='Check generated text files')
     args = parser.parse_args()
     if args.update_index or args.check_index:
         index = ROOT / 'docs' / 'word-index.json'
@@ -578,12 +771,13 @@ def main():
         vocabulary = ROOT / 'docs' / 'vocabulary.md'
         readme = ROOT / 'README.md'
         for path, text in [(index, expected), (vocabulary, vocabulary_guide()),
-                           (readme, readme_counts(readme))]:
+                           (ROOT / 'docs' / 'pyforth_sources.txt', source_bundle()),
+                           (readme, readme_reference(readme))]:
             if args.update_index:
                 if not path.exists() or path.read_text(encoding='utf-8') != text:
-                    path.write_text(text, encoding='utf-8')
+                    path.write_bytes(text.encode('utf-8'))
             elif not path.exists() or path.read_text(encoding='utf-8') != text:
-                parser.exit(1, f'{path.name} is stale. Run build_reference.py --update-index.\n')
+                parser.exit(1, f'{path.name} is stale. Run docs/manual.py --update-index.\n')
     else:
         build(args.output)
 if __name__ == '__main__':

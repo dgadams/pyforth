@@ -5,7 +5,7 @@
 set -euo pipefail
 
 # Run from the project root, even when invoked from another directory.
-project_root="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+project_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$project_root"
 
 if ! command -v python3 >/dev/null 2>&1; then
@@ -36,10 +36,10 @@ if ! "$python_command" -c 'from reportlab.pdfgen import canvas' >/dev/null 2>&1;
     fi
 fi
 
-echo "Updating and checking the word index..."
-"$python_command" docs/build_reference.py --update-index
-"$python_command" docs/build_reference.py --check-index
+echo "Updating and checking the index and source bundle..."
+"$python_command" docs/manual.py --update-index
+"$python_command" docs/manual.py --check-index
 
 echo "Building the reference PDF..."
-"$python_command" docs/build_reference.py "$@"
+"$python_command" docs/manual.py "$@"
 echo "Reference build complete."

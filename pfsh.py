@@ -577,6 +577,7 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
             personal = Path.home() / '.config' / 'pyforth' / 'shell.fs'
             if personal.is_file() and not personal.samefile(library):
                 self.load_file(personal)
+        self._finish_startup()
 
     def _install_words(self):
         """Bind OS operations to this interpreter. shell.fs composes them."""

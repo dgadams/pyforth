@@ -1,5 +1,21 @@
 # Upgrading PyForth
 
+## Moving from 2.3.x to 2.4.0
+
+Existing startup files need no format changes. Check for personal definitions
+named `checkpoint`, `changed`, `save-file`, `save-word` or `save-words`.
+For example, rename `marker checkpoint` to `marker undo` and use `undo` for
+rollback. The new `checkpoint` records a baseline for `changed` and leaves
+the dictionary intact.
+
+Choose a separate library with `"./mywords.fs" to save-file` in each
+session. Start with a new file if you already keep hand-written definitions
+under the same names. Saving does not arrange automatic loading. Use
+`require` to load trusted source explicitly.
+
+See [Saving interactive definitions](../README.md#saving-interactive-definitions)
+for the workflow and limitations.
+
 ## Moving from 2.2.1 to 2.3.0
 
 Existing prompt templates still work. For the previous compact PFSH prompt,

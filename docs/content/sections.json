@@ -135,6 +135,11 @@
       "@",
       "?",
       "marker",
+      "checkpoint",
+      "changed",
+      "save-file",
+      "save-word",
+      "save-words",
       "defer",
       "is",
       "synonym",
@@ -316,11 +321,38 @@
       "file-exists?",
       "file-size",
       "cwd",
-      "dir-exists?",
+      "dir-exists?"
+    ],
+    "notes": []
+  },
+  {
+    "title": "Loading source with INCLUDE and REQUIRE",
+    "description": "Both words take a path string from the stack and run Forth source in the current interpreter. Use CWD to see the working directory before trying a relative path.",
+    "example": "cwd type cr",
+    "words": [
       "include",
       "require"
     ],
-    "notes": []
+    "notes": [
+      {
+        "heading": "Where does \"words.fs\" start?",
+        "paragraphs": [
+          "At the prompt, start in the working directory. Inside a file, start beside the file currently being read. If demo/app/main.fs loads \"words.fs\", it opens demo/app/words.fs. A request for \"../words.fs\" opens demo/words.fs. An absolute path or a path beginning with ~/ works independently of the source folder."
+        ]
+      },
+      {
+        "heading": "Why was my edit ignored?",
+        "paragraphs": [
+          "REQUIRE skips a resolved path that has already loaded successfully in this session. INCLUDE reads the file again, even after a previous REQUIRE. A failed first load can be retried after you correct the problem."
+        ]
+      },
+      {
+        "heading": "What if the request is inside a word?",
+        "paragraphs": [
+          "Suppose app/main.fs defines : greet \"words.fs\" include ; and finishes loading. If you call GREET later at the prompt in /Users/doug/demo, it opens /Users/doug/demo/words.fs. The path is resolved when INCLUDE runs. The folder where you defined GREET has no special role."
+        ]
+      }
+    ]
   },
   {
     "title": "Date, time and timing",

@@ -22,6 +22,212 @@ import pyforth
 from pyforth import Forth, ForthThrow, DOCS, VERSION
 
 
+class TestSaving(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.path = Path(folder.name) / 'words.fs'
+        self.vm = Forth()
+        self.vm.feed_line(f'"{self.path.as_posix()}" to save-file')
+        output = contextlib.redirect_stdout(io.StringIO())
+        output.__enter__()
+        self.addCleanup(output.__exit__, None, None, None)
+
+    def test_invalid_batch_leaves_everything_pending(self):
+        for source, error in [
+                (': n 1 ; : old n ; : n 2 ;', 'rebound dependency n'),
+                (': a missing ;', 'dependency missing'),
+                (': good 1 ; 2 constant k', 'Cannot save k'),
+                (': original 2 ; synonym other original', 'Cannot save other'),
+                (': maker constant ;', 'Cannot save maker')]:
+            with self.subTest(source=source):
+                self.vm.feed_line('checkpoint ' + source)
+                pending = self.vm._changed_names()
+                with self.assertRaisesRegex(ValueError, error):
+                    self.vm.feed_line('save-words')
+                self.assertFalse(self.path.exists())
+                self.assertEqual(self.vm._changed_names(), pending)
+
+    def test_missing_or_reordered_saved_records(self):
+        self.vm.feed_line(': a 1 ; : b a ; save-words')
+        rows = self.path.read_bytes().splitlines(keepends=True)
+        for damaged in (rows[2:], rows[2:] + rows[:2]):
+            self.path.write_bytes(b''.join(damaged))
+            vm = Forth()
+            vm.feed_line(f'"{self.path.as_posix()}" to save-file : c 3 ;')
+            with self.assertRaisesRegex(ValueError, 'conflict'):
+                vm.feed_line('save-words')
+            self.assertEqual(vm._changed_names(), ['c'])
+            self.assertEqual(self.path.read_bytes(), b''.join(damaged))
+
+    def test_negative_dictionary_query(self):
+        self.vm.feed_line(': absent [undefined] later ; : later 1 ;')
+        self.vm.feed_line('save-word later')
+        original = self.path.read_bytes()
+        with self.assertRaisesRegex(ValueError, 'later'):
+            self.vm.feed_line('save-word absent')
+        self.assertEqual(self.path.read_bytes(), original)
+        self.assertEqual(self.vm._changed_names(), ['absent'])
+
+    def test_explicit_base_and_self_contained_literals(self):
+        self.vm.feed_line('99 hex : h $10 ; decimal : k [ 6 7 * ] literal ;')
+        self.vm.feed_line('save-words')
+        fresh = Forth()
+        fresh.load_file(self.path)
+        fresh.feed_line('h k')
+        self.assertEqual(fresh.stack, [16, 42])
+        self.assertEqual(self.vm.stack, [99])
+
+    @unittest.skipUnless(os.name == 'posix', 'POSIX library locking')
+    def test_concurrent_library_replacement(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Barrier
+
+        self.path.write_bytes(b'\\ initial\n')
+        ready = Barrier(2, timeout=5)
+
+        def save(name):
+            vm = Forth()
+            vm.feed_line(f'"{self.path.as_posix()}" to save-file : {name} 1 ;')
+            try:
+                vm.feed_line('save-words')
+            except ValueError as err:
+                self.assertIn('conflict', str(err))
+                self.assertEqual(vm._changed_names(), [name])
+                return False
+            self.assertFalse(vm._changed_names())
+            return True
+
+        with unittest.mock.patch('os.fsync', side_effect=lambda fd: ready.wait()):
+            with ThreadPoolExecutor(2) as pool:
+                results = list(pool.map(save, ('first', 'second')))
+        self.assertEqual(sum(results), 1)
+        fresh = Forth()
+        fresh.load_file(self.path)
+        winner = ('first', 'second')[results.index(True)]
+        self.assertEqual(fresh._changed_names(), [winner])
+        self.assertEqual(list(self.path.parent.iterdir()), [self.path])
+
+    @unittest.skipUnless(os.name == 'posix', 'POSIX links')
+    def test_linked_destinations_and_directory_retargeting(self):
+        root = self.path.parent
+        original = root / 'original'
+        original.mkdir()
+        link = root / 'link'
+        link.symlink_to(original)
+        self.vm.feed_line(f'"{link}/words.fs" to save-file : a 1 ;')
+        link.unlink()
+        link.symlink_to(root)
+        self.vm.feed_line('save-words')
+        self.assertFalse(self.path.exists())
+        target = original / 'words.fs'
+        before = target.read_bytes()
+        os.link(target, self.path)
+        self.vm.feed_line(': b 2 ;')
+        with self.assertRaisesRegex(ValueError, 'hard-linked'):
+            self.vm.feed_line('save-words')
+        self.assertEqual(target.read_bytes(), before)
+        self.assertEqual(self.vm._changed_names(), ['b'])
+
+    def test_manual_edit_while_writing(self):
+        self.path.write_text('\\ notes\n')
+        self.vm.feed_line(': a 1 ;')
+        def edit(_fd):
+            self.path.write_text('\\ new notes\n')
+        with unittest.mock.patch('os.fsync', side_effect=edit):
+            with self.assertRaisesRegex(ValueError, 'conflict'):
+                self.vm.feed_line('save-words')
+        self.assertEqual(self.path.read_text(), '\\ new notes\n')
+        self.assertEqual(self.vm._changed_names(), ['a'])
+        self.assertEqual(list(self.path.parent.iterdir()), [self.path])
+
+    def test_single_word_dependencies_and_destination_switch(self):
+        self.vm.feed_line(': six 6 ; : answer [ six 7 * ] literal ;')
+        with self.assertRaisesRegex(ValueError, 'dependency six'):
+            self.vm.feed_line('save-word answer')
+        self.assertFalse(self.path.exists())
+        self.vm.feed_line('save-word six')
+        other = self.path.with_name('other.fs')
+        self.vm.feed_line(f'"{other.as_posix()}" to save-file')
+        with self.assertRaisesRegex(ValueError, 'dependency six'):
+            self.vm.feed_line('save-words')
+        self.vm.feed_line('save-word six save-words')
+        fresh = Forth()
+        fresh.load_file(other)
+        fresh.feed_line('answer')
+        self.assertEqual(fresh.stack, [42])
+
+    def test_rebinding_identical_source(self):
+        self.vm.feed_line(': n 1 ; : read-n n ; save-words')
+        self.vm.feed_line(': n 2 ; : read-n n ; save-words')
+        fresh = Forth()
+        fresh.load_file(self.path)
+        fresh.feed_line('read-n')
+        self.assertEqual(fresh.stack, [2])
+        original = self.path.read_bytes()
+        fresh.feed_line(f'"{self.path.as_posix()}" to save-file save-words')
+        self.assertEqual(self.path.read_bytes(), original)
+
+    def test_late_immediate_and_compile_time_dependency(self):
+        self.vm.feed_line(': seven 7 ; save-words immediate')
+        self.assertEqual(self.vm._changed_names(), ['seven'])
+        self.vm.feed_line(': lucky seven literal ;')
+        with self.assertRaisesRegex(ValueError, 'dependency seven'):
+            self.vm.feed_line('save-word lucky')
+        self.vm.feed_line('save-words')
+        fresh = Forth()
+        fresh.load_file(self.path)
+        fresh.feed_line('lucky')
+        self.assertEqual(fresh.stack, [7])
+
+    def test_unwritable_file_and_retry(self):
+        self.path.write_bytes(b'\\ notes\n')
+        self.vm.feed_line(': square dup * ;')
+        self.path.chmod(0o444)
+        try:
+            with self.assertRaises(PermissionError):
+                self.vm.feed_line('save-words')
+            self.assertEqual(self.vm._changed_names(), ['square'])
+            self.assertEqual(self.path.read_bytes(), b'\\ notes\n')
+        finally:
+            self.path.chmod(0o644)
+        self.vm.feed_line('save-words')
+        self.assertEqual(self.vm._changed_names(), [])
+
+    def test_manual_edits_and_failed_replacement(self):
+        original = b'\\ original\n'
+        self.path.write_bytes(original)
+        self.vm.feed_line(': a 1 ;')
+        with unittest.mock.patch('os.replace', side_effect=PermissionError):
+            with self.assertRaises(PermissionError):
+                self.vm.feed_line('save-words')
+        self.assertEqual(self.path.read_bytes(), original)
+        self.assertEqual(list(self.path.parent.iterdir()), [self.path])
+        self.assertEqual(self.vm._changed_names(), ['a'])
+        self.vm.feed_line('save-words : b 2 ;')
+        edited = self.path.read_bytes().replace(b': a 1 ;', b': a 9 ;')
+        self.path.write_bytes(edited)
+        for vm in (self.vm, Forth()):
+            vm.feed_line(f'"{self.path.as_posix()}" to save-file : b 2 ;')
+            with self.assertRaisesRegex(ValueError, 'conflict'):
+                vm.feed_line('save-words')
+            self.assertEqual(vm._changed_names(), ['b'])
+            self.assertEqual(self.path.read_bytes(), edited)
+
+    def test_protect_configuration_and_manual_names(self):
+        home = str(self.path.parent)
+        with unittest.mock.patch.dict(os.environ, HOME=home, USERPROFILE=home):
+            self.vm.feed_line('"~/.config/pyforth/pyforth.fs" to save-file'
+                              ' : test 1 ;')
+            with self.assertRaisesRegex(ValueError, 'configuration'):
+                self.vm.feed_line('save-words')
+        self.path.write_text(': TEST 7 ;')
+        self.vm.feed_line(f'"{self.path.as_posix()}" to save-file')
+        with self.assertRaisesRegex(ValueError, 'conflict'):
+            self.vm.feed_line('save-words')
+        self.assertEqual(self.path.read_text(), ': TEST 7 ;')
+
+
 class TestForth(unittest.TestCase):
     """Built-in unit test suite (run via: ./pyforth.py --test)."""
 
@@ -31,6 +237,41 @@ class TestForth(unittest.TestCase):
     def eval_line(self, code_str):
         self.f.feed_tokens(self.f.tokenize(code_str))
         return self.f.stack
+
+    def test_checkpoint_tracks_bindings_not_cell_writes(self):
+        self.eval_line('1 value x variable v synonym twice dup checkpoint')
+        self.eval_line('2 to x 3 v ! :noname 5 ; drop')
+        self.assertEqual(self.f._changed_names(), [])
+        self.eval_line('synonym twice dup synonym done then 4 constant n')
+        self.eval_line(': dup 7 ; : unfinished')
+        self.f._cancel_input()
+        self.assertEqual(self.f._changed_names(), ['twice', 'done', 'n', 'dup'])
+
+    def test_marker_across_checkpoint(self):
+        self.eval_line(': x 1 ; marker undo : x 2 ; checkpoint undo')
+        self.assertEqual(self.f._changed_names(), ['x'])
+        self.assertEqual(self.eval_line('x'), [1])
+        self.eval_line('checkpoint')
+        self.assertEqual(self.f._changed_names(), [])
+
+    def test_definition_source_boundaries(self):
+        first = ': Msg "a ; b" ;  ( flag ) ImMeDiAtE'
+        self.eval_line(first + ' : Other 2 ; other')
+        self.assertEqual(self.f.lookup('msg').source_text, first)
+        self.assertEqual(self.f.lookup('other').source_text, ': Other 2 ;')
+        self.assertEqual(self.f.stack, [2])
+
+    def test_definition_source_recovery(self):
+        self.f.feed_line(': broken 1')
+        self.f._cancel_input()
+        self.f.feed_line('true if')
+        self.f.feed_line('  : Good')
+        self.f.feed_line('    ( comment )')
+        self.f.feed_line('    42 ;')
+        self.f.feed_line('then')
+        self.assertEqual(self.f.lookup('good').source_text,
+                         '  : Good\n    ( comment )\n    42 ;')
+        self.assertNotIn('broken', self.f.words)
 
     def test_string_escapes(self):
         self.eval_line(r'"A\nB\tC\rD\a\b\f\v\\\"\'"')
@@ -1720,11 +1961,67 @@ class TestReference(unittest.TestCase):
         f.load_file(ROOT / 'pyforth.fs')
         self.assertEqual(seen, set(f._all_word_names()) | set(SHELL_DOCS))
 
+    def test_chapter_examples_and_printed_results(self):
+        chapters = json.loads((CONTENT / 'chapters.json').read_text(encoding='utf-8'))
+        examples = list(chapters.items())
+        for name in ('primer', 'guides'):
+            pages = json.loads((CONTENT / (name + '.json')).read_text(encoding='utf-8'))
+            for page in pages:
+                examples.extend((page['chapter'], block) for block in page['sections']
+                                if 'expected' in block)
+        for chapter, block in examples:
+            for shell in ((True,) if chapter == 'PFSH' else (False, True)):
+                with self.subTest(example=block['heading'], shell=shell):
+                    stack, output = self.run_example(
+                        block['heading'], '\n'.join(block['code']), shell=shell)
+                    # Spacing and line breaks are part of the printing lesson.
+                    actual = output if block.get('exact') else output.strip()
+                    self.assertEqual(actual, block['expected'])
+                    self.assertEqual(stack, [])
+
+    def test_source_loading_walkthrough(self):
+        from pfsh import Shell
+
+        pages = json.loads((CONTENT / 'guides.json').read_text(encoding='utf-8'))
+        lessons = [p for p in pages if p.get('walkthrough') == 'loading']
+        self.assertEqual(len(lessons), 3)
+        for launcher in (Forth, Shell):
+            with tempfile.TemporaryDirectory() as home, contextlib.ExitStack() as ctx:
+                ctx.callback(os.chdir, os.getcwd())
+                ctx.enter_context(unittest.mock.patch.dict(
+                    os.environ, HOME=home, USERPROFILE=home))
+                demo = Path(home).resolve() / 'demo'
+                (demo / 'app').mkdir(parents=True)
+                os.chdir(demo)
+                vm = launcher(startup=True)
+                for page in lessons:
+                    for block in page['sections']:
+                        with self.subTest(launcher=launcher, step=block['heading']):
+                            if block.get('restart'):
+                                vm = launcher(startup=True)
+                            source = '\n'.join(block['code']) + '\n'
+                            if 'file' in block:
+                                mode = 'a' if block.get('append') else 'w'
+                                with open(block['file'], mode, encoding='utf-8') as f:
+                                    f.write(source)
+                                continue
+                            # Adapt the printed macOS home to the isolated home.
+                            source = source.replace('/Users/doug', Path(home).as_posix())
+                            with contextlib.redirect_stdout(io.StringIO()) as out:
+                                for line in source.splitlines():
+                                    vm.feed_line(line)
+                            expected = block['output'].replace('cwd', str(demo))
+                            self.assertEqual(out.getvalue().strip(), expected.strip())
+                            self.assertEqual(Path.cwd(), demo)
+                            self.assertFalse(vm.stack)
+
     def test_topic_and_guide_examples(self):
         for file in ('sections', 'primer', 'guides'):
             pages = json.loads((CONTENT / (file + '.json')).read_text(
                 encoding='utf-8'))
             for page in pages:
+                if page.get('walkthrough') == 'loading':
+                    continue  # Run in order in test_source_loading_walkthrough.
                 if page['title'] in ('Direct execution and native pipelines',
                                      'PFSH command routing',
                                      'Native command lines',
@@ -1739,8 +2036,8 @@ class TestReference(unittest.TestCase):
                                          shell=page['title'].startswith('PFSH only'))
                     continue
                 for section in page['sections']:
-                    if "steps" in section:
-                        continue
+                    if "steps" in section or "expected" in section:
+                        continue  # Printed results are tested separately.
                     # Terminal commands are instructions, not Forth source.
                     source = '\n'.join(line for line in section['code']
                                        if not line.startswith(('python3 ', 'py ', 'cd ')))

@@ -1,0 +1,36 @@
+{
+  "Learning PyForth": {
+    "heading": "How many square feet will you cover?",
+    "description": "Open PyForth and imagine painting a wall 12 feet wide and 8 feet high. Enter the line below for two coats. The first multiplication leaves 96 on the stack. The second doubles it. The dot prints the answer and CR starts a new line.",
+    "code": [
+      "12 8 * 2 * . cr"
+    ],
+    "expected": "192"
+  },
+  "Writing programs": {
+    "heading": "Turn a question into a reusable word",
+    "description": "How many boxes do you need for 25 books if a box holds 12? Add 11 before dividing so a partly filled box counts. Try 24 next. A full box should never cause you to order an extra one.",
+    "code": [
+      ": boxes ( books -- boxes ) 11 + 12 // ;",
+      "25 boxes . 24 boxes . cr"
+    ],
+    "expected": "3 2"
+  },
+  "Extending the compiler": {
+    "heading": "When does the multiplication happen?",
+    "description": "The brackets ask PyForth to multiply while it builds the word. LITERAL saves the result for later. Call the word twice and you get two copies of the same number of seconds, ready to add together.",
+    "code": [
+      ": five-minutes [ 5 60 * ] literal ;",
+      "five-minutes five-minutes + . cr"
+    ],
+    "expected": "600"
+  },
+  "PFSH": {
+    "heading": "Which shell am I in?",
+    "description": "Open PFSH and try the two questions below. Both launchers know how to report a directory with CWD. Only PFSH supplies CD to change it. You can check what is available without actually moving anywhere.",
+    "code": [
+      "[defined] cwd . [defined] cd . cr"
+    ],
+    "expected": "True True"
+  }
+}

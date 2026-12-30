@@ -4,7 +4,7 @@
     "PyForth began as a small question: what would it be like to build a Forth-like language in Python? It is a deliberately playful and I'd say stupid project, with roots in a language I wrote for a computer I built as part of my master's thesis in 1983.",
     "Python made the experiment a natural fit. Lists can hold objects on a stack, dictionaries can store words, and regular expressions make a useful starting point for tokenizing source. I was particularly interested in using one data stack for different kinds of Python values.",
     "The project also gave me a way to explore AI vibe coding. I could have the AI build on snippets I had already written, experiment with code, and ask AI to create the documentation. It was fun directing the AI to write and then adjust code when I found issues; having help with the less enjoyable documentation work was welcome.",
-    "I wanted a Forth-like language to play with on my Mac mini and Linux machines. I have used Gforth and SwiftForth and appreciate both. PyForth takes some inspiration from Gforth, but it is an experiment, not a replacement or a standards-compliant Forth. It uses a universal data stack and does not offer compiler extensions.",
+    "I wanted a Forth-like language to play with on my Mac mini and Linux machines. I have used Gforth and SwiftForth and appreciate both. PyForth takes some inspiration from Gforth, but it is an experiment, not a replacement or a standards-compliant Forth. It uses a universal data stack. You can now extend the compiler with words written in Forth or Python.",
     "I hope you enjoy exploring it."
   ]
 }

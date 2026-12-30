@@ -1,5 +1,22 @@
 # Changelog
 
+## 2.4.0
+
+- Build a portable folder and ZIP with `tools/make_portable.py`. The
+  manual build command and combined source listing now live under `docs/`.
+- Preserve original source for named colon definitions in PyForth and PFSH.
+- Track new and redefined words with CHECKPOINT and CHANGED.
+- Choose a session library with TO SAVE-FILE. SAVE-WORD and SAVE-WORDS
+  write named colon definitions in source order. Each session starts
+  without a destination. Saving never changes startup configuration.
+- Preserve unrelated file contents and skip duplicate saves. Check saved
+  records for edits and ordering changes before atomic replacement.
+  Cooperating POSIX writers serialize the final check and replacement.
+- Keep changes pending if saving fails. Report unsupported declarations,
+  missing or rebound dependencies, and detected compile-time dependencies
+  on the session stacks or numeric base.
+- Add a worked save and reload session to the reference manual.
+
 ## 2.3.1
 
 - Keep the bundled startup directory when the personal pyforth.fs is a

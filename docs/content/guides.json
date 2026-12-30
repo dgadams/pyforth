@@ -1,69 +1,45 @@
 [
   {
-    "title": "Running PyForth",
+    "title": "From the prompt to a script",
     "sections": [
       {
-        "heading": "Start the interpreter",
-        "description": "Run pyforth.py with Python 3 to open the interactive prompt. Use -e for an expression and --no-repl to exit afterward. A lone - reads Forth source from standard input.",
+        "heading": "Run and inspect",
+        "description": "Run the python3 line in your terminal. It prints 5 and exits. Start an interactive session for the remaining lines. HELP describes DUP, SEE shows how SUM is defined, and WORDS-LIKE searches for candidates to use in the script.",
         "code": [
-          "python3 pyforth.py",
           "python3 pyforth.py -e '2 3 + . cr' --no-repl",
-          "python3 pyforth.py - --no-repl"
+          "help dup",
+          "see sum",
+          "words-like file"
         ]
       },
       {
-        "heading": "Run files and pass arguments",
-        "description": "Files and expressions run in order and share a stack and dictionary. Use --script to run one file and pass the remaining arguments to it. ARG reads an argument by index and ARGS returns the arguments after index 0.",
+        "heading": "Arguments and files",
+        "description": "Save the second line below in tool.fs and run the first line from the terminal. The name at argument 1 is the path you supplied. DUP keeps a copy for READ-LINES while FILE-EXISTS? checks the other. If the file is absent, DROP removes the unused path.",
         "code": [
-          "python3 pyforth.py setup.fs -e \"2 3 + . cr\" --no-repl",
-          "python3 pyforth.py --script tool.fs notes.txt"
+          "python3 pyforth.py --script tool.fs notes.txt",
+          "1 arg dup file-exists? if read-lines .s else drop then"
         ]
       },
       {
-        "heading": "PyForth startup order",
-        "description": "These steps run before scripts, expressions or the => prompt. The bundled pyforth.fs loads stdlib.fs and adds compatibility aliases. Plain PyForth skips both shell.fs files. Load extras.fs separately for optional helpers.",
-        "steps": [
-          "1. Install the built-in Forth words.",
-          "2. Load pyforth.fs beside pyforth.py if present.",
-          "3. Load ~/.config/pyforth/pyforth.fs if present."
+        "heading": "Environment and clocks",
+        "description": "Try the script with a short notes.txt, then try a missing name. Once you know which branch runs, you can add context to the report. GETENV gives an empty string for a missing variable. DATE and TIME describe the local clock.",
+        "code": [
+          "\"HOME\" getenv type cr",
+          "date type space time type cr",
+          "mono-ms 100 ms mono-ms swap - . cr"
         ]
       }
-    ]
-  },
-  {
-    "title": "Windows startup and exit",
-    "sections": [
-      {
-        "heading": "Open the interpreter",
-        "description": "In PowerShell or Command Prompt, change to the project folder. Use the Python launcher if installed. If py is unavailable, use python in the same commands.",
-        "code": [
-          "cd \"C:\\path\\to\\pyforth\"",
-          "py pyforth.py",
-          "py pyforth.py --version"
-        ]
-      },
-      {
-        "heading": "Exit the prompt",
-        "description": "Type BYE and press Enter on any platform. At an empty prompt, Windows console input normally uses Ctrl+Z followed by Enter for EOF. Ctrl+D is the Unix and macOS convention. Ctrl+C cancels input.",
-        "code": [
-          "bye"
-        ]
-      },
-      {
-        "heading": "Startup files",
-        "description": "PyForth first loads pyforth.fs beside pyforth.py, then the user config if present. On Windows the user file is %USERPROFILE%\\.config\\pyforth\\pyforth.fs. The bundled config loads stdlib.fs. Keep the files together and keep startup output silent.",
-        "code": [
-          "py pyforth.py --help"
-        ]
-      }
-    ]
+    ],
+    "lead": "Suppose you want to read a file named on the command line. Before writing a script, try its parts at the prompt. You can look up an operation, inspect the definition of a library word or ask for a list of names containing a particular fragment.",
+    "close": "For elapsed time, take two readings of MONO-MS. The second is on top, so SWAP puts the later reading first for subtraction. A 100 millisecond pause may take slightly longer. EPOCH is useful when you need a Unix timestamp in milliseconds instead.",
+    "chapter": "Writing programs"
   },
   {
     "title": "Multiple files and arguments",
     "sections": [
       {
         "heading": "Load files in order",
-        "description": "List source files in the order they should run. They share the stack and dictionary, so later files can use earlier definitions. Use --no-repl to exit when all input has run.",
+        "description": "The first pair of commands treats both paths as source files. Pick the line for your platform. PyForth executes defs.fs first, so main.fs can call its words. The stack also carries over. A test value left behind by the first file can become an unexpected input to the second.",
         "code": [
           "python3 pyforth.py defs.fs main.fs --no-repl",
           "py pyforth.py defs.fs main.fs --no-repl"
@@ -71,28 +47,235 @@
       },
       {
         "heading": "Pass arguments to a script",
-        "description": "With --script, everything after the filename is passed to the script. ARG 0 is the script path, ARG 1 is the first argument, and ARGS returns the remaining arguments as a list.",
+        "description": "Use --script when a single file owns the command line. Everything after its path belongs to that script. Choose either terminal command below and put the last line in tool.fs. In both cases, 0 ARG gives the path to tool.fs, 1 ARG gives red and 2 ARG gives one string containing a space. The bundled ARGS word gives the arguments after the path as a list.",
         "code": [
+          "python3 pyforth.py --script tool.fs red \"two words\"",
           "py pyforth.py --script tool.fs red \"two words\"",
           "1 arg type cr  \\ Example code inside tool.fs"
         ]
       },
       {
         "heading": "Separate files from arguments",
-        "description": "Use -- after files or expressions to pass program arguments. Argument 0 is the interpreter name in this mode. Piped input is read as source after the actions unless --script or - is used.",
+        "description": "To pass data after a sequence of files or expressions, use -- to mark the boundary. Here 0 ARG identifies the interpreter and 1 ARG gives red. Without the separator, PyForth would try to open red as another source file.",
         "code": [
           "python3 pyforth.py defs.fs main.fs --no-repl -- red",
           "py pyforth.py defs.fs main.fs --no-repl -- red"
         ]
       }
-    ]
+    ],
+    "lead": "A script often starts as two files. One collects definitions you can reuse, and the other describes the work to do today. Which file should read the arguments? That depends on how you start the interpreter.",
+    "close": "When input comes from a pipe, PyForth normally reads it as additional source after the command line actions. Use --script to let the script control input, or put a lone hyphen exactly where you want the interpreter to read source from the pipe.",
+    "chapter": "Writing programs"
+  },
+  {
+    "title": "INCLUDE and REQUIRE",
+    "chapter": "Writing programs",
+    "walkthrough": "loading",
+    "lead": "Where does \"words.fs\" live? At the prompt, start in your working directory. While reading a file, start in that file’s folder. INCLUDE and REQUIRE both follow this rule. The difference is whether they run a file again.",
+    "sections": [
+      {
+        "heading": "Where am I right now?",
+        "description": "Create a scratch folder called demo and open a terminal there. Start PyForth or PFSH from that folder. For instance, you could run python3 /Users/doug/work/pyforth/pyforth.py. Now try the line below. Suppose it prints /Users/doug/demo. Use your own result in place of that path.",
+        "code": [
+          "cwd type cr"
+        ],
+        "output": "cwd"
+      },
+      {
+        "heading": "Give two files the same name",
+        "description": "Leave the interpreter open. In your editor, create words.fs in demo and put the following line in it. This file announces itself each time it runs, so you can tell which copy you found.",
+        "code": [
+          ".\" Hello from demo\" cr"
+        ],
+        "file": "words.fs"
+      },
+      {
+        "heading": "Make a second copy easy to recognize",
+        "description": "Create an app folder inside demo. Save this line in demo/app/words.fs. The two files have the same name, but the messages they print will tell you which one ran.",
+        "code": [
+          ".\" Hello from app\" cr"
+        ],
+        "file": "app/words.fs"
+      },
+      {
+        "heading": "Choose a file from the prompt",
+        "description": "Back at the same prompt, try these two lines. The first prints Hello from demo. The second prints Hello from app. Both paths start in demo because that is still your working directory.",
+        "code": [
+          "\"words.fs\" include",
+          "\"app/words.fs\" include"
+        ],
+        "output": "Hello from demo\nHello from app\n"
+      }
+    ],
+    "close": "PyForth tries one location. If demo/words.fs is missing, the first line fails even if app/words.fs exists. Writing \"./words.fs\" gives you the same path as \"words.fs\". In PFSH, changing directories with CD changes where the next prompt request starts."
+  },
+  {
+    "title": "Following a load from file to file",
+    "chapter": "Writing programs",
+    "walkthrough": "loading",
+    "lead": "Keep the two files you just made. Now let a third file ask for words.fs. You can predict the result by asking one question at each step. Which source file is PyForth reading right now?",
+    "sections": [
+      {
+        "heading": "Put the request inside app/main.fs",
+        "description": "Save these two lines as demo/app/main.fs. The first prints the working directory. The second asks for the words.fs beside main.fs. Notice that the request says just words.fs. Adding app/ here would send PyForth looking for demo/app/app/words.fs.",
+        "code": [
+          "cwd type cr",
+          "\"words.fs\" include"
+        ],
+        "file": "app/main.fs"
+      },
+      {
+        "heading": "Run main.fs from the demo prompt",
+        "description": "The first line opens demo/app/main.fs. You’ll see the path to demo and then Hello from app. Your working directory hasn’t changed. It’s the location of main.fs that guides the inner INCLUDE. When main.fs finishes, you’re back at the prompt. Now the second line prints Hello from demo.",
+        "code": [
+          "\"app/main.fs\" include",
+          "\"words.fs\" include"
+        ],
+        "output": "cwd\nHello from app\nHello from demo\n"
+      },
+      {
+        "heading": "Run once or run every time?",
+        "description": "Restart either launcher in demo for a clean test. The first REQUIRE prints Hello from app. The next spelling resolves to the same file, so the second REQUIRE is quiet. INCLUDE runs the file again. The final REQUIRE stays quiet because a successful INCLUDE also counts as a load.",
+        "code": [
+          "\"app/words.fs\" require",
+          "\"./app/words.fs\" require",
+          "\"app/words.fs\" include",
+          "\"app/words.fs\" require"
+        ],
+        "restart": true,
+        "output": "Hello from app\nHello from app\n"
+      }
+    ],
+    "close": "Use REQUIRE for a library you want to load once per session. Use INCLUDE to try an edit immediately. Every line in the file runs again, including any commands that change files or print output. Only load source you trust."
+  },
+  {
+    "title": "Paths in startup files and definitions",
+    "chapter": "Writing programs",
+    "walkthrough": "loading",
+    "lead": "The folder that matters is the one in use when the load happens. This explains why the same line can work in a startup file and fail later when you type it at the prompt.",
+    "sections": [
+      {
+        "heading": "Reach the parent folder with ..",
+        "description": "Add this line at the end of demo/app/main.fs. When you run main.fs again, you’ll see the app greeting followed by the demo greeting. The two dots take you up one folder from app. At the demo prompt, the same line would look one level above demo.",
+        "code": [
+          "\"../words.fs\" include"
+        ],
+        "file": "app/main.fs",
+        "append": true
+      },
+      {
+        "heading": "What if I define a word and call it later?",
+        "description": "Add the definition below to main.fs. A colon definition remembers the path string. The call to INCLUDE happens later, when you run GREET. If you call it from the demo prompt, it uses demo as its starting point.",
+        "code": [
+          ": greet \"words.fs\" include ;"
+        ],
+        "file": "app/main.fs",
+        "append": true
+      },
+      {
+        "heading": "Check the order at the prompt",
+        "description": "Run both lines from demo. After the directory name, expect Hello from app, Hello from demo and finally Hello from demo again. The last greeting comes from the word you called after main.fs finished.",
+        "code": [
+          "\"app/main.fs\" include",
+          "greet"
+        ],
+        "output": "cwd\nHello from app\nHello from demo\nHello from demo\n"
+      },
+      {
+        "heading": "Choose a fixed location for a personal library",
+        "description": "Inside ~/.config/pyforth/pyforth.fs, a top-level request for \"words.fs\" starts in ~/.config/pyforth/. To load the demo copy from any folder, use a path that starts at your home directory. Start fresh. If your home is /Users/doug, these lines name the same file and the greeting appears once.",
+        "code": [
+          "\"~/demo/words.fs\" require",
+          "\"/Users/doug/demo/words.fs\" require"
+        ],
+        "restart": true,
+        "output": "Hello from demo\n"
+      }
+    ],
+    "close": "The bundled pyforth.fs loads stdlib.fs beside itself. Keep those two files together. If your personal pyforth.fs is a symlink to the bundled one, the launcher uses the bundled path first and skips the duplicate."
+  },
+  {
+    "title": "Saving interactive definitions",
+    "sections": [
+      {
+        "heading": "Choose a library for this session",
+        "description": "Each session starts with an empty SAVE-FILE. TO consumes the path and selects an absolute destination, expanding ~ if necessary. You can change directories later without redirecting your work. Enter the following lines one at a time.",
+        "code": [
+          "\"./mywords.fs\" to save-file",
+          "checkpoint",
+          ": square dup * ;",
+          ": fourth square square ;",
+          "changed",
+          "save-word square",
+          "save-words"
+        ]
+      },
+      {
+        "heading": "Reload in a fresh session",
+        "description": "CHANGED lists square and fourth in that order. SAVE-WORD reads square directly from the input. Try CHANGED again before SAVE-WORDS and you will see only fourth. The batch save reports one word and the path. A second batch save reports zero. These commands leave the data stack alone. Start a fresh session in the same directory and enter this line.",
+        "steps": [
+          "\"./mywords.fs\" require 3 fourth ."
+        ]
+      },
+      {
+        "heading": "Recover from a failed save",
+        "description": "This loads your trusted source and prints 81. The first call to SQUARE turns 3 into 9 and the second turns 9 into 81. No startup file has changed. If a save fails, keep the original session open while you investigate.",
+        "steps": [
+          "Run CHANGED to see what is still pending.",
+          "Check the path, permissions and any edits made outside PyForth.",
+          "Use TO SAVE-FILE to select another library if you want to keep both versions."
+        ]
+      }
+    ],
+    "lead": "Use a fresh session and a new file for this exercise. Imagine you have tried several definitions and want to keep just the next two. CHECKPOINT records what is already in the dictionary. It leaves those words available and writes nothing.",
+    "chapter": "Writing programs",
+    "close": "For your first library, stick to named colon definitions. A variable has both a declaration and a current value. Saving the declaration alone would say nothing about changes to that value. PyForth leaves variables, constants and aliases for you to put in a source file by hand."
+  },
+  {
+    "title": "When a save needs another word",
+    "sections": [
+      {
+        "heading": "Follow a bound call",
+        "description": "Imagine changing the meaning of a name while you work. Run the following lines in a fresh session. OLD remembers the version of N that existed when the compiler first saw the call. The final line prints 1 and 2, even though the dictionary now lists only the newer N.",
+        "code": [
+          ": n 1 ;",
+          ": old n ;",
+          ": n 2 ;",
+          "old . n . cr"
+        ]
+      },
+      {
+        "heading": "Recover a failed save",
+        "description": "Writing just the latest N and the text of OLD would silently change the calculation. PyForth rejects that batch before replacing the file. Give the two versions different names and define the caller again. Here the dependency is explicit, so you can save the three declarations together.",
+        "code": [
+          "\"./versions.fs\" to save-file",
+          "checkpoint",
+          ": original-n 1 ;",
+          ": old original-n ;",
+          ": n 2 ;",
+          "save-words"
+        ]
+      },
+      {
+        "heading": "Keep the computation",
+        "description": "The same principle applies to values calculated while compiling. A definition such as 42 : answer literal ; depends on the 42 already on the stack. Saving just the part that begins with the colon would lose it. Put the calculation inside the definition so the source explains where the value came from.",
+        "code": [
+          "\"./versions.fs\" to save-file",
+          ": answer [ 6 7 * ] literal ;",
+          "save-word answer"
+        ]
+      }
+    ],
+    "lead": "A saved file is Forth source. Reading it in a new session must build the words in an order that makes sense. SAVE-WORD saves just the name you supply, so save its prerequisites first. SAVE-WORDS considers the pending names in definition order.",
+    "close": "Keep the same startup vocabulary. Use decimal or explicit prefixes such as $10. A new destination keeps your pending list, so use SAVE-WORD to copy a prerequisite you already saved elsewhere. Preserve the generated comments and the order of the records.",
+    "chapter": "Writing programs"
   },
   {
     "title": "Practical examples",
     "sections": [
       {
         "heading": "Handle a failed operation",
-        "description": "CATCH runs an execution token and returns zero on success. On error it restores the stack entries and pushes an error code or message. The example drops the restored inputs on failure.",
+        "description": "CATCH runs an execution token. On success it leaves a zero above the result. On failure it restores the original entries and adds an error code or message. In TRY-DIV, ?DUP preserves a nonzero error for printing. The two restored operands then need to come off together.",
         "code": [
           ": safe-div {: a b :} b 0== abort\" Division by zero\" a b // ;",
           ": try-div ['] safe-div catch",
@@ -103,7 +286,7 @@
       },
       {
         "heading": "Pair and visit values",
-        "description": "ZIP pairs elements up to the shorter sequence. Each pair is a tuple. FOR pushes each pair, and FORMAT expands the tuple into the fields.",
+        "description": "Run both calls. The first prints 5 and the second reports division by zero. Now try processing a list of labels and a sequence of numbers. ZIP stops at the shorter input. FOR supplies one pair at a time, and FORMAT fills its two fields from that tuple.",
         "code": [
           "\"extras.fs\" require",
           "\"abc\" 4 1 range zip",
@@ -112,7 +295,7 @@
       },
       {
         "heading": "Use Python for a calculation",
-        "description": "A py: block runs Python with access to the data stack. End the block with ;py on its own line.",
+        "description": "The output starts with a -> 1 and ends with c -> 3. When Python already provides exactly the calculation you need, a short Python block can use the same stack. The last number you pushed is the first one you pop. End the block with ;py on a line of its own.",
         "code": [
           "10 20",
           "py:",
@@ -122,10 +305,80 @@
           "println"
         ]
       }
-    ]
+    ],
+    "lead": "Here are three small problems that come up as a script grows. For each one, first decide what should be left on the stack. That decision makes it easier to follow both the successful path and the case where an operation fails.",
+    "close": "The block leaves one string for PRINTLN. It has the same effect on the stack as a Forth word that takes two numbers and returns a line of text. Only run Python blocks from sources you trust.",
+    "chapter": "Writing programs"
   },
   {
-    "title": "Extending the compiler",
+    "title": "Prompt fields and color",
+    "sections": [
+      {
+        "heading": "Identify the session",
+        "description": "PFSH shows the username, short host, directory, stack depth and any nonzero status by default. Use {hostname} for the system hostname, {host} for its first component and {failure} for a nonzero exit status in red. Unknown fields stay literal. This template works in both programs.",
+        "code": [
+          "\"{green}{user}@{host}{reset} {cyan}{shortcwd}{reset} [{depth}] {failure}> \" to prompt"
+        ]
+      },
+      {
+        "heading": "Show interpreter state",
+        "description": "A long definition may take several lines. Add {mode} to keep your template visible and see why the prompt is waiting. COMPILE means a definition is open. BRACKET means compilation has paused. BLOCK and PYTHON collect more lines of input. INTERP is ordinary interpretation.",
+        "code": [
+          "\"{time} {version} {pid} {mode}> \" to prompt"
+        ]
+      },
+      {
+        "heading": "Style program output",
+        "description": "STYLE accepts black, red, green, yellow, blue, magenta, cyan and white. Prefix a color with bright- for its bright variant. Use bold, dim, underline, reverse or reset for formatting. The same names work in braces in prompts. Redirected output, TERM=dumb and NO_COLOR suppress styles. Load colors.fs from the project directory for named styles. Use REVERSE-VIDEO for reverse text and NORMAL to reset. REVERSE still reverses a sequence. Each style word leaves the stack unchanged.",
+        "code": [
+          "\"cyan\" style .\" Ready\" \"reset\" style cr",
+          "\"colors.fs\" require",
+          "bright-green bold .\" Success\" normal cr"
+        ]
+      }
+    ],
+    "lead": "A useful prompt answers the questions you ask before pressing Return. Which machine am I using? Which directory will receive this file? Did the previous command succeed? Try a template at the prompt before copying it into a startup file.",
+    "close": "The last template shows the local time, interpreter version and process ID. The fields are particularly useful when two terminals look alike. Put your preferred template in your personal configuration once you have tried it in a live session.",
+    "chapter": "Writing programs"
+  },
+  {
+    "title": "A notebook in three lines",
+    "chapter": "Writing programs",
+    "lead": "You can keep a short reading log in a plain text file. Try each of these examples in a scratch directory. Each starts a new file by replacing the contents of reading-demo.txt, so choose another name throughout if that file matters to you.",
+    "sections": [
+      {
+        "heading": "Write an entry and read it back",
+        "description": "WRITE-FILE expects the text first and the path second. The backslash followed by n ends the line. READ-FILE brings the text back and TYPE prints the newline already in it.",
+        "code": [
+          "\"Dune\\n\" \"reading-demo.txt\" write-file",
+          "\"reading-demo.txt\" read-file type"
+        ],
+        "expected": "Dune"
+      },
+      {
+        "heading": "Add another book without losing the first",
+        "description": "APPEND-FILE writes at the end. Read the file as a list this time and ask for its length. You should have two entries. What would happen if both lines used WRITE-FILE?",
+        "code": [
+          "\"Dune\\n\" \"reading-demo.txt\" write-file",
+          "\"Emma\\n\" \"reading-demo.txt\" append-file",
+          "\"reading-demo.txt\" read-lines len . cr"
+        ],
+        "expected": "2"
+      },
+      {
+        "heading": "Find the first title on the shelf",
+        "description": "Imagine that you entered three books in the order you finished them. SORT puts the titles in alphabetical order in memory. The first item has index zero. The order in the file stays as you wrote it.",
+        "code": [
+          "\"Emma\\nDune\\nPersuasion\\n\" \"reading-demo.txt\" write-file",
+          "\"reading-demo.txt\" read-lines sort 0 get type cr"
+        ],
+        "expected": "Dune"
+      }
+    ],
+    "close": "To check the last claim, read the file again without SORT. Which title comes first this time?"
+  },
+  {
+    "title": "What runs during compilation?",
     "sections": [
       {
         "heading": "Compute once, use many times",
@@ -155,14 +408,17 @@
           "pair-size . cr"
         ]
       }
-    ]
+    ],
+    "lead": "Consider a conversion you perform thousands of times. The number of seconds in an hour never changes. You can keep the arithmetic visible in your source and still arrange for the compiler to do it only once.",
+    "close": "To trace a definition, ask which word is running at this instant. When you define DOZEN, SIX runs and leaves 6. When you call DOZEN later, it pushes the stored 6 and multiplies by 2. This distinction also governs the Python callbacks on the next page.",
+    "chapter": "Extending the compiler"
   },
   {
     "title": "Compiler extensions in Python",
     "sections": [
       {
         "heading": "Register a primitive",
-        "description": "Both launchers expose the live interpreter as vm. Use trusted code only. define binds a zero-argument callable. lookup returns its token and execute_word runs it by name. This prints 27.",
+        "description": "Use vm.define to associate a name with a function that takes no Python arguments. CUBE gets its input from the Forth stack. When vm.execute_word calls it with 3 on top, the function replaces 3 with 27.",
         "code": [
           "py:",
           "vm.define(\"cube\", lambda: push(pop() ** 3))",
@@ -174,7 +430,7 @@
       },
       {
         "heading": "Read source and emit bound calls",
-        "description": "define_immediate registers a compile-time action. next_token reads one token on the same line. compile_call binds an existing word without source operands. TWICE emits two calls to DUP. Later redefinitions leave both calls intact. The stack shows three copies of 7.",
+        "description": "Now give the compiler a word that reads the next name on the same line. TWICE consumes DUP itself and emits two bound calls. Redefining DUP afterward leaves those calls intact. Starting with one 7, the first call makes two copies and the second makes three.",
         "code": [
           "py:",
           "def twice():",
@@ -189,7 +445,7 @@
       },
       {
         "heading": "Embed a value and diagnose errors",
-        "description": "vm.compiling reports compiler state. vm.current_word holds the name or False for anonymous words. compile_literal embeds an object by reference. Missing operands and emission outside compilation raise errors. IDENTIFY prints its own name.",
+        "description": "When PyForth compiles IDENTIFY, this callback stores its name as a literal. Later, TYPE prints the name.",
         "code": [
           "py:",
           "vm.define_immediate(\"my-name\", lambda: vm.compile_literal(vm.current_word))",
@@ -197,140 +453,56 @@
           ": identify my-name type ; identify cr"
         ]
       }
-    ]
+    ],
+    "lead": "How does a Python function become a Forth word? Start at the prompt. Each block can reach the live interpreter through vm.",
+    "close": "Use vm.lookup to get a word’s execution token. During compilation vm.compiling is true and vm.current_word is False for an anonymous word. compile_literal keeps an object by reference. Use only trusted extensions.",
+    "chapter": "Extending the compiler"
   },
   {
-    "title": "Prompt fields and color",
+    "title": "What did the compiler remember?",
+    "chapter": "Extending the compiler",
+    "lead": "You can learn a lot about a definition by changing one of its inputs after it has been compiled. Try these examples separately. Before each final line, predict whether the result will follow the change.",
     "sections": [
       {
-        "heading": "Identify the session",
-        "description": "PFSH shows the username, short host, directory, stack depth and any nonzero status by default. Use {hostname} for the system hostname, {host} for its first component and {failure} for a nonzero exit status in red. Unknown fields stay literal. This template works in both programs.",
+        "heading": "Look up a value each time",
+        "description": "Imagine a ticket office that changes its price during the day. The word PAIR calls PRICE when you ask for two tickets. Changing the value between calls changes the second total.",
         "code": [
-          "\"{green}{user}@{host}{reset} {cyan}{shortcwd}{reset} [{depth}] {failure}> \" to prompt"
-        ]
+          "8 value price",
+          ": pair price 2 * ;",
+          "pair . 10 to price pair . cr"
+        ],
+        "expected": "16 20"
       },
       {
-        "heading": "Show interpreter state",
-        "description": "Use {time} for local hours and minutes, {version} for the interpreter version and {pid} for the process ID. Including {mode} keeps your template on continuation lines. INTERP reads ordinary input, COMPILE builds a definition, BRACKET pauses it, BLOCK collects a control structure and PYTHON collects a Python block.",
+        "heading": "Keep the opening price",
+        "description": "Now move the price lookup and multiplication inside brackets. LITERAL takes the result from the stack during compilation. A later change to the price leaves that opening quote alone.",
         "code": [
-          "\"{time} {version} {pid} {mode}> \" to prompt"
-        ]
+          "8 value price",
+          ": quote-pair [ price 2 * ] literal ;",
+          "quote-pair . 10 to price quote-pair . cr"
+        ],
+        "expected": "16 16"
       },
       {
-        "heading": "Style program output",
-        "description": "STYLE accepts black, red, green, yellow, blue, magenta, cyan and white. Prefix a color with bright- for its bright variant. Use bold, dim, underline, reverse or reset for formatting. The same names work in braces in prompts. Redirected output, TERM=dumb and NO_COLOR suppress styles. Load colors.fs from the project directory for named styles. Use REVERSE-VIDEO for reverse text and NORMAL to reset. REVERSE still reverses a sequence. Each style word leaves the stack unchanged.",
+        "heading": "Give an old name a new definition",
+        "description": "What if PRICE is a colon definition? The compiler binds the call inside TWO-TICKETS to the word that exists at that moment. Defining a new PRICE gives you a new word. The earlier call keeps its original meaning.",
         "code": [
-          "\"cyan\" style .\" Ready\" \"reset\" style cr",
-          "\"colors.fs\" require",
-          "bright-green bold .\" Success\" normal cr"
-        ]
+          ": price 8 ;",
+          ": two-tickets price 2 * ;",
+          ": price 10 ;",
+          "two-tickets . price 2 * . cr"
+        ],
+        "expected": "16 20"
       }
-    ]
-  },
-  {
-    "title": "Flags and numeric types",
-    "sections": [
-      {
-        "heading": "Read a comparison result",
-        "description": "A comparison leaves a Python Boolean on the stack. A period prints True or False and consumes the flag. In the default configuration, 0= is another name for 0== and 0<> means 0!=. Here the first two tests print True and the last prints False.",
-        "code": [
-          "0 0= . cr",
-          "5 0<> . cr",
-          "5 0== . cr"
-        ]
-      },
-      {
-        "heading": "Port a traditional Forth flag",
-        "description": "IF consumes its condition. A zero takes the false branch and a nonzero number takes the true branch. In arithmetic, True acts like 1. Some Forth programs expect a true flag to be an all-bits-set integer. Apply NEGATE to a Boolean comparison result to produce -1 or 0. The example prints zero, 2, -1 and 0.",
-        "code": [
-          ": describe 0= if .\" zero\" else .\" nonzero\" then ;",
-          "0 describe cr",
-          "true 1 + . cr",
-          ": zero-mask 0= negate ;",
-          "0 zero-mask . cr",
-          "7 zero-mask . cr"
-        ]
-      },
-      {
-        "heading": "Inspect a value without losing it",
-        "description": "1+ and 1- consume a number and push the result of adding or subtracting one. Integer inputs stay integers and floating-point inputs stay floats. TYPEOF prints the type and consumes the item. DUP makes an extra copy so you can print both the value and its type. Expect 3 int and 1.5 float.",
-        "code": [
-          "2 1+ dup . typeof cr",
-          "2.5 1- dup . typeof cr"
-        ]
-      }
-    ]
-  },
-  {
-    "title": "Startup files and relative paths",
-    "sections": [
-      {
-        "heading": "Follow a relative file name",
-        "description": "At the prompt a relative name starts in the working directory. Inside a source file, INCLUDE and REQUIRE start in the directory of the file that requested the load. Run this example from the project root. The bundled configuration already loaded stdlib.fs, so REQUIRE skips it and the last line prints 42.",
-        "code": [
-          "cwd type cr",
-          "\"stdlib.fs\" require",
-          "41 1+ . cr"
-        ]
-      },
-      {
-        "heading": "Choose between INCLUDE and REQUIRE",
-        "description": "INCLUDE runs a file every time. REQUIRE skips a file already loaded by its resolved path in this session. Use REQUIRE for shared definitions. Use INCLUDE when you intend to repeat setup. A failed first load can be retried after you correct the file.",
-        "code": [
-          "\"stdlib.fs\" require",
-          "\"./stdlib.fs\" require",
-          "[defined] 1+ . cr"
-        ]
-      },
-      {
-        "heading": "Diagnose a missing stdlib.fs at startup",
-        "description": "Both launchers check the bundled pyforth.fs before the personal one. If the personal path is a symlink to the bundled file, 2.3.1 keeps the first path and loads the file once. Its relative request for stdlib.fs therefore uses the project directory. A distinct personal file still loads afterward.",
-        "steps": [
-          "1. Check the file path and line number in the error message.",
-          "2. Check that pyforth.py, pyforth.fs and stdlib.fs are together.",
-          "3. Inspect ~/.config/pyforth/pyforth.fs for a symlink or a separate copy.",
-          "4. Keep personal overrides in a separate file if you want both files to run."
-        ]
-      }
-    ]
-  },
-  {
-    "title": "PFSH startup order",
-    "group": "PFSH",
-    "sections": [
-      {
-        "heading": "Shared configuration",
-        "description": "Run python3 pfsh.py to start the shell. The first three steps match python3 pyforth.py. The bundled pyforth.fs loads stdlib.fs and adds aliases. Put personal definitions for both programs in the file in step 3.",
-        "steps": [
-          "1. Install the built-in Forth words.",
-          "2. Load pyforth.fs beside pyforth.py if present.",
-          "3. Load ~/.config/pyforth/pyforth.fs if present."
-        ]
-      },
-      {
-        "heading": "Shell configuration",
-        "description": "PFSH continues with these steps before reading commands or displaying pfsh>. Leave the required shell.fs beside pfsh.py. PFSH loads it automatically, even when you start in another directory.",
-        "steps": [
-          "4. Install native shell words such as cd and glob.",
-          "5. Load shell.fs beside pfsh.py.",
-          "6. Load ~/.config/pyforth/shell.fs if present."
-        ]
-      },
-      {
-        "heading": "Personal shell settings",
-        "description": "Create a separate ~/.config/pyforth/shell.fs for shell-only definitions and overrides. For example, define HOME here because CD is unavailable during shared startup.",
-        "code": [
-          ": home \"~\" cd ;"
-        ]
-      }
-    ]
+    ],
+    "close": "The first and third examples print the same numbers for different reasons. In the third, try calling TWO-TICKETS again. It will still give you 16."
   },
   {
     "title": "PyForth or PFSH?",
     "sections": [
       {
         "heading": "Choose your entry point",
-        "description": "PyForth starts at => with @shared@ names in the default configuration. PFSH starts at pfsh> with the same @shared@ names plus @shell@ shell words (@total@ names in all).",
+        "description": "Choose one of these commands at your system prompt. The first opens PyForth with @shared@ names in the bundled configuration. The second opens PFSH with the same vocabulary and @shell@ additional names. You can use the definitions from the earlier chapters in either session.",
         "code": [
           "python3 pyforth.py",
           "python3 pfsh.py"
@@ -338,7 +510,7 @@
       },
       {
         "heading": "Available in both",
-        "description": "The interpreter provides @builtin@ names. The bundled library adds @library@, including SH and SH?, and pyforth.fs adds @configured@ names including aliases and CLS, which clears the screen and data stack. SYSTEM runs a command string. SH> captures its output. $? returns the last status. CWD returns a directory string.",
+        "description": "Of the shared names, @builtin@ come from the interpreter, @library@ from the library and @configured@ from configuration. You can ask for a directory with CWD, capture a command with SH> and inspect its exit status with $? in either program.",
         "code": [
           "cwd type cr",
           "\"echo hello\" sh> type cr",
@@ -347,7 +519,7 @@
       },
       {
         "heading": "Only in PFSH",
-        "description": "Use WORDS-IN SHELL to list the additions. The PFSH label in the glossary and alphabetical index marks these @shell@ names. Plain PyForth cannot load them by reading shell.fs alone.",
+        "description": "Switch to PFSH for this example. WORDS-IN SHELL lists the additions. The reference marks them PFSH only. Reading shell.fs in plain PyForth cannot install the underlying operating system operations.",
         "code": [
           "words-in shell",
           "help capture",
@@ -356,21 +528,58 @@
       },
       {
         "heading": "Check an unfamiliar session",
-        "description": "[DEFINED] checks a name without running it. With the bundled configuration, CWD is true in both programs. CD is true only in PFSH. Both can load @extras@ more words from extras.fs.",
+        "description": "How can a shared script tell where it is running? [DEFINED] checks a name without calling it. Both launchers can also load @extras@ optional names from extras.fs.",
         "code": [
           "[defined] cwd . [defined] cd . cr",
           "\"extras.fs\" require"
         ]
       }
     ],
-    "group": "PFSH"
+    "group": "PFSH",
+    "lead": "Suppose a Forth calculation needs the output of another program. PyForth can already do that. PFSH becomes useful when you also want to move through directories, connect several programs or bring a stopped job back to your terminal.",
+    "close": "Try the last comparison in each launcher. The first answer stays true because both programs can report the current directory. The second changes because CD needs the shell. You can use this test in a shared file before offering a shell-specific operation.",
+    "chapter": "PFSH"
   },
   {
-    "title": "Optional shell mode",
+    "title": "PFSH startup order",
+    "group": "PFSH",
+    "sections": [
+      {
+        "heading": "Shared configuration",
+        "description": "Start PFSH with python3 pfsh.py. The first part of startup is the same as in PyForth. The bundled configuration loads stdlib.fs and defines aliases. A word such as SQUARE can live in your personal pyforth.fs because both launchers already understand its entire body.",
+        "steps": [
+          "1. Install the built-in Forth words.",
+          "2. Load pyforth.fs beside pyforth.py if present.",
+          "3. Load ~/.config/pyforth/pyforth.fs if present."
+        ]
+      },
+      {
+        "heading": "Shell configuration",
+        "description": "After those files have run, PFSH adds its operating system commands and the Forth words that build on them. Keep the bundled shell.fs beside pfsh.py. PFSH uses that location even if you start it from another directory.",
+        "steps": [
+          "4. Install native shell words such as cd and glob.",
+          "5. Load shell.fs beside pfsh.py.",
+          "6. Load ~/.config/pyforth/shell.fs if present."
+        ]
+      },
+      {
+        "heading": "Personal shell settings",
+        "description": "Consider a shortcut that takes you home. Its definition uses CD, so put it in the last file in the list. You can try the definition at the PFSH prompt before saving it there.",
+        "code": [
+          ": home \"~\" cd ;"
+        ]
+      }
+    ],
+    "lead": "If a definition works when typed at the prompt but fails during startup, look at the point where its dependencies become available. PFSH reads your shared configuration before it has installed the words that control the shell.",
+    "close": "Start a second PFSH session and type home followed by pwd. The directory should be your home folder. Now launch plain PyForth. Your shared definitions should still be present, but the shell shortcut belongs only to PFSH. If you have two definitions of the same word, check which startup file ran last. A personal shell definition can replace the meaning you saw in plain PyForth without changing the shared file.",
+    "chapter": "PFSH"
+  },
+  {
+    "title": "Your first PFSH command",
     "sections": [
       {
         "heading": "Start a shell session",
-        "description": "Run the first line in your terminal and the next two at the pfsh> prompt. Type bye to exit.",
+        "description": "The program writes hello. The next line prints its exit status, normally zero. A command can succeed without leaving any text on the data stack. Use BYE when you want to return to the program that started PFSH.",
         "code": [
           "python3 pfsh.py",
           "$ echo hello",
@@ -379,7 +588,7 @@
       },
       {
         "heading": "Run a command or change directory",
-        "description": "On Linux and macOS, type ls at pfsh> to run a program. Forth words take priority. Use $ date for the external program. Use $ in scripts and $$ for a system shell. Windows requires a prefix and uses cmd.exe.",
+        "description": "On macOS and Linux the interactive prompt recognizes executable names, but a Forth word takes priority. For example, use $ date to request the external program. Here the first line asks for the current directory and changes straight back to it.",
         "code": [
           "cwd cd",
           "pwd",
@@ -388,7 +597,7 @@
       },
       {
         "heading": "Find files and programs",
-        "description": "GLOB returns sorted matches or an empty list. CD and GLOB expand a leading tilde. WHICH returns an executable path or an empty string. ENV returns a copy of the environment. Use SETENV for changes.",
+        "description": "GLOB gives you a sorted list of matches, which can be empty. CD and GLOB expand a leading tilde. WHICH searches for an executable and returns an empty string if the search fails. ENV gives you a copy of the environment. Use SETENV to change it.",
         "code": [
           "\"python3\" which . cr",
           "env \"PATH\" in? . cr"
@@ -396,164 +605,55 @@
       },
       {
         "heading": "Use shell mode in scripts",
-        "description": "For a PFSH script use the command below. The dollar prefix also works with -e and piped source. Inside definitions use SYSTEM or SH>. A space or tab after the dollar sign distinguishes a command from $FF, $? and $!.",
+        "description": "Put the dollar prefix in task.fs wherever a line should run a program. Follow it with a space or tab so it stays distinct from $FF, $? and $!. Inside a definition use SYSTEM or SH>. Start the script from your terminal like this.",
         "code": [
           "python3 pfsh.py --script task.fs"
         ]
       }
     ],
-    "group": "PFSH"
+    "group": "PFSH",
+    "lead": "Start with a harmless command whose result you can check immediately. Run the first line at your system prompt, then enter the remaining lines in PFSH. The dollar sign followed by a space is part of the input. Type it even if your usual terminal prompt also ends in a dollar sign.",
+    "chapter": "PFSH"
   },
   {
-    "title": "PFSH command routing",
+    "title": "Interactive shell features",
     "sections": [
       {
-        "heading": "Keep session changes",
-        "description": "On Linux and macOS, simple CD, PWD, EXPORT and UNSET commands run inside PFSH. Use lowercase names after the prefix. Programs inherit the environment. These commands add no Forth words.",
+        "heading": "Customize the prompt",
+        "description": "Try the first template while working in your home directory. The path starts with ~ there, the number in brackets is your stack depth, and the number in parentheses is the last command status. Use {cwd} for the full path. The second line restores a compact prompt.",
         "code": [
-          "$ export COLOR=\"blue sky\"",
-          "$ printenv COLOR",
-          "$ unset COLOR"
+          "\"{shortcwd} [{depth}] ({status})> \" to prompt",
+          "\"pfsh> \" to prompt"
         ]
       },
       {
-        "heading": "Pass filenames directly",
-        "description": "In a scratch directory, create one file. Unquoted wildcards expand to sorted filenames. Quoted wildcards and unmatched patterns stay literal.",
+        "heading": "Save and restore directories",
+        "description": "PUSHD changes directory and saves the old path. DIRS gives a list starting with the current directory, then saved paths in return order. POPD restores the latest saved path. CD does not change saved paths. Failed changes preserve the directory stack.",
         "code": [
-          "$ touch one.txt",
-          "$ printf '%s\\n' *.txt \"*.txt\""
+          "\"~\" pushd",
+          "dirs . cr",
+          "popd pwd"
         ]
       },
       {
-        "heading": "Choose the scope",
-        "description": "A simple cd changes the session. Use $$ to isolate a command in a child shell. The final line prints your home directory.",
+        "heading": "Complete commands and paths",
+        "description": "If you remember only the start of a word, press Tab to see completions. PFSH also completes directories after cd, environment names after a dollar sign and job numbers after $ wait. WORDS-LIKE helps when you remember a fragment in the middle of a name.",
         "code": [
-          "$ cd ~",
-          "$$ cd /",
-          "$ pwd"
+          "words-like push"
         ]
       },
       {
-        "heading": "Connect programs directly",
-        "description": "PFSH connects programs with native pipes. The final program sets $?. Quoted and escaped pipes stay literal. Use $$ to force a child shell. On Windows both prefixes use cmd.exe.",
+        "heading": "Recall previous input",
+        "description": "Up and Down search by prefix. Ctrl+R searches earlier input. With readline available, try finding the first directory command from this page. To inspect the saved lines as Forth data, pass each entry to PRINTLN.",
         "code": [
-          "$ printf \"blue\\n\" | tr a-z A-Z"
+          "history ' println each"
         ]
       }
     ],
-    "group": "PFSH"
-  },
-  {
-    "title": "Native command lines",
-    "sections": [
-      {
-        "heading": "Choose a program",
-        "description": "On Linux and macOS, try these lines in a scratch directory. At pfsh> you can omit $ for recognized programs unless the first name is a Forth word. Keep $ in files and for collisions such as date and sort.",
-        "code": [
-          "$ export COLOR=\"blue sky\""
-        ]
-      },
-      {
-        "heading": "Expand variables and sort",
-        "description": "Variable values stay in one argument. Quoting a pipe makes it literal. The last program sets the status. Append & after a space to start a managed background pipeline.",
-        "code": [
-          "$ printf '%s\\n' red \"$COLOR\" | sort > colors.txt"
-        ]
-      },
-      {
-        "heading": "Redirect files",
-        "description": "Use > to replace, >> to append, < to read, and 2> for errors. Use >log 2>&1 to combine output and errors. The next lines print BLUE SKY, RED and YELLOW.",
-        "code": [
-          "$ printf 'yellow\\n' >> colors.txt",
-          "$ cat < colors.txt | tr a-z A-Z"
-        ]
-      },
-      {
-        "heading": "Run the next command conditionally",
-        "description": "Use && on success, || on failure and ; regardless of status. Each selected command sees earlier cd and export changes. Use $$ for child-only changes or shell syntax such as backticks.",
-        "code": [
-          "$ false && echo skipped || echo recovered; echo done"
-        ]
-      }
-    ],
-    "group": "PFSH"
-  },
-  {
-    "title": "Shell expansion and aliases",
-    "sections": [
-      {
-        "heading": "Capture output",
-        "description": "On Linux and macOS, $(...) captures simple programs directly with empty input. Complex commands use a PFSH worker. Output stays in one argument without trailing newlines. Use $$ for system shell behavior.",
-        "code": [
-          "$ export COLOR=$(printf blue | tr a-z A-Z)",
-          "$ echo \"$COLOR\""
-        ]
-      },
-      {
-        "heading": "Limit an environment change",
-        "description": "Assignments before a program last for one pipeline stage. The first line prints temporary, the second prints local. Use export for a lasting change.",
-        "code": [
-          "$ COLOR=temporary printenv COLOR",
-          "$ echo \"${UNSET_DEMO_97:-local}\""
-        ]
-      },
-      {
-        "heading": "Edit a filename",
-        "description": "Two # marks remove the longest matching prefix. One % removes the shortest matching suffix. Here the result is report.",
-        "code": [
-          "$ export FILE=docs/report.txt",
-          "$ export BASE=${FILE##*/}",
-          "$ echo \"${BASE%.*}\""
-        ]
-      },
-      {
-        "heading": "Define a shortcut",
-        "description": "An alias expands once to a program and fixed arguments. Use alias without arguments to list them. Put personal shortcuts in ~/.config/pyforth/shell.fs. Use Forth definitions for logic.",
-        "code": [
-          "$ alias greet='echo hello'",
-          "$ greet world | tr a-z A-Z",
-          "$ unalias greet"
-        ]
-      }
-    ],
-    "group": "PFSH"
-  },
-  {
-    "title": "Forth inside PFSH commands",
-    "sections": [
-      {
-        "heading": "Use the live dictionary",
-        "description": "On Linux and macOS, $[...] runs trusted Forth with empty stacks. Leave one result. The original stacks survive. Values and definitions are shared.",
-        "code": [
-          ": square dup * ;",
-          "12 value side",
-          "$ echo \"Area is $[side square]\""
-        ]
-      },
-      {
-        "heading": "Read the last status",
-        "description": "Inside a command, $? gives the previous status, $$ the PFSH PID and $! the latest job number. In scripts $0 names the script and $# counts arguments.",
-        "code": [
-          "$ false",
-          "$ echo \"Status $?\""
-        ]
-      },
-      {
-        "heading": "Inspect the session",
-        "description": "Use $ type to identify names and $ which to find programs. The source command loads Forth. The umask command accepts octal. The exit and exec commands end or replace PFSH. Use $$ for a child shell.",
-        "code": [
-          "$ type square"
-        ]
-      },
-      {
-        "heading": "Check routing",
-        "description": "Start with python3 pfsh.py --strict --trace to reject automatic shell fallback and show routes on stderr. Explicit $$ still works. Trace output may include secrets.",
-        "code": [
-          "$ echo $(printf blue | tr a-z A-Z)"
-        ]
-      }
-    ],
-    "group": "PFSH"
+    "group": "PFSH",
+    "lead": "A typical shell session involves leaving a project directory, checking a file elsewhere and returning to the project. A prompt that shows your location and a short directory history make that trip easier to follow.",
+    "chapter": "PFSH",
+    "close": "History is shared and saved on exit. Consecutive duplicates are skipped. Set PFSH_HISTSIZE before startup to change the default limit of 1000 entries. HISTORY-CLEAR clears the list."
   },
   {
     "title": "Choosing how to run a command",
@@ -576,7 +676,7 @@
       },
       {
         "heading": "PFSH / literal arguments",
-        "description": "RUN and CAPTURE use argument lists. Each list entry is one argument, even when it includes spaces. CAPTURE leaves the status above the text and keeps newlines. For native pipelines use PIPE or PIPE>. The next pages show complete examples.",
+        "description": "A list gives you control over the exact arguments. RUN leaves a status. CAPTURE puts that status above the output and retains trailing newlines. Look up the stack effects now. The direct execution chapter puts these words together in a pipeline.",
         "code": [
           "help run",
           "help capture",
@@ -585,65 +685,193 @@
       },
       {
         "heading": "Keep personal settings separate",
-        "description": "Put shared definitions in ~/.config/pyforth/pyforth.fs. Put shell settings in ~/.config/pyforth/shell.fs. Only PFSH reads that second file. Keep personal changes outside the bundled libraries.",
+        "description": "For a shortcut you will use often, put shared definitions in ~/.config/pyforth/pyforth.fs. Keep the prompt and any shortcut that uses CD in ~/.config/pyforth/shell.fs. The following two lines can be tried at the PFSH prompt first.",
         "code": [
           ": home \"~\" cd ;",
           "\"{shortcwd} > \" to prompt"
         ]
       }
     ],
-    "group": "PFSH"
+    "group": "PFSH",
+    "lead": "Before running a program, decide what you want back. A script might need only an exit code. Another might need the exact output, including the last newline. When a filename comes from a user, you may also need to pass it through unchanged.",
+    "close": "A useful rule for filenames is to build an argument list when each value must reach the program exactly as supplied. Choose a command line when you intend the shell to expand a pattern or connect programs.",
+    "chapter": "PFSH"
   },
   {
-    "title": "Interactive shell features",
+    "title": "PFSH command routing",
     "sections": [
       {
-        "heading": "Customize the prompt",
-        "description": "PROMPT works in both programs. PyForth uses =>. PFSH shows user, host, path and depth before pfsh>. Set it in ~/.config/pyforth/pyforth.fs for both or ~/.config/pyforth/shell.fs for PFSH only. {cwd} shows the full path. {shortcwd} shows ~ at home, ~/work in its work directory and full paths outside home. {depth} shows stack depth and {status} the last shell exit status. Unfinished input uses .. unless you include {mode}.",
+        "heading": "Keep session changes",
+        "description": "PFSH handles simple cd, pwd, export and unset commands itself. Use their lowercase spellings after the dollar sign. The child program printenv inherits COLOR and prints both words of its value. After unset, a newly launched program no longer inherits that setting.",
         "code": [
-          "\"{shortcwd} [{depth}] ({status})> \" to prompt",
-          "\"pfsh> \" to prompt"
+          "$ export COLOR=\"blue sky\"",
+          "$ printenv COLOR",
+          "$ unset COLOR"
         ]
       },
       {
-        "heading": "Save and restore directories",
-        "description": "PUSHD changes directory and saves the old path. DIRS gives a list starting with the current directory, then saved paths in return order. POPD restores the latest saved path. CD does not change saved paths. Failed changes preserve the directory stack.",
+        "heading": "Pass filenames directly",
+        "description": "Now compare two ways of handing a filename to a program. The first pattern expands before printf starts. The quotes around the second pattern protect the asterisk, so printf receives the literal characters *.txt. Unmatched patterns also stay literal.",
         "code": [
-          "\"~\" pushd",
-          "dirs . cr",
-          "popd pwd"
+          "$ touch one.txt",
+          "$ printf '%s\\n' *.txt \"*.txt\""
         ]
       },
       {
-        "heading": "Complete commands and paths",
-        "description": "At pfsh> press Tab for Forth words, executables and aliases. Complete paths after commands, directories after cd, environment names after $, job numbers after $ wait and common subcommands after git. Use $ to select commands explicitly.",
+        "heading": "Choose the scope",
+        "description": "The single dollar prefix changes the directory of your PFSH session. The double prefix asks a child shell to change its own directory to the root. When the child finishes, the parent is still at home. The last command lets you verify that directly.",
         "code": [
-          "words-like push"
+          "$ cd ~",
+          "$$ cd /",
+          "$ pwd"
         ]
       },
       {
-        "heading": "Recall previous input",
-        "description": "Use Up and Down to match a prefix or Ctrl+R to search. PFSH skips consecutive duplicates. Set PFSH_HISTSIZE before startup (default 1000). HISTORY-CLEAR clears the list. History is shared and saved on exit. Search and completion need readline.",
+        "heading": "Connect programs directly",
+        "description": "PFSH can also connect programs itself. In this pipeline printf supplies a line of text to tr, which prints BLUE. The status comes from the last program. A quoted pipe is ordinary text. On native Windows both prefixes use cmd.exe.",
         "code": [
-          "history ' println each"
+          "$ printf \"blue\\n\" | tr a-z A-Z"
         ]
       }
     ],
-    "group": "PFSH"
+    "group": "PFSH",
+    "lead": "Run these examples from a scratch directory on macOS or Linux. The question to ask before each command is whether a change should still be visible after the command finishes. A directory change is a good way to see the difference.",
+    "chapter": "PFSH",
+    "close": "A single dollar sign gives PFSH the chance to change its own state. Use the double prefix when an operation must stay in a child. This matters especially for exit and exec, which can end or replace the current session."
+  },
+  {
+    "title": "Native command lines",
+    "sections": [
+      {
+        "heading": "Choose a program",
+        "description": "Start the report in PFSH on Linux or macOS. The quotes make blue sky a single value. Keep the dollar prefix in a script so that the interpreter knows exactly where a command begins.",
+        "code": [
+          "$ export COLOR=\"blue sky\""
+        ]
+      },
+      {
+        "heading": "Expand variables and sort",
+        "description": "Here printf receives two values. The quoted variable keeps the space inside the second one. The pipe passes the two lines to sort, and the final redirection sends the sorted output to a file. An empty terminal after this line is expected.",
+        "code": [
+          "$ printf '%s\\n' red \"$COLOR\" | sort > colors.txt"
+        ]
+      },
+      {
+        "heading": "Redirect files",
+        "description": "Append yellow with >> so the sorted lines survive. The next command reads the file on standard input and converts the displayed text to uppercase. Open the file afterward and you will still find lowercase text. Use 2> for diagnostics or >log 2>&1 to combine both streams.",
+        "code": [
+          "$ printf 'yellow\\n' >> colors.txt",
+          "$ cat < colors.txt | tr a-z A-Z"
+        ]
+      },
+      {
+        "heading": "Run the next command conditionally",
+        "description": "Use the last command to check how status controls the next action. The false program fails, so && skips the first echo. The || branch prints recovered. The semicolon lets the final echo print done regardless of the preceding result.",
+        "code": [
+          "$ false && echo skipped || echo recovered; echo done"
+        ]
+      }
+    ],
+    "group": "PFSH",
+    "lead": "Imagine making a small report from a stream of names. You want the first two lines sorted, a third line added later, and a final display in uppercase. Work in a scratch directory because the first redirection replaces colors.txt if it exists.",
+    "chapter": "PFSH",
+    "close": "As a check, repeat the first redirection and read the file again. Yellow has disappeared because > starts a new file or truncates an existing one. Repeat just the append and you will get one more yellow each time. Use a scratch file until you are certain which behavior you want."
+  },
+  {
+    "title": "Shell expansion and aliases",
+    "sections": [
+      {
+        "heading": "Capture output",
+        "description": "On macOS and Linux, $(...) runs the command and removes trailing newlines from its output. The result stays in one argument. A simple program receives empty input. A more complex command can run in a separate PFSH worker. Here the pipeline converts blue to BLUE before export stores it.",
+        "code": [
+          "$ export COLOR=$(printf blue | tr a-z A-Z)",
+          "$ echo \"$COLOR\""
+        ]
+      },
+      {
+        "heading": "Limit an environment change",
+        "description": "In the next example only printenv receives the temporary value. Add $ echo \"$COLOR\" afterward and you should see BLUE again. The second line supplies local as a fallback for an unset or empty variable without assigning it.",
+        "code": [
+          "$ COLOR=temporary printenv COLOR",
+          "$ echo \"${UNSET_DEMO_97:-local}\""
+        ]
+      },
+      {
+        "heading": "Edit a filename",
+        "description": "Now take a path apart. The first expansion drops the longest prefix ending in a slash and leaves report.txt. The next drops the shortest suffix beginning with a dot. For a name like report.final.txt that would leave report.final.",
+        "code": [
+          "$ export FILE=docs/report.txt",
+          "$ export BASE=${FILE##*/}",
+          "$ echo \"${BASE%.*}\""
+        ]
+      },
+      {
+        "heading": "Define a shortcut",
+        "description": "An alias is useful when the first few arguments are always the same. Here greet world becomes echo hello world before the pipe is built. The alias expands once. Use alias on its own to list shortcuts and keep lasting definitions in ~/.config/pyforth/shell.fs.",
+        "code": [
+          "$ alias greet='echo hello'",
+          "$ greet world | tr a-z A-Z",
+          "$ unalias greet"
+        ]
+      }
+    ],
+    "group": "PFSH",
+    "lead": "A common command line starts with a value you already have and changes it just enough for the next program. Follow the value of COLOR through the first two examples. Notice which changes last after the program exits.",
+    "chapter": "PFSH"
+  },
+  {
+    "title": "Forth inside PFSH commands",
+    "sections": [
+      {
+        "heading": "Use the live dictionary",
+        "description": "Define SQUARE and give SIDE a value of 12. The bracketed expression starts with private, empty stacks and must leave exactly one result. The command prints Area is 144. The surrounding stacks survive, but a word that changes a shared value will still change your session. Run only trusted expressions.",
+        "code": [
+          ": square dup * ;",
+          "12 value side",
+          "$ echo \"Area is $[side square]\""
+        ]
+      },
+      {
+        "heading": "Read the last status",
+        "description": "Inside a command, $? gives the previous status, $$ the PFSH PID and $! the latest job number. In scripts $0 names the script and $# counts arguments.",
+        "code": [
+          "$ false",
+          "$ echo \"Status $?\""
+        ]
+      },
+      {
+        "heading": "Inspect the session",
+        "description": "When a command surprises you, ask PFSH what the name means. The next line identifies SQUARE as a Forth word. Use $ which to search for a program. Remember that source reads Forth, and use a child shell for exit or exec if you need to keep your session.",
+        "code": [
+          "$ type square"
+        ]
+      },
+      {
+        "heading": "Check routing",
+        "description": "Start with python3 pfsh.py --strict --trace to reject automatic shell fallback and show routes on stderr. Explicit $$ still works. Trace output may include secrets.",
+        "code": [
+          "$ echo $(printf blue | tr a-z A-Z)"
+        ]
+      }
+    ],
+    "group": "PFSH",
+    "lead": "A command sometimes needs a result you have already worked out in Forth. Instead of printing the number, copying it and typing it into a second line, you can ask PFSH to evaluate a short expression where the argument belongs.",
+    "close": "Compare the last command with the first. Parentheses collect output from programs. Brackets read the live Forth dictionary. A complex command substitution can run in a separate worker, so a definition you just created may be unavailable there.",
+    "chapter": "PFSH"
   },
   {
     "title": "Direct execution and native pipelines",
     "sections": [
       {
         "heading": "Run an executable",
-        "description": "Start PFSH with python3 pfsh.py. RUN ( argv -- status ) takes a list of strings, starting with the program name. Each argument is literal. Use the dollar prefix for shell expansion. These examples use POSIX printf and tr.",
+        "description": "Try this in PFSH on a POSIX system. Build the list from left to right, starting with the executable. Although the last string contains a space, printf receives it as a single argument. RUN leaves the status for the dot to print.",
         "code": [
           "[] \"printf\" append \"%s\\n\" append \"one argument\" append run . cr"
         ]
       },
       {
         "heading": "Capture standard output",
-        "description": "CAPTURE ( argv -- text status ) keeps trailing newlines. The status is on top. Print it with a dot, then print the text with TYPE. Standard error stays separate. The example prints 0 followed by the literal $HOME *.",
+        "description": "This time capture the output. The dot consumes the status first, leaving the text ready for TYPE. You should see 0 followed by the literal $HOME *. Errors still go to the terminal and CAPTURE keeps trailing newlines.",
         "code": [
           "[] \"printf\" append \"%s\" append \"$HOME *\" append capture . type cr"
         ]
@@ -667,14 +895,17 @@
         ]
       }
     ],
-    "group": "PFSH"
+    "group": "PFSH",
+    "lead": "Use an argument list when the characters in a value belong to the program you are calling. A space, a dollar sign and an asterisk each have special meanings on a command line. In a list they travel as ordinary data.",
+    "close": "Compare the two calls to STAGES. PIPE sends HELLO WORLD straight to the terminal. PIPE> leaves the text below the status, so the dot prints the status before TYPE writes the captured line. Choose PIPE for large output that you only want to display.",
+    "chapter": "PFSH"
   },
   {
     "title": "Background jobs and signals",
     "sections": [
       {
         "heading": "Start a job on Linux or macOS",
-        "description": "Start PFSH. Put a space before the final &. PyForth prints a job number and process group ID. JOBS lists tracked jobs. $! gives the latest job number. PID gives the interpreter process ID.",
+        "description": "Enter the following lines before sleep finishes. PFSH reports a job number and a process group ID. JOBS lists the work it is tracking. The first $! supplies the job number to KILL and the second supplies it to WAIT. PID gives the interpreter's own process ID.",
         "code": [
           "$ sleep 10 &",
           "jobs",
@@ -683,7 +914,7 @@
       },
       {
         "heading": "Stop and resume a process group",
-        "description": "SPAWN starts an argument list and leaves a job ID. SIGNAL takes an ID and signal name. BG resumes a stopped group. FG resumes it with the terminal. Ctrl+Z stops a foreground job. Ctrl+C interrupts it even if the parent shell ignored interrupts. Use JOBS to check the result.",
+        "description": "With SPAWN you supply a list of arguments and get the job number directly. DUP keeps a copy while SIGNAL asks the group to stop. WAIT reports that stop. BG resumes the group in the background. Use FG instead when the job needs to read from the terminal.",
         "code": [
           "[] \"sleep\" append \"30\" append spawn",
           "dup \"STOP\" signal dup wait . cr",
@@ -692,7 +923,7 @@
       },
       {
         "heading": "Start a native pipeline",
-        "description": "PIPE& takes a list of argument lists and returns one job ID. All stages share a process group. WAIT collects the final status. Background output shares your terminal. Use FG to let a job read from it.",
+        "description": "You can manage an entire pipeline the same way. PIPE& puts all its stages in one process group and returns one job number. In the foreground Ctrl+Z stops the group and Ctrl+C interrupts it.",
         "code": [
           "[] [] \"printf\" append \"abc\" append append",
           "[] \"wc\" append \"-c\" append append pipe&",
@@ -701,12 +932,50 @@
       },
       {
         "heading": "Collect the result",
-        "description": "WAIT and FG return the final exit code, a negative terminating signal or 128 plus a stop signal. They update $?. Finished jobs remain listed until collected. Normal exit sends HUP and CONT to remaining groups.",
+        "description": "WAIT and FG update $? with the exit code, a negative terminating signal or 128 plus the stop signal. Collect completed jobs with WAIT. On normal exit PFSH sends HUP and CONT to remaining groups.",
         "code": [
           "$? . cr"
         ]
       }
     ],
+    "group": "PFSH",
+    "lead": "A long command need not occupy your prompt. Try these short jobs in an interactive PFSH session on macOS or Linux. Keep the job number distinct from a process ID. A job number identifies the group that PFSH will stop, resume or wait for.",
+    "close": "For the last pipeline, printf supplies three bytes without a newline. The 3 that wc displays is a byte count. The number WAIT leaves on your stack is the exit status. A successful count can therefore print both 3 and 0.",
+    "chapter": "PFSH"
+  },
+  {
+    "title": "A small directory report",
+    "chapter": "PFSH",
+    "lead": "Suppose you want to see which source files are in a project before you run anything. Open PFSH in a scratch directory. The examples use a deliberately narrow filename pattern so other source files can stay where they are.",
+    "sections": [
+      {
+        "heading": "Count matching files",
+        "description": "Start with no files whose names begin with pfsh-demo-. GLOB returns a list, even when the pattern matches nothing. LEN tells you how many entries it found.",
+        "code": [
+          "\"pfsh-demo-*.fs\" glob len . cr"
+        ],
+        "expected": "0"
+      },
+      {
+        "heading": "List two names in a predictable order",
+        "description": "These lines create or replace two empty demonstration files. Use a scratch directory. We create b first, but GLOB returns sorted names. JOIN puts a comma and a space between them.",
+        "code": [
+          "\"\" \"pfsh-demo-b.fs\" write-file",
+          "\"\" \"pfsh-demo-a.fs\" write-file",
+          "\"pfsh-demo-*.fs\" glob \", \" join type cr"
+        ],
+        "expected": "pfsh-demo-a.fs, pfsh-demo-b.fs"
+      },
+      {
+        "heading": "Visit another directory and come back",
+        "description": "Keep a copy of your current path on the stack. PUSHD saves the directory and visits your home folder. POPD brings you back. The comparison checks the final path against the one you kept.",
+        "code": [
+          "cwd \"~\" pushd popd cwd == . cr"
+        ],
+        "expected": "True"
+      }
+    ],
+    "close": "The pattern is a string passed to a Forth word. You can put the same line inside a definition and call it from any directory. The next search will use the working directory at the time of the call.",
     "group": "PFSH"
   }
 ]

@@ -17,3 +17,7 @@ pyforth-example.tmp
 
 # Local maintenance handoff
 /docs/next-steps.md
+
+# Local exports and portable builds
+/pyforth_sources.txt
+/dist/

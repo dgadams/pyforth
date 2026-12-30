@@ -1,10 +1,75 @@
 [
   {
+    "title": "Your first PyForth session",
+    "sections": [
+      {
+        "heading": "Start the interpreter",
+        "description": "The second line passes a short expression with -e and exits because of --no-repl. The third waits for source on standard input. You can type the expression there too, then press Ctrl+D on an empty line on macOS or Linux.",
+        "code": [
+          "python3 pyforth.py",
+          "python3 pyforth.py -e '2 3 + . cr' --no-repl",
+          "python3 pyforth.py - --no-repl"
+        ]
+      },
+      {
+        "heading": "Run files and pass arguments",
+        "description": "The difference matters when you start collecting examples in files. Suppose setup.fs defines the words you use every day. The first command below loads those definitions before evaluating the expression. In the second, tool.fs takes charge of the session and receives notes.txt as an argument.",
+        "code": [
+          "python3 pyforth.py setup.fs -e \"2 3 + . cr\" --no-repl",
+          "python3 pyforth.py --script tool.fs notes.txt"
+        ]
+      },
+      {
+        "heading": "PyForth startup order",
+        "description": "Even a new session already knows quite a few words. Before it reads your expression or displays a prompt, PyForth builds its dictionary in this order.",
+        "steps": [
+          "1. Install the built-in Forth words.",
+          "2. Load pyforth.fs beside pyforth.py if present.",
+          "3. Load ~/.config/pyforth/pyforth.fs if present."
+        ]
+      }
+    ],
+    "lead": "Open a terminal in the folder that contains pyforth.py. For your first session you need only the first line below. When you see =>, enter 2 3 + . cr and press Return. You should see 5 on its own line. Type bye to return to the terminal.",
+    "close": "The bundled pyforth.fs loads stdlib.fs. Keep those two files together. Put your own definitions in the last file in the list so you can replace the distribution without losing your work. You can leave that file out while learning the language. If you are using Windows, the next page covers its launcher and keyboard conventions. Otherwise, continue with The data stack.",
+    "chapter": "Learning PyForth"
+  },
+  {
+    "title": "Windows startup and exit",
+    "sections": [
+      {
+        "heading": "Open the interpreter",
+        "description": "Replace the sample path with the directory where you unpacked PyForth. Run the first two lines, then leave PyForth before trying the version check. If Python was installed without the py launcher, substitute python for py.",
+        "code": [
+          "cd \"C:\\path\\to\\pyforth\"",
+          "py pyforth.py",
+          "py pyforth.py --version"
+        ]
+      },
+      {
+        "heading": "Exit the prompt",
+        "description": "Try typing 2 3 + . cr at the PyForth prompt. If it prints 5, the interpreter is ready. You can use the same command below to finish a session on every platform.",
+        "code": [
+          "bye"
+        ]
+      },
+      {
+        "heading": "Startup files",
+        "description": "At an empty Windows console prompt, Ctrl+Z followed by Enter normally signals end of input. Ctrl+C cancels a line you are still editing. Once you are back in Windows, use the following command to see the launch options.",
+        "code": [
+          "py pyforth.py --help"
+        ]
+      }
+    ],
+    "lead": "On Windows, start in PowerShell or Command Prompt. The important distinction is which program is reading your line. A path and a Python command belong at the Windows prompt. Once you see =>, PyForth expects words and numbers.",
+    "close": "The bundled configuration still lives beside pyforth.py. Windows looks for personal definitions in %USERPROFILE%\\.config\\pyforth\\pyforth.fs. Keep that file quiet if you plan to redirect script output. For the POSIX job control examples later in this book, use a Linux environment such as WSL. If a script prints unexpected lines before its own output, check your personal startup file for examples you meant to run only once. Leave the definitions there and move the calls into a separate file.",
+    "chapter": "Learning PyForth"
+  },
+  {
     "title": "The data stack",
     "sections": [
       {
         "heading": "Values go on a stack",
-        "description": "A word takes values from the top of the data stack and may leave new values. Numbers and strings are pushed as you type. The rightmost value is the top. A stack effect such as ( a b -- sum ) lists inputs on the left and outputs on the right. Parentheses can mark a comment in source.",
+        "description": "Enter . cr to print that value and move to a fresh line. You can also put the whole calculation on one line. In the second example, .s lets you look at the result without taking it off the stack. A backslash begins a comment that runs to the end of the line.",
         "code": [
           "2 3 + . cr     \\ Prints 5, then a newline",
           "4 5 + .s       \\ Displays the stack without removing its values"
@@ -12,31 +77,72 @@
       },
       {
         "heading": "Move and combine values",
-        "description": "DUP copies the top value. DROP removes it. SWAP exchanges the top two. OVER copies the second value. ROT moves the third value to the top.",
+        "description": "The rightmost item in the display is on top. Read ( a b -- sum ) as a promise that addition takes two items and leaves one. Anything deeper stays where it was. The next example starts by clearing the 9. DUP copies 5, giving multiplication the two inputs it needs.",
         "code": [
-          "5 dup * . cr       \\ 25",
+          "clear 5 dup * . cr    \\ 25",
           "3 4 swap - . cr    \\ 1",
           "1 2 over .s        \\ Stack becomes 1 2 1"
         ]
       },
       {
         "heading": "Numbers and comparisons",
-        "description": "+, -, * and / do arithmetic. / returns a floating-point result. // performs floor division and MOD gives the remainder. Comparisons return flags. AND, OR and INVERT combine or negate flags. CLEAR empties the data stack.",
+        "description": "Follow the subtraction carefully. SWAP changes 3 4 into 4 3, so subtraction gives 1. OVER reaches down one place and copies the 1 above the 2. DROP would discard the copy. ROT would move the third item to the top. Now compare three ways of dividing seven things between two people.",
         "code": [
+          "clear",
           "7 2 / . cr       \\ 3.5",
           "7 2 // . cr      \\ 3",
           "7 2 mod . cr     \\ 1",
           "3 4 < . cr       \\ True"
         ]
       }
-    ]
+    ],
+    "lead": "Think of the stack as a record of a calculation in progress. Type 2 and press Return. The prompt comes back without printing an answer. Type 3 on the next line, then + on a third. PyForth has kept both numbers for you. The addition leaves a single value on top.",
+    "close": "Ordinary division allows halves. Floor division counts whole shares and MOD gives the remainder. The last line leaves a different kind of answer, a flag that a program can use to make a decision.",
+    "chapter": "Learning PyForth"
+  },
+  {
+    "title": "Printing values, text, spaces and newlines",
+    "chapter": "Learning PyForth",
+    "lead": "Why do CWD . and CWD TYPE look the same? The dot adds a space after the path, but it’s hard to see at the end of a line. Before PyForth or PFSH displays the next prompt, it adds a newline if the line is still open. If CR already ended the line, the prompt adds nothing.",
+    "sections": [
+      {
+        "heading": "Where did the space come from?",
+        "description": "Try these lines one at a time. On the first, the dot prints Hello followed by a space. On the second, TYPE prints only the characters inside each string. The spaces between Forth words never reach the output. Try putting SPACE after the first TYPE to separate the words again.",
+        "code": [
+          "\"Hello\" . \"World\" type cr",
+          "\"Hello\" type \"World\" type cr"
+        ],
+        "expected": "Hello World\nHelloWorld\n",
+        "exact": true
+      },
+      {
+        "heading": "Decide where the next answer goes",
+        "description": "Enter each line as a single command. The first prints both answers side by side. On the second, the extra CR after the first dot moves 8 to the next line. Each dot still leaves a space after its number.",
+        "code": [
+          "2 3 + . 2 4 * . cr",
+          "2 3 + . cr 2 4 * . cr"
+        ],
+        "expected": "5 8 \n5 \n8 \n",
+        "exact": true
+      },
+      {
+        "heading": "Print one number two ways",
+        "description": "Read 255 in decimal and duplicate it before switching to hexadecimal. The dot uses the current base for integers. TYPE converts the other copy to ordinary text. The last word restores decimal mode.",
+        "code": [
+          "decimal 255 dup hex . type cr decimal"
+        ],
+        "expected": "FF 255\n",
+        "exact": true
+      }
+    ],
+    "close": "CWD leaves a path on the stack. Use CWD TYPE CR to print it on its own line. In PFSH, PWD does that in one word."
   },
   {
     "title": "Words and control flow",
     "sections": [
       {
         "heading": "Define a word",
-        "description": "A colon starts a definition and a semicolon ends it. The name follows the colon. A stack-effect comment tells readers what the word expects. Names are case-insensitive. Locals can make longer definitions easier to read.",
+        "description": "A colon tells PyForth to take the following name and collect a definition up to the semicolon. The parenthesized text is a comment for the reader. For DISTANCE, the names inside the braces do real work. They bind the two inputs to local names so the formula reads like the two sides of a right triangle.",
         "code": [
           ": square ( n -- n2 ) dup * ;",
           "7 square . cr       \\ 49",
@@ -46,7 +152,7 @@
       },
       {
         "heading": "Choose a branch",
-        "description": "IF consumes a flag. ELSE is optional. THEN or ENDIF ends the branch.",
+        "description": "Now give a word two possible answers. The comparison consumes the number and leaves a flag. IF takes that flag, so the branch needs only to supply the string. Both paths leave one string for TYPE. Try replacing -2 with 0 and predict which one you will see. THEN closes the choice. You can omit ELSE when only the true branch has work to do.",
         "code": [
           ": sign-name ( n -- s ) 0 < if \"negative\" else \"other\" then ;",
           "-2 sign-name type cr"
@@ -54,20 +160,60 @@
       },
       {
         "heading": "Repeat work",
-        "description": "DO takes limit then start and excludes the limit. I gives the loop index. DO skips equal bounds. BEGIN ... UNTIL repeats until its flag is true. WHILE ... REPEAT tests before the body. +LOOP takes a nonzero step.",
+        "description": "The same discipline helps with loops. In the first line the initial zero is a running total. DO takes the limit 5 and the start 0. Each pass adds I to the total, ending with 0 + 1 + 2 + 3 + 4. In the second line DUP keeps the count available after UNTIL has consumed the test.",
         "code": [
           "0 5 0 do i + loop . cr       \\ 10",
           "0 begin 1+ dup 3 == until . cr  \\ 3"
         ]
       }
-    ]
+    ],
+    "lead": "When you find yourself entering the same sequence repeatedly, give it a name. The next time you need the square of a number, you can think about the calculation instead of remembering which item to copy.",
+    "close": "DO skips equal bounds and +LOOP takes a nonzero step. BEGIN ... UNTIL runs its body at least once. When even the first pass depends on a test, put WHILE before the body and close it with REPEAT.",
+    "chapter": "Learning PyForth"
+  },
+  {
+    "title": "Flags and numeric types",
+    "sections": [
+      {
+        "heading": "Read a comparison result",
+        "description": "The dot prints True or False and consumes the flag. In the bundled library 0= means the same thing as 0==. The spelling 0<> asks the opposite question. Read the first two lines aloud as \"Is zero zero?\" and \"Is five different from zero?\" Both answers are true.",
+        "code": [
+          "0 0= . cr",
+          "5 0<> . cr",
+          "5 0== . cr"
+        ]
+      },
+      {
+        "heading": "Port a traditional Forth flag",
+        "description": "The first definition prints a description and leaves no flag behind. To see why the next example prints 2, remember that Python gives True the numeric value 1. Traditional Forth code sometimes expects every bit to be set for a true result. ZERO-MASK makes that conversion explicit by negating the Boolean.",
+        "code": [
+          ": describe 0= if .\" zero\" else .\" nonzero\" then ;",
+          "0 describe cr",
+          "true 1 + . cr",
+          ": zero-mask 0= negate ;",
+          "0 zero-mask . cr",
+          "7 zero-mask . cr"
+        ]
+      },
+      {
+        "heading": "Inspect a value without losing it",
+        "description": "Notice that the two calls to ZERO-MASK print -1 and 0. When a calculation surprises you, check both the value and its type. In each line below DUP makes a second reference. The dot consumes one item and TYPEOF consumes the other.",
+        "code": [
+          "2 1+ dup . typeof cr",
+          "2.5 1- dup . typeof cr"
+        ]
+      }
+    ],
+    "lead": "An IF statement can use a comparison directly. The distinction between a number and a flag becomes important when a program goes on to do arithmetic with the result, especially if you are bringing code over from another Forth.",
+    "close": "The integer calculation prints 3 and int. Starting with 2.5 gives 1.5 and float. You can insert the same pair of inspections into a longer calculation. Use .s instead if the next word still needs the original value.",
+    "chapter": "Learning PyForth"
   },
   {
     "title": "Strings and collections",
     "sections": [
       {
         "heading": "Work with text",
-        "description": "Double quotes and S\" push a string. TYPE prints it without a trailing space. CR prints a newline. + joins strings and LEN counts characters. String forms accept escapes such as \\n, \\t and \\\\.",
+        "description": "Double quotes and S\" both introduce text. TYPE writes the characters without adding a space, and CR starts a new line. The second example asks a question about a file name. It works even if there is no such file on disk. Inside a string, \\n gives a newline, \\t a tab and \\\\ a single backslash.",
         "code": [
           "\"Hello, \" \"world\" + type cr",
           "\"hello.fs\" \".fs\" ends-with? . cr"
@@ -75,7 +221,7 @@
       },
       {
         "heading": "Build a list",
-        "description": "[] creates an empty list. APPEND adds an item and returns the same list. GET reads an index starting at zero. DUP copies the reference to a list.",
+        "description": "To collect several values, begin with an empty list. Each APPEND changes that list and leaves it ready for the next item. DUP copies the reference, so GET can consume one reference while LEN still has the other. The two answers happen to be the same. Change the first item to 9 to see which answer changes.",
         "code": [
           "[] 2 append 3 append dup 0 get . cr   \\ 2",
           "len . cr                              \\ 2"
@@ -83,45 +229,50 @@
       },
       {
         "heading": "Transform and combine",
-        "description": "A tick followed by a word name gets its execution token. MAP applies it to each item. FILTER keeps items whose test is true. REDUCE folds left from an initial value. STR, INT and FLOAT convert values. FORMAT uses Python format fields.",
+        "description": "Sometimes the next operation depends on the caller. A tick takes the name that follows and gives you an execution token, a value representing that word. REDUCE starts at zero and applies addition to successive items. MAP applies TWICE independently to each item.",
         "code": [
           "[] 2 append 3 append 0 ' + reduce . cr   \\ 5",
           ": twice 2 * ; [] 2 append 3 append ' twice map .s",
           "7 \"value={:02d}\" format type cr         \\ value=07"
         ]
       }
-    ]
+    ],
+    "lead": "A file name, a line of text and a list of readings can all travel on the same stack as a number. The kind of value matters. With two strings, + joins the pieces in the order you supplied them.",
+    "close": "Use FILTER when you want to keep just the items that pass a test. When the work is done, FORMAT turns the result into display text. The 02d field asks for an integer at least two digits wide, padded on the left with zeros. If a value arrived as text, use INT or FLOAT to convert it before calculating. STR takes you back to text.",
+    "chapter": "Learning PyForth"
   },
   {
-    "title": "Everyday scripts",
+    "title": "A pocket temperature converter",
+    "chapter": "Learning PyForth",
+    "lead": "Suppose you’re reading a recipe written for an oven with a Celsius dial. What setting matches 350 degrees Fahrenheit? Start with a temperature you can check in your head, then give the calculation a name.",
     "sections": [
       {
-        "heading": "Run and inspect",
-        "description": "Start the prompt with python3 pyforth.py. Run an expression with -e or pass a script with --script. HELP describes a word, SEE shows a definition, and WORDS-LIKE searches names at the prompt.",
+        "heading": "Check the freezing point first",
+        "description": "Water freezes at 32 degrees Fahrenheit. Subtract 32 before multiplying by five and dividing by nine. The result has a decimal point because / returns a floating-point number.",
         "code": [
-          "python3 pyforth.py -e '2 3 + . cr' --no-repl",
-          "help dup",
-          "see sum",
-          "words-like file"
-        ]
+          "32 32 - 5 * 9 / . cr"
+        ],
+        "expected": "0.0"
       },
       {
-        "heading": "Arguments and files",
-        "description": "Arguments after the script filename go to the script. ARGS returns them as a list when the bundled library is loaded. READ-LINES returns a list of lines. Check FILE-EXISTS? before reading a file that may be absent.",
+        "heading": "Pick an oven setting",
+        "description": "Put the same calculation in a definition. The first 32 in the earlier line was the input, so leave that part out of the definition. ROUND gives you the nearest whole degree.",
         "code": [
-          "python3 pyforth.py --script tool.fs notes.txt",
-          "1 arg dup file-exists? if read-lines .s else drop then"
-        ]
+          ": f>c ( f -- c ) 32 - 5 * 9 / ;",
+          "350 f>c round . cr"
+        ],
+        "expected": "177"
       },
       {
-        "heading": "Environment and clocks",
-        "description": "GETENV returns a string or an empty string if unset. TIME and DATE return formatted local strings. EPOCH is Unix milliseconds. MONO-MS is suited to elapsed timing because it uses a monotonic clock. MS waits in milliseconds.",
+        "heading": "Go back the other way",
+        "description": "Reverse the steps. This time a friend has given you a recipe for 180 degrees Celsius. Try the line below, then replace 180 with 0 to check the freezing point again.",
         "code": [
-          "\"HOME\" getenv type cr",
-          "date type space time type cr",
-          "mono-ms 100 ms mono-ms swap - . cr"
-        ]
+          ": c>f ( c -- f ) 9 * 5 / 32 + ;",
+          "180 c>f . cr"
+        ],
+        "expected": "356.0"
       }
-    ]
+    ],
+    "close": "Why do the two oven settings differ? The second recipe started at 180, while the first gave you about 176.7. Keep the unrounded number on the stack until you are ready to display it."
   }
 ]

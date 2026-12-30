@@ -42,6 +42,119 @@ class TestShellMode(unittest.TestCase):
             env=self.env, input=source, capture_output=True, text=True,
             timeout=10)
 
+    def test_save_round_trip_in_both_launchers(self):
+        for program in (pyforth.__file__, pfsh.__file__):
+            with self.subTest(program=program):
+                path = self.home / (Path(program).stem + '.fs')
+                prefix = b'\\ keep this comment\r\n: unrelated 5 ;'
+                path.write_bytes(prefix)
+                answer = ': AnSwEr ( -- n )\n    [ 6 7 * ] literal\n;'
+                result = self.cli(program=program, source=(
+                    f'"./{path.name}" to save-file checkpoint\n'
+                    ': square dup * ; : fourth square square ;\n'
+                    'save-word SQUARE changed save-words save-words\n'
+                    f'{answer}\n'
+                    ': seven 7 ; immediate : lucky seven literal ;\n'
+                    'save-words save-word answer\n'))
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(result.stdout.splitlines(), [
+                    f'Saved 1 word to {path}', 'fourth',
+                    f'Saved 1 word to {path}', f'Saved 0 words to {path}',
+                    f'Saved 3 words to {path}', f'Saved 0 words to {path}'])
+                data = path.read_bytes()
+                self.assertTrue(data.startswith(prefix))
+                self.assertEqual(data.count(answer.encode()), 1)
+                self.assertEqual(data.count(b': square'), 1)
+                fresh = self.cli(program=program, source=(
+                    f'save-file len . "./{path.name}" require '
+                    '3 fourth . answer . lucky . unrelated . cr\n'))
+                self.assertEqual(fresh.returncode, 0, fresh.stderr)
+                self.assertEqual(fresh.stdout.split(), ['0', '81', '42', '7', '5'])
+
+    def test_save_rejects_session_dependent_source(self):
+        for launcher in (Forth, Shell):
+            for source, error in [
+                    ('hex : h 10 ; decimal', 'base'),
+                    ('42 : k literal ;', 'stack'),
+                    ('3 : k [ 2 * ] literal ;', 'stack'),
+                    ('42 : k [ depth ] literal ;', 'stack'),
+                    ('42 >r : k [ r@ ] literal ;', 'stack')]:
+                with self.subTest(launcher=launcher, source=source):
+                    path = self.home / 'test.fs'
+                    vm = launcher()
+                    vm.feed_line(f'"{path.as_posix()}" to save-file')
+                    vm.feed_line(source)
+                    pending = vm._changed_names()
+                    with self.assertRaisesRegex(ValueError, error):
+                        vm.feed_line('save-words')
+                    self.assertEqual(vm._changed_names(), pending)
+                    self.assertFalse(path.exists())
+
+    def test_save_destination_lifetime(self):
+        with contextlib.ExitStack() as ctx:
+            ctx.callback(os.chdir, os.getcwd())
+            ctx.enter_context(unittest.mock.patch.dict(os.environ, self.env))
+            ctx.enter_context(contextlib.redirect_stdout(io.StringIO()))
+            for launcher in (Forth, Shell):
+                folder = self.home / launcher.__name__
+                folder.mkdir()
+                os.chdir(folder)
+                vm = launcher()
+                vm.feed_line(': a 1 ;')
+                for command in ('save-word a', 'save-words'):
+                    with self.assertRaisesRegex(ValueError, 'to save-file'):
+                        vm.feed_line(command)
+                    self.assertEqual(vm._changed_names(), ['a'])
+                    self.assertEqual(list(folder.iterdir()), [])
+                vm.feed_line('"./a.fs" to save-file save-words')
+                os.chdir(self.home)
+                vm.feed_line('checkpoint : b a ; save-words')
+                self.assertIn(': b a ;', (folder / 'a.fs').read_text())
+                self.assertFalse((self.home / 'a.fs').exists())
+                other = self.home / (launcher.__name__ + '.fs')
+                vm.feed_line(f': select-file "~/{other.name}" to save-file ;')
+                vm.feed_line('checkpoint : c 3 ; select-file save-words')
+                self.assertIn(': c 3 ;', other.read_text())
+                self.assertNotIn(': c 3 ;', (folder / 'a.fs').read_text())
+
+    def test_change_tracking_in_both_launchers(self):
+        config = self.home / '.config' / 'pyforth'
+        config.mkdir(parents=True)
+        (config / 'pyforth.fs').write_text(': personal 1 ;\n', encoding='utf-8')
+        (config / 'shell.fs').write_text(': private-shell 2 ;\n', encoding='utf-8')
+        for program in (pyforth.__file__, pfsh.__file__):
+            with self.subTest(program=program):
+                result = self.cli(program=program, source=(
+                    'changed personal . cr\n'
+                    ': first 1 ; : second 2 ; : first 1 ; changed changed\n'
+                    'checkpoint changed 8 . cr\n'
+                    ': personal 1 ; marker undo : third 3 ; undo changed\n'
+                    'checkpoint marker back : first 4 ; back changed 9 . cr\n'
+                    'first second . . cr\n'))
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(result.stdout.split(), [
+                    '1', 'second', 'first', 'second', 'first', '8',
+                    'personal', '9', '2', '1'])
+
+    def test_named_definition_source_round_trip(self):
+        definition = (": AnSwEr ( -- n )\n"
+                      "    \\ compile this once\n"
+                      "\n"
+                      "    [ 6 7 * ] LiTeRaL\n"
+                      ";")
+        for program in (pyforth.__file__, pfsh.__file__):
+            with self.subTest(program=program):
+                capture = self.cli(program=program, source=(
+                    definition + '\npy:\n'
+                    'print(vm.lookup("answer").source_text)\n;py\n'))
+                self.assertEqual(capture.returncode, 0, capture.stderr)
+                self.assertEqual(capture.stdout, definition + '\n')
+                (self.home / 'words.fs').write_text(capture.stdout, encoding='utf-8')
+                reload = self.cli(program=program, source=(
+                    '"./words.fs" require answer . cr\n'))
+                self.assertEqual(reload.returncode, 0, reload.stderr)
+                self.assertEqual(reload.stdout.strip(), '42')
+
     @unittest.skipUnless(os.name == 'posix', 'POSIX job examples')
     def test_job_guide(self):
         pages = json.loads((CONTENT / 'guides.json').read_text(encoding='utf-8'))

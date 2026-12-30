@@ -1,10 +1,13 @@
-# PyForth 2.3.1
+# PyForth 2.4.0
 
 PyForth is a Forth-inspired interpreter written in Python. It runs interactively
 or executes `.fs` scripts. It uses Python objects on the data stack and does
 not aim for full ANS Forth or Gforth compatibility.
 
-[Reference manual](docs/pyforth-reference.pdf) · [Examples](examples/examples.fs) ·
+[Guide and reference](docs/pyforth-reference.pdf) ·
+[PFSH guide](docs/pyforth-reference.pdf#page=28) ·
+[Word reference](docs/pyforth-reference.pdf#page=41) ·
+[Alphabetical index](docs/pyforth-reference.pdf#page=86) · [Examples](examples/examples.fs) ·
 [Migration notes](docs/migration.md) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
 
 ## Choose PyForth or PFSH
@@ -43,34 +46,39 @@ only to build the reference PDF.
 
 ## Installation
 
-Extract the complete release archive. No Python packages are needed to run
-PyForth. On Linux or macOS, verify the installation from the extracted folder
-before starting a session.
+Copy the portable folder to the destination computer, or extract the
+ZIP and open the folder inside it. You need Python 3.9 or newer and no
+third-party packages. The folder includes the two launchers, `pyforth.fs`,
+`stdlib.fs`, `shell.fs`, the reference PDF and the MIT license. Keep them
+together. The PDF opens offline.
+
+On Linux or macOS, open a terminal in that folder and run
 
 ~~~sh
 python3 pyforth.py --version
-python3 pyforth.py --script examples/examples.fs
+python3 pfsh.py --version
+python3 pyforth.py -e '7 dup * . cr' --no-repl
 python3 pyforth.py
 ~~~
 
-The version command should print `pyforth 2.3.1`. The example script prints
-two hexadecimal conversions and the number vocabulary, then exits with
-status zero. At the `=>` prompt, type `bye` to exit.
+The version commands should print `pyforth 2.4.0` and `pfsh 2.4.0`.
+The calculation prints `49`. At the `=>` prompt, type `bye` to exit.
+Use `python3 pfsh.py` for the shell. On Windows use `py` instead of
+`python3`. For full POSIX shell features use WSL.
 
-
-Keep `pyforth.py`, `pyforth.fs` and `stdlib.fs` together in a directory.
-The configuration loads the bundled library. The interpreter can also run
-with just `pyforth.py`, using its built-in words. For additional helpers,
-keep `extras.fs` alongside the library and run `"extras.fs" require` from
-the project directory.
+To build the folder and ZIP from a checkout, run `python3 tools/make_portable.py`
+or `py tools/make_portable.py` on Windows. Both outputs go under `dist/`.
+The optional `extras.fs` and `colors.fs` are available separately in the
+checkout. Copy them into the portable folder if you want to run the manual’s
+optional library examples. Tests and development tools stay in the checkout.
 
 <!-- vocabulary:start -->
 
 | Startup | PyForth | PFSH |
 | --- | ---: | ---: |
-| Standalone `pyforth.py` | 229 | N/A |
-| Bundled configuration | 264 | 288 |
-| With `extras.fs` loaded too | 296 | 320 |
+| Standalone `pyforth.py` | 234 | N/A |
+| Bundled configuration | 269 | 293 |
+| With `extras.fs` loaded too | 301 | 325 |
 
 <!-- vocabulary:end -->
 
@@ -111,6 +119,14 @@ processing input or opening the `=>` prompt.
 PyForth stops here. It never loads either `shell.fs` automatically.
 See [PFSH startup order](#pfsh-startup-order) for the additional steps.
 
+### Loading Forth files
+
+At the prompt, `"words.fs" include` starts in the working directory shown by
+`cwd type cr`. If `app/main.fs` runs that same line, it opens `app/words.fs`.
+Loading a file leaves the working directory alone. `require` uses the same
+path rule and skips files already loaded in this session. See
+[INCLUDE and REQUIRE](docs/pyforth-reference.pdf#page=16) for a worked example.
+
 ## Basic usage
 
 At the interactive prompt, enter
@@ -120,6 +136,10 @@ At the interactive prompt, enter
 : square dup * ;
 7 square . cr
 ~~~
+
+The prompt finishes an open output line before it reappears. To see the
+difference between `.`, `type` and `cr`, try the examples in
+[Printing values, text, spaces and newlines](docs/pyforth-reference.pdf#page=8).
 
 Use `.s` to inspect the stack and `help dup` to look up a word.
 Use `page` to clear the screen while keeping the stack. Use `cls` to clear
@@ -149,6 +169,53 @@ To pass arguments to a script, put them after its filename
 ~~~sh
 python3 pyforth.py --script tool.fs red "two words"
 ~~~
+
+## Saving interactive definitions
+
+New in 2.4.0. See the [worked example and recovery steps](docs/pyforth-reference.pdf#page=19).
+
+In either launcher, choose a library explicitly for each session. Relative
+paths and `~` are expanded when selected. Use a separate file outside the
+startup configuration directory.
+
+~~~forth
+"./mywords.fs" to save-file
+checkpoint
+: square dup * ;
+: fourth square square ;
+changed
+save-word square
+save-words
+~~~
+
+In a fresh session from the same directory, `"./mywords.fs" require 3 fourth .`
+prints 81. Only load trusted files. Saving never enables automatic loading.
+
+`checkpoint` marks the current dictionary as clean. `changed` lists new and
+redefined names in definition order. Saving clears only the saved names.
+Selecting a different file keeps this list. Use `save-word` to copy a named
+definition even after a checkpoint. Save dependencies first or together
+with `save-words`. Reload with the same startup vocabulary and decimal base.
+Use explicit prefixes such as `$10` for hexadecimal numbers. Compute literals
+inside the declaration, as in `: answer [ 6 7 * ] literal ;`. A value left
+on the stack before compilation will be missing in a fresh interpreter.
+
+Saving supports named colon definitions with captured source. Other
+declarations, unresolved calls and rebound dependencies can stop a save.
+Dynamic code and compile-time side effects can depend on session state.
+No session state is serialized. Review the original source before reloading.
+
+Choose a writable regular file without hard links or a final symlink.
+On POSIX, both launchers lock the directory during the final file check
+and replacement. External editors need not honor that lock. Avoid editing
+the library during a save.
+
+New versions are appended using atomic replacement. Leave the generated
+`\ pyforth-save` comments with their definitions in the original order.
+New records check the sequence of earlier records as well as their own text.
+If the file changes externally after a save, review it
+and choose a new destination or start a fresh session. Failed saves leave
+pending definitions available for retry.
 
 ## Vocabulary added in 0.17.0
 
@@ -682,8 +749,8 @@ Mark a named definition `immediate` to execute it during compilation.
 `state` reports whether compilation is active. Python blocks can register
 words through the live interpreter `vm`. Only load trusted extensions.
 
-See [the reference](docs/pyforth-reference.pdf#page=12) for the Forth
-and Python tutorials and [the compiler words](docs/pyforth-reference.pdf#page=21)
+See [the reference](docs/pyforth-reference.pdf#page=25) for the Forth
+and Python tutorials and [the compiler words](docs/pyforth-reference.pdf#page=45)
 for stack effects. Run [the example](examples/compiler.fs) with either launcher.
 
 ~~~sh
@@ -765,6 +832,8 @@ python3 pfsh.py --no-repl -e '$ exit 0 &' -e '$! wait 0 == assert'
 ~~~
 
 ## Testing
+
+Use the full repository checkout for these commands.
 
 Run `python3 pyforth.py --test` for the full suite. The suite checks the word index and runs reference examples in temporary
 directories. On Linux and macOS it also runs local subprocesses, pipelines
