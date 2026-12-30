@@ -1,4 +1,4 @@
-# PyForth 2.0.0
+# PyForth 2.1.0
 
 PyForth is a Forth-inspired interpreter written in Python. It runs interactively
 or executes `.fs` scripts. It uses Python objects on the data stack and does
@@ -53,7 +53,7 @@ python3 pyforth.py --script examples/examples.fs
 python3 pfsh.py
 ~~~
 
-The version command should print `pyforth 2.0.0`. The example script prints
+The version command should print `pyforth 2.1.0`. The example script prints
 two hexadecimal conversions and the number vocabulary, then exits with
 status zero. At the `pfsh>` prompt, type `bye` to exit. For the regular
 Forth prompt, run `python3 pyforth.py`.
@@ -240,12 +240,73 @@ $ cat < colors.txt | tr a-z A-Z && echo done
   For example, `$ cd /tmp && pwd` changes the PFSH directory.
 - Use `$$` for shell-specific syntax. Backtick substitution, shell control
   structures and unsupported forms send the whole line to /bin/sh before
-  any native execution. A background chain also runs in a child shell.
+  any native execution. Use `--strict` to reject this fallback.
   Directory and environment changes in child shells stay there.
   Job commands require a standalone foreground stage. On Windows keep
   using explicit prefixes. Both use cmd.exe.
 
-### PFSH 2.0 command examples
+### PFSH 2.1 on Linux and macOS
+
+Try this session in `python3 pfsh.py`. A Forth word and a value defined at
+the prompt are immediately available inside a command.
+
+~~~forth
+: square dup * ;
+12 value side
+$ echo "Area is $[side square]"
+$ echo $[10 20 +]
+$ false
+$ echo "Previous status was $?"
+~~~
+
+The output is `Area is 144`, `30` and `Previous status was 1`. Each `$[...]`
+starts with empty data and return stacks. Leave exactly one result and a
+balanced return stack. The result becomes text in the current argument.
+The original stacks are restored even after errors. The dictionary, values
+and access to files and programs are shared, so use trusted Forth code.
+Single quotes protect literal text. Keep loops and conditionals in Forth.
+
+| Inside a command | Meaning |
+| --- | --- |
+| `$?` | Status of the preceding command or pipeline |
+| `$$` | Current PFSH process ID |
+| `$!` | Latest PFSH job number, initially 0 |
+| `$0` | Script path with `--script`, otherwise launcher name |
+| `$1` through `$9` | Positional arguments, empty if missing |
+| `$#` | Count of arguments after `$0` |
+
+At the beginning of a line, `$$ ` still forces the system shell. For example,
+`$ echo $$` prints the PFSH PID. `$$ echo $$` prints the child shell's PID.
+Use `$` explicitly for command names that collide with Forth words.
+
+| Session command | Effect |
+| --- | --- |
+| `$ type dup ls` | Identify Forth words, aliases, builtins and executables, in that order. |
+| `$ which ls` | Search PATH for an executable. |
+| `$ source tools.fs` | Load a trusted Forth file into the live session. |
+| `$ umask` or `$ umask 027` | Show or set the process file creation mask in octal. |
+| `$ exec program args` | Replace PFSH. A successful exec never returns. |
+| `$ exit 7` | End PFSH. With no number, use the previous status. |
+
+**Upgrade caution.** Previously `$ exec` and `$ exit` ran in a child.
+Use `$$ exec program` and `$$ exit 7` for child-only effects. See the
+[migration guide](docs/migration.md) before running existing scripts.
+
+Place `--strict` and `--trace` before other PFSH options. For example,
+
+~~~sh
+python3 pfsh.py --strict --trace -c 'printf blue | tr a-z A-Z'
+python3 pfsh.py --strict --script task.fs red blue
+~~~
+
+Strict mode rejects unsupported syntax instead of automatically passing it
+to /bin/sh. Explicit `$$` and the Forth words `system`, `sh`, `sh?` and `sh>`
+still work. Strict mode is not a sandbox. Tracing reports routes such as
+`[builtin]`, `[direct]`, `[pipeline]`, `[capture]` and `[shell]` on stderr.
+Traces can include expanded values. Avoid tracing secrets. A suggested
+spelling for an unknown word or program is never executed automatically.
+
+### Running a command from another shell
 
 On Linux, macOS or inside WSL, run a single command from another shell with
 `-c`. Pass one command string without the PFSH prefix. Standard input goes
@@ -269,9 +330,11 @@ $ greet world | tr a-z A-Z
 $ unalias greet
 ~~~
 
-`$(...)` runs a command or pipeline in an isolated PFSH child, with empty
-standard input. It inherits the directory, environment and aliases. Startup
-files do not run again. PFSH strips trailing newlines and inserts stdout as
+`$(pwd)` reads the directory directly. Simple external programs and pipelines
+inside `$(...)` use native capture with empty standard input. More complex
+substitutions run in an isolated PFSH worker. Workers inherit the directory,
+environment, arguments and aliases. They do not reload startup files or copy
+the live Forth dictionary. PFSH strips trailing newlines and inserts stdout as
 data in the current argument. Nested substitutions work. Use single quotes
 for literal text. The outer command sets `$?`. Use `$$` for legacy backticks.
 
@@ -358,7 +421,10 @@ this session. Use that number with the job words or the following commands.
   signal. Use `$$ kill PID` for system process IDs.
 
 Run job commands in the foreground. A trailing ` &` on a simple program
-starts it directly. Native pipelines also run as one job. With `$$ `,
+starts it directly. Native pipelines also run as one job. A background chain
+such as `$ make && make test &` runs in one managed PFSH process group.
+Use `$ jobs` and `$ wait 1` with the printed job number. The worker evaluates
+conditions and returns the final status. Session changes stay in that worker. With `$$ `,
 the child shell handles any ampersand itself.
 
 ~~~forth
@@ -580,6 +646,9 @@ and collection helpers such as `hypot` and `zip`, see the
 
 | Option | Purpose |
 | --- | --- |
+| `--strict` | PFSH on POSIX only. Reject automatic system shell fallback. |
+| `--trace` | PFSH only. Show command routing on stderr. |
+| `-c COMMAND` | PFSH only. Run one command string and return its status. |
 | `-e EXPR` | Evaluate an expression |
 | `--no-repl` | Exit after processing the supplied input |
 | `--script FILE [ARGS...]` | Run one script with the remaining arguments, then exit |

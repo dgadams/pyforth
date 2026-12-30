@@ -6,6 +6,7 @@
 
 import atexit
 import contextlib
+import difflib
 import errno
 import fnmatch
 import glob
@@ -54,15 +55,18 @@ SHELL_DOCS = {
 
 # Parse only the simple POSIX subset. Keep quoted spans separate until
 # wildcard expansion so "*.txt", \*.txt and *.txt stay distinguishable.
-_BUILTINS = frozenset('cd pwd export unset alias unalias jobs fg bg wait kill'.split())
+_BUILTINS = frozenset('''
+    cd pwd export unset alias unalias jobs fg bg wait kill
+    type which source umask exec exit
+'''.split())
 _SHELL_WORDS = frozenset("""
     ! . : break case command continue do done elif else esac eval
-    exec exit fi for getopts hash if in local read readonly
-    return set shift then time times trap type ulimit umask
+    fi for getopts hash if in local read readonly
+    return set shift then time times trap ulimit
     until while
 """.split())
 _NAME = re.compile(r'[a-zA-Z_][a-zA-Z_0-9]*')
-_VARIABLE = re.compile(r'\$(?:([a-zA-Z_]\w*)|\{([a-zA-Z_]\w*)\})', re.ASCII)
+_VARIABLE = re.compile(r'\$(?:[a-zA-Z_]\w*|[?!$#0-9])', re.ASCII)
 _PART = re.compile(r"""
     [ \t]+                       # separator
   | '[^']*'                      # single quoted
@@ -96,15 +100,17 @@ def _tokens(command):
             yield op[0]
             pos = op.end()
             continue
-        if command[pos] == '"' or command.startswith(('$(', '${'), pos):
+        if command[pos] == '"' or command.startswith(('$(', '${', '$['), pos):
             try:
                 end = _span_end(command, pos + int(command[pos] == '$'))
             except ValueError:
+                if '$[' in command[pos:]:
+                    raise ValueError('unclosed Forth expression')
                 yield None
                 return
             span = command[pos:end]
-            if (span.startswith('$((') or re.search(
-                    r'(?<!\\)(?:\x60|\$\(\(|\$(?![a-zA-Z_({]))', span)):
+            if ('$[' not in span and re.search(
+                    r'(?<!\\)(?:\x60|\$\(\(|\$(?![a-zA-Z_({\[?!$#0-9]))', span.replace('$$', ''))):
                 yield None
                 return
             parts.append(span)
@@ -173,16 +179,18 @@ _ASSIGNMENT = re.compile(r'([a-zA-Z_]\w*)=', re.ASCII)
 def _span_end(text, start):
     """Find a matching delimiter without evaluating skipped commands."""
     pos = start + 1
-    close = {'(': ')', '{': '}', '"': '"', "'": "'"}[text[start]]
+    close = {'[': ']', '(': ')', '{': '}', '"': '"', "'": "'"}[text[start]]
     while pos < len(text):
         char = text[pos]
         if char == close:
             return pos + 1
-        if close == "'":
+        if close == ']' and char != '"':
+            pos = _span_end(text, pos) if char == '[' else pos + 1
+        elif close == "'":
             pos += 1
         elif char == '\\':
             pos += 2
-        elif text.startswith(('$(', '${'), pos):
+        elif text.startswith(('$(', '${', '$['), pos):
             pos = _span_end(text, pos + 1)
         elif close != '"' and (char in "'\"" or (close == ')' and char == '(')):
             pos = _span_end(text, pos)
@@ -228,12 +236,18 @@ def _expand_text(text, substitute):
     result = []
     pos = 0
     while pos < len(text):
-        if text.startswith(('$(', '${'), pos):
+        if text.startswith(('$(', '${', '$['), pos):
             end = _span_end(text, pos + 1)
             body = text[pos + 2:end - 1]
-            result.append(substitute(body) if text[pos + 1] == '('
-                          else _parameter(body, substitute))
+            if text[pos + 1] == '{':
+                result.append(_parameter(body, substitute))
+            else:
+                result.append(substitute(text[pos + 1], body))
             pos = end
+        elif (text[pos] == '$' and pos + 1 < len(text)
+              and text[pos + 1] in '?!$#0123456789'):
+            result.append(substitute('$', text[pos + 1]))
+            pos += 2
         elif text[pos] == '$' and (match := _NAME.match(text, pos + 1)):
             result.append(os.getenv(match[0], ''))
             pos = match.end()
@@ -526,15 +540,25 @@ class Shell(Forth):
     """PyForth with optional shell words and terminal job control."""
 
     default_prompt = "pfsh> "
-    cli_notes = """pfsh.py -c COMMAND  Run a command and exit with its status.
-PFSH adds 24 words to PyForth. Use words-in shell
-to list them. On POSIX, type programs at pfsh> or use $ in scripts. Use $$ to force
-a child shell. Session commands: cd pwd export unset alias unalias jobs fg bg wait kill.
+    cli_notes = """pfsh.py [--strict] [--trace] -c COMMAND
+  -c COMMAND  Run a command with stdin available and exit with its status
+  --strict    Reject automatic /bin/sh fallback (explicit $$ still works)
+  --trace     Show command routing on stderr
+Put PFSH flags before other options. Use $[12 3 *] for a Forth expression.
+PFSH adds 24 words to PyForth. Use words-in shell to list them.
+On POSIX, type programs at pfsh> or use $ in scripts. Use $$ for a child shell.
+Session commands: cd pwd export unset alias unalias jobs fg bg wait kill
+                  type which source umask exec exit
 Use RUN or CAPTURE for literal arguments and PIPE or PIPE> for pipelines.
 On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
 """
 
-    def __init__(self, *, args=None, startup=False, interactive=False):
+    def __init__(self, *, args=None, startup=False, interactive=False,
+                 strict=False, trace=False):
+        self.strict = strict
+        self.trace = trace
+        self._worker = False
+        self._capturing = False
         self._shell_words = {}
         self.jobs = _Jobs(self)
         self._dirs = []
@@ -769,48 +793,147 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
                 command = line[match.end():].rstrip('\r\n')
                 if command:
                     if match[1] == '$$' or os.name != 'posix':
+                        self._route('shell', command)
                         self._shell(command)
                     else:
                         self._command(command)
                 return
-        super().feed_line(line)
+        try:
+            super().feed_line(line)
+        except NameError as err:
+            first = line.strip().split(None, 1)
+            if first and str(err) == 'Undefined word: ' + first[0]:
+                raise NameError(self._unknown(first[0])) from None
+            raise
+
+    def _unknown(self, name):
+        names = set(self._all_word_names()).union(_BUILTINS, self.aliases)
+        if os.sep not in name:
+            names.update(item.strip() for item in _executables(''))
+        matches = difflib.get_close_matches(name, sorted(names), n=1, cutoff=.70)
+        hint = f'. Did you mean {matches[0]}?' if matches else ''
+        return f'Unknown word or command: {name}{hint}'
+
+    def _route(self, kind, command):
+        if self.trace:
+            self._err(f'[{kind}] {command}\n')
 
     def _command(self, command):
-        """Dispatch a command list without touching the Forth data stack."""
+        """Select a route before expanding any arguments."""
         background = bool(re.search(r'\s&\s*$', command))
         if background:
             command = command.rstrip()[:-1].rstrip()
-        plan = _parse_commands(command)
-        if not plan or (background and len(plan) > 1):
-            if not background:
-                return self._shell(command)
-            self._launch([['/bin/sh', '-c', command]], [], True)
-            return
-        for condition, stages in plan:
-            if condition == '&&' and self.status != 0:
-                continue
-            if condition == '||' and self.status == 0:
-                continue
-            self.status = 0
-            try:
-                self._execute(stages, background)
-            except (OSError, ValueError) as err:
-                self.status = self.status or 1
-                self._err(f'pfsh: {err}\n')
+        try:
+            plan = _parse_commands(command)
+            if not plan:
+                if self.strict or '$[' in command:
+                    self.status = 2
+                    self._err('pfsh: unsupported syntax. Use $$ for /bin/sh\n')
+                    return
+                self._route('shell', command)
+                if not background:
+                    return self._shell(command)
+                self._launch([['/bin/sh', '-c', command]], [], True)
+                return
+            if background and len(plan) > 1:
+                self._route('background', command)
+                argv, env = self._child_command(command)
+                self._launch([argv], [], True, [env])
+                return
+            for condition, stages in plan:
+                if condition == '&&' and self.status != 0:
+                    continue
+                if condition == '||' and self.status == 0:
+                    continue
+                try:
+                    self._execute(stages, background)
+                except (OSError, ValueError) as err:
+                    self.status = 1
+                    self._err(f'pfsh: {err}\n')
+        except (OSError, ValueError) as err:
+            self.status = 2
+            self._err(f'pfsh: {err}\n')
 
-    def _substitute(self, command):
-        """Run the native dispatcher in a child without reloading startup files."""
-        if not command.strip():
+    def _child_command(self, command):
+        """A PFSH worker owns the chain, sharing one group with its programs."""
+        state = dict(aliases=self.aliases, args=self.args, status=self.status,
+                     latest=self.jobs.latest, strict=self.strict, trace=self.trace)
+        env = dict(os.environ, _PFSH_CHILD=json.dumps(state))
+        code = ('import sys; sys.path.insert(0,sys.argv[1]); '
+                'from pfsh import _run_child; _run_child(sys.argv[2])')
+        return [sys.executable, '-I', '-c', code,
+                str(Path(__file__).resolve().parent), command], env
+
+    def _substitute(self, kind, text):
+        if kind == '[':
+            return self._forth_expression(text)
+        if kind == '$':
+            if text.isdigit():
+                n = int(text)
+                return self.args[n] if n < len(self.args) else ''
+            return str({'?': self.status, '$': os.getpid(), '!': self.jobs.latest,
+                        '#': max(0, len(self.args) - 1)}[text])
+        if not text.strip():
             raise ValueError('empty command substitution')
-        code = ("import json,sys; sys.path.insert(0,sys.argv[1]); "
-                "from pfsh import Shell; shell=Shell(); "
-                "shell.aliases=json.loads(sys.argv[2]); "
-                "shell._command(sys.argv[3]); sys.exit(shell.status)")
-        result = subprocess.run(
-            [sys.executable, '-I', '-c', code, str(Path(__file__).resolve().parent),
-             json.dumps(self.aliases), command],
-            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE)
+        if text.strip() == 'pwd' and 'pwd' not in self.aliases:
+            self._route('builtin', 'pwd')
+            return os.getcwd()
+        plan = _parse_commands(text)
+        if not plan and (self.strict or '$[' in text):
+            raise ValueError('unsupported syntax in strict substitution')
+        if plan and len(plan) == 1 and self._can_capture(plan[0][1]):
+            return self._capture_programs(plan[0][1])
+        # Session changes, assignments and compound commands need isolation.
+        self._route('subshell', text)
+        argv, env = self._child_command(text)
+        result = subprocess.run(argv, env=env, stdin=subprocess.DEVNULL,
+                                stdout=subprocess.PIPE)
         return result.stdout.decode('utf-8', errors='replace').rstrip('\n')
+
+    def _can_capture(self, stages):
+        for words, redirects in stages:
+            first = words[0][0]
+            if (redirects or len(words[0]) != 1 or first in _BUILTINS
+                    or first in self.aliases or _ASSIGNMENT.match(first)
+                    or not re.fullmatch(r'[\w./+-]+', first)):
+                return False
+            # Parameter assignments must not alter the parent's environment.
+            if any('${' in part or '$[' in part
+                   for word in words for part in word):
+                return False
+        return True
+
+    def _capture_programs(self, stages):
+        programs = [[arg for word in words
+                     for arg in _expand_word(word, self._substitute)]
+                    for words, _ in stages]
+        self._route('capture', ' | '.join(map(shlex.join, programs)))
+        previous = self.status
+        self._capturing = True
+        try:
+            self._pipeline(programs, True)
+            return self.pop().rstrip('\n')
+        except OSError as err:
+            self._err(f'pfsh: {err}\n')
+            return ''
+        finally:
+            self.status = previous
+            self._capturing = False
+
+    def _forth_expression(self, source):
+        """Use the live dictionary, with private data and return stacks."""
+        saved = self.stack, self.rstack, self.loops, self.locals, self.new_name
+        self.stack, self.rstack, self.loops, self.locals = [], [], [], {}
+        try:
+            self.run_tokens(self.tokenize(source))
+            if self.compiling or len(self.stack) != 1 or self.rstack:
+                raise ValueError('expected one result and a balanced return stack')
+            return str(self.pop())
+        except Exception as err:
+            raise ValueError(f'Forth expression: {err}') from err
+        finally:
+            self._cancel_input()
+            self.stack, self.rstack, self.loops, self.locals, self.new_name = saved
 
     def _execute(self, stages, background):
         commands, redirects, environments = [], [], []
@@ -835,8 +958,14 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
                for env, cmd in zip(environments, commands)):
             raise ValueError('temporary assignments require an external program')
         if name in _BUILTINS and len(commands) == 1 and not background:
+            self._route('builtin', shlex.join(commands[0]))
             with contextlib.ExitStack() as stack:
-                _, out, err = _redirect_files(stack, redirects[0], None, sys.stdout, self._substitute)
+                if name == 'exec':
+                    streams = _redirect_files(stack, redirects[0], None, None,
+                                              self._substitute)
+                    return self._exec(args, streams)
+                _, out, err = _redirect_files(stack, redirects[0], None,
+                                              sys.stdout, self._substitute)
                 stack.enter_context(contextlib.redirect_stdout(out))
                 if err is not None:
                     stack.enter_context(contextlib.redirect_stderr(err))
@@ -846,15 +975,18 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
                     self.status = 1
                     self._err(f'pfsh: {name}: {exc}\n')
             return
+        self._route('pipeline' if len(commands) > 1 else 'direct',
+                    ' | '.join(map(shlex.join, commands)))
         for index, argv in enumerate(commands):
             if argv[0] in ('jobs', 'fg', 'bg', 'wait', 'kill', 'alias', 'unalias'):
-                raise ValueError('job commands require a standalone foreground command')
-            if argv[0] in ('cd', 'export', 'unset'):
-                commands[index] = ['/bin/sh', '-c', shlex.join(argv)]
+                raise ValueError('job and alias commands require the foreground')
+            if argv[0] in _BUILTINS and argv[0] != 'pwd':
+                commands[index], environments[index] = self._child_command(
+                    shlex.join(argv))
         self._launch(commands, redirects, background, environments)
 
     def _launch(self, commands, redirects, background, environments=()):
-        self.status = 0
+        # Keep the last status visible while expanding redirection paths.
         try:
             if any(environments):
                 result = self._pipeline(commands, False, background,
@@ -865,13 +997,81 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
             else:
                 result = self._pipeline(commands, False, background)
         except OSError as err:
-            self.status = self.status or 1
-            self._err(f'pfsh: {err}\n')
+            message = (self._unknown(err.filename)
+                       if self.status == 127 and err.filename else str(err))
+            self._err(f'pfsh: {message}\n')
             return
         if background:
             self._out(f'[{result}] {self.jobs.table[result].group}\n')
 
+    def _describe(self, name, args):
+        if not args:
+            raise ValueError('expected a name')
+        status = 0
+        for item in args:
+            path = shutil.which(item)
+            if name == 'type' and self._word_defined(item):
+                result = f'{item} is a Forth word'
+            elif name == 'type' and item in self.aliases:
+                result = f'{item} is an alias for {shlex.join(self.aliases[item])}'
+            elif name == 'type' and item in _BUILTINS:
+                result = f'{item} is a PFSH builtin'
+            elif path:
+                result = path if name == 'which' else f'{item} is {path}'
+            else:
+                self._err(f'pfsh: {name}: {item} not found\n')
+                status = 1
+                continue
+            self._out(result + '\n')
+        return status
+
+    def _exec(self, args, streams):
+        if not args:
+            raise ValueError('expected a program')
+        # A successful exec never returns. Restore descriptors on failure.
+        sys.stdout.flush()
+        sys.stderr.flush()
+        with contextlib.ExitStack() as stack:
+            sources = []
+            for dest, stream in enumerate(streams):
+                if stream is None:
+                    continue
+                fd = stream if isinstance(stream, int) else stream.fileno()
+                copy = os.dup(fd)
+                stack.callback(os.close, copy)
+                sources.append((dest, copy))
+            for dest, copy in sources:
+                old = os.dup(dest)
+                stack.callback(os.close, old)
+                stack.callback(os.dup2, old, dest)
+                os.dup2(copy, dest)
+            os.execvp(args[0], args)
+
     def _builtin(self, name, args):
+        if name in ('type', 'which'):
+            return self._describe(name, args)
+        if name == 'exit':
+            if len(args) > 1:
+                raise ValueError('expected at most one exit status')
+            raise SystemExit((int(args[0]) if args else self.status) & 255)
+        if name == 'source':
+            if len(args) != 1:
+                raise ValueError('expected one Forth source file')
+            try:
+                self.load_file(args[0])
+            except Exception as err:
+                raise ValueError(str(err)) from err
+            return 0
+        if name == 'umask':
+            if not args:
+                mask = os.umask(0o777)
+                os.umask(mask)
+                self._out(f'{mask:04o}\n')
+            elif len(args) == 1 and re.fullmatch(r'0?[0-7]{1,3}', args[0]):
+                os.umask(int(args[0], 8))
+            else:
+                raise ValueError('expected an octal mask from 000 to 777')
+            return 0
         if name in ('alias', 'unalias'):
             self._alias(name, args)
         elif name == 'cd':
@@ -978,7 +1178,7 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
 
         if background and os.name != 'posix':
             raise NotImplementedError("Job control requires POSIX")
-        fd = _terminal_fd()
+        fd = None if self._worker else _terminal_fd()
         if fd is not None and capture:
             # A stopped writer cannot close a pipe. Spool interactive
             # captures so waitpid can report a stop without waiting for EOF.
@@ -1010,7 +1210,7 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
                     else:
                         options['preexec_fn'] = lambda: os.setpgid(0, group)
                 source = stream
-                if background and not index and fd is None:
+                if not index and (self._capturing or (background and fd is None)):
                     source = subprocess.DEVNULL
                 # With redirection we need both pipe ends before opening
                 # files, since either end can be overridden by the command.
@@ -1023,8 +1223,10 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
                             target = stack.enter_context(os.fdopen(write_fd, 'wb'))
                         try:
                             source, target, options['stderr'] = _redirect_files(
-                                stack, redirects[index], source, target, self._substitute)
+                                stack, redirects[index], source, target,
+                                self._substitute)
                         except BaseException:
+                            self.status = 1
                             if reader:
                                 reader.close()
                             raise
@@ -1043,7 +1245,10 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
                     stream.close()
                 stream = reader or child.stdout
             if managed:
-                label = ' | '.join(shlex.join(argv) for argv in stages)
+                label = ' | '.join(
+                    argv[-1] if environments and environments[i]
+                    and '_PFSH_CHILD' in environments[i] else shlex.join(argv)
+                    for i, argv in enumerate(stages))
                 job = _Job(children, label)
                 if background:
                     self.status = 0
@@ -1082,19 +1287,39 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
         self.push(self.pop().rstrip('\n'))
 
 
+def _run_child(command):
+    """Internal entry point. Do not rerun the user's initialization files."""
+    state = json.loads(os.environ.pop('_PFSH_CHILD'))
+    shell = Shell(args=state['args'], strict=state['strict'], trace=state['trace'])
+    shell._worker = True
+    shell.aliases = state['aliases']
+    shell.status = state['status']
+    shell.jobs.latest = state['latest']
+    shell._command(command)
+    sys.exit(shell.status if shell.status >= 0 else 128 - shell.status)
+
+
 def main():
-    if sys.argv[1:2] != ['-c']:
-        return run_cli(Shell)
-    if len(sys.argv) != 3:
-        sys.exit('Usage: pfsh.py -c COMMAND')
-    # Leave stdin available to programs, even when launched in a pipeline.
+    args = sys.argv[1:]
+    options = {}
+    while args and args[0] in ('--strict', '--trace'):
+        options[args.pop(0)[2:]] = True
+    if options.get('strict') and os.name != 'posix':
+        sys.exit('pfsh: --strict requires POSIX')
+    if args[:1] != ['-c']:
+        return run_cli(Shell, arguments=args, **options)
+    if len(args) != 2:
+        sys.exit('Usage: pfsh.py [--strict] [--trace] -c COMMAND')
     try:
-        shell = Shell(startup=True)
-        command = sys.argv[2]
+        shell = Shell(startup=True, args=[sys.argv[0]], **options)
         if os.name == 'posix':
-            shell._command(command)
+            if re.match(r'^[ \t]*\$\$?[ \t]+', args[1]):
+                shell.feed_line(args[1])
+            else:
+                shell._command(args[1])
         else:
-            shell._shell(command)
+            shell._route('shell', args[1])
+            shell._shell(args[1])
         sys.exit(shell.status if shell.status >= 0 else 128 - shell.status)
     except KeyboardInterrupt:
         sys.exit(130)

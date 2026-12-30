@@ -1700,6 +1700,7 @@ class TestReference(unittest.TestCase):
                                      'PFSH command routing',
                                      'Native command lines',
                                      'Shell expansion and aliases',
+                                     'Forth inside PFSH commands',
                                      'Background jobs and signals'):
                     # Run the POSIX examples together in a real CLI below.
                     continue

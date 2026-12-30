@@ -279,7 +279,7 @@
     "sections": [
       {
         "heading": "Capture output",
-        "description": "On Linux and macOS, $(...) runs an isolated PFSH command with empty input. Output stays in one argument without trailing newlines. Use $$ for system shell behavior.",
+        "description": "On Linux and macOS, $(...) captures simple programs directly with empty input. Complex commands use a PFSH worker. Output stays in one argument without trailing newlines. Use $$ for system shell behavior.",
         "code": [
           "$ export COLOR=$(printf blue | tr a-z A-Z)",
           "$ echo \"$COLOR\""
@@ -309,6 +309,42 @@
           "$ alias greet='echo hello'",
           "$ greet world | tr a-z A-Z",
           "$ unalias greet"
+        ]
+      }
+    ]
+  },
+  {
+    "title": "Forth inside PFSH commands",
+    "sections": [
+      {
+        "heading": "Use the live dictionary",
+        "description": "On Linux and macOS, $[...] runs trusted Forth with empty stacks. Leave one result. The original stacks survive. Values and definitions are shared.",
+        "code": [
+          ": square dup * ;",
+          "12 value side",
+          "$ echo \"Area is $[side square]\""
+        ]
+      },
+      {
+        "heading": "Read the last status",
+        "description": "Inside a command, $? gives the previous status, $$ the PFSH PID and $! the latest job number. In scripts $0 names the script and $# counts arguments.",
+        "code": [
+          "$ false",
+          "$ echo \"Status $?\""
+        ]
+      },
+      {
+        "heading": "Inspect the session",
+        "description": "Use $ type to identify names and $ which to find programs. The source command loads Forth. The umask command accepts octal. The exit and exec commands end or replace PFSH. Use $$ for a child shell.",
+        "code": [
+          "$ type square"
+        ]
+      },
+      {
+        "heading": "Check routing",
+        "description": "Start with python3 pfsh.py --strict --trace to reject automatic shell fallback and show routes on stderr. Explicit $$ still works. Trace output may include secrets.",
+        "code": [
+          "$ echo $(printf blue | tr a-z A-Z)"
         ]
       }
     ]

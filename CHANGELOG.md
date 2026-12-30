@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.1.0
+
+- Evaluate `$[Forth]` with private stacks and expand `$?`, `$$`, `$!`,
+  `$0` through `$9` and `$#` inside commands.
+- Capture simple substitutions directly. Run background chains as a single
+  PFSH job. Keep explicit `$$` shell execution and Forth shell words.
+- Add `type`, `which`, `source`, `umask`, `exec` and `exit` as session commands.
+  **Breaking behavior** applies to `$ exec` and `$ exit`. Use `$$` to isolate them.
+- Add `--strict`, `--trace` and spelling suggestions. See the
+  [migration guide](docs/migration.md) and [maintenance handoff](docs/next-steps.md).
+
 ## 2.0.0
 
 - Run one command with `pfsh.py -c COMMAND`, forwarding stdin and exit status.

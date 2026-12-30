@@ -175,7 +175,7 @@ class TestShellMode(unittest.TestCase):
                 '    if os.tcgetpgrp(0) == os.getpgrp():\n'
                 '        print("ACTIVE", flush=True)\n'
                 '    time.sleep(.02)\n')
-            os.write(master, b'$ exec "' + os.fsencode(sys.executable) +
+            os.write(master, b'$$ exec "' + os.fsencode(sys.executable) +
                      b'" reader.py\n')
             receive(b'READY\r\n')
             os.write(master, b'\x1a')
@@ -524,7 +524,7 @@ readline.add_history('42 2 /')
         self.assertNotIn('--shell', self.cli('--help').stdout)
 
     def test_status_stack_and_hex(self):
-        result = self.pfsh('-e', '42', '-e', '$ exit 7',
+        result = self.pfsh('-e', '42', '-e', '$$ exit 7',
                           source='$? $ff .s cr\n  $ echo hello\n$? . cr\n')
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout.splitlines(),
@@ -586,7 +586,7 @@ readline.add_history('42 2 /')
             f.feed_line(r'''$ tool "one two" '' a\ b 'x|y' \*''')
             direct.assert_called_once_with(
                 [['tool', 'one two', '', 'a b', 'x|y', '*']], False, False)
-            for cmd in ('exit 2', 'echo `pwd`'):
+            for cmd in ('eval true', 'echo `pwd`'):
                 f.feed_line('$ ' + cmd)
                 child.assert_called_with(cmd)
             f.feed_line('$$ cd /')
@@ -897,3 +897,151 @@ $ echo separate 2>err 1>&2
         self.assertEqual(result.stdout.splitlines(),
                          ['BLUE', 'temporary', 'local', 'report', 'HELLO WORLD'],
                          result.stderr)
+
+    @unittest.skipUnless(os.name == 'posix', 'POSIX expansion')
+    def test_forth_expressions_use_live_words_and_private_stacks(self):
+        result = self.pfsh('--strict', source=r"""
+: square dup * ;
+12 value amount
+77 88 >r
+$ echo "Total $[amount square]" $[10 20 +]
+$ echo $["two words"] '$[1 2 +]' $[[] len]
+$ false && echo $[drop]
+$ echo $[dup] || echo underflow
+$ echo $[1 2] || echo extra
+$ echo $[1 >r 2] || echo unbalanced
+$ echo $[5 4 +]
+r> .s cr
+""")
+        self.assertEqual(result.stdout.splitlines(),
+                         ['Total 144 30', 'two words $[1 2 +] 0', 'underflow',
+                          'extra', 'unbalanced', '9', '<2> 77 88 '], result.stderr)
+
+    @unittest.skipUnless(os.name == 'posix', 'POSIX expansion')
+    def test_special_parameters(self):
+        script = self.home / 'special.fs'
+        script.write_text(r"""
+$ false || echo "status=$?"
+$ printf '<%s>\n' "$0" "$1" "$2" "$9" "$#"
+$ echo "$$"
+pid . cr
+$ true &
+$ wait $!
+$ echo "$! $?"
+$ echo '$?' \$! '$$'
+""")
+        result = self.pfsh('--strict', '--script', str(script), 'two words', 'B')
+        lines = result.stdout.splitlines()
+        self.assertEqual(lines[:6], ['status=1', f'<{script}>', '<two words>',
+                                     '<B>', '<>', '<2>'], result.stderr)
+        self.assertEqual(lines[6], lines[7].strip())
+        self.assertEqual(lines[-2:], ['1 0', '$? $! $$'])
+
+    @unittest.skipUnless(os.name == 'posix', 'POSIX command capture')
+    def test_fast_capture_without_interpreter(self):
+        f = Shell(strict=True)
+        f.feed_line('37')
+        f.status = 7
+        with unittest.mock.patch.object(f, '_child_command',
+                                        side_effect=AssertionError):
+            self.assertEqual(f._substitute('(', 'pwd'), os.getcwd())
+            self.assertEqual(f._substitute('(', 'printf blue | tr a-z A-Z'), 'BLUE')
+            self.assertEqual(f._substitute('(', 'cat'), '')
+            self.assertEqual(f._substitute('(', 'printf "%s" "$?"'), '7')
+        self.assertEqual(f.stack, [37])
+        self.assertEqual(f.status, 7)
+
+    @unittest.skipUnless(os.name == 'posix', 'POSIX background chains')
+    def test_native_chain_as_one_job(self):
+        result = self.pfsh('--strict', '--trace', source=r"""
+$ alias say='echo hello'
+$ cd / && say | tr a-z A-Z > "$HOME/out" && false || exit 8 &
+$ wait 1
+$ echo "status=$? job=$!"
+$ pwd
+$ cat out
+""")
+        self.assertEqual(result.stdout.splitlines()[1:],
+                         ['status=8 job=1', str(self.home), 'HELLO'], result.stderr)
+        self.assertIn('[background]', result.stderr)
+        self.assertNotIn('[shell]', result.stderr)
+
+    @unittest.skipUnless(os.name == 'posix', 'POSIX command flags')
+    def test_strict_and_trace(self):
+        result = self.pfsh('--trace', '--strict', '-c',
+                           'touch should-not-exist; echo `pwd`')
+        self.assertEqual(result.returncode, 2)
+        self.assertFalse((self.home / 'should-not-exist').exists())
+        self.assertIn('unsupported syntax', result.stderr)
+        result = self.pfsh('--strict', '--trace', source=r"""
+$ pwd
+$ echo direct
+$ printf pipes | cat
+$$ echo forced
+"echo traditional" sh
+""")
+        self.assertEqual(result.stdout.splitlines(),
+                         [str(self.home), 'direct', 'pipesforced', 'traditional'],
+                         result.stderr)
+        for route in ('builtin', 'direct', 'pipeline', 'shell'):
+            self.assertIn(f'[{route}]', result.stderr)
+        self.assertEqual(self.pfsh('--strict', '-c', '$$ exit 4').returncode, 4)
+        self.assertEqual(self.pfsh('-c', 'echo `printf old`').stdout, 'old\n')
+
+    @unittest.skipUnless(os.name == 'posix', 'POSIX session commands')
+    def test_native_session_commands(self):
+        (self.home / 'sample.fs').write_text(': twice 2 * ;\n')
+        result = self.pfsh('--strict', source=r"""
+$ source sample.fs
+$ alias say='echo hello'
+$ type twice say umask
+$ which cat
+$ umask 027; umask
+$ touch private
+$ echo $[21 twice]
+$ source missing.fs || echo missing
+""")
+        lines = result.stdout.splitlines()
+        self.assertEqual(lines[:3], ['twice is a Forth word',
+                                     'say is an alias for echo hello',
+                                     'umask is a PFSH builtin'], result.stderr)
+        self.assertEqual(lines[3], shutil.which('cat'))
+        self.assertEqual(lines[4:], ['0027', '42', 'missing'])
+        self.assertEqual((self.home / 'private').stat().st_mode & 0o777, 0o640)
+
+    @unittest.skipUnless(os.name == 'posix', 'POSIX session replacement')
+    def test_exit_and_exec(self):
+        self.assertEqual(self.pfsh(source='$ exit 7\n$ echo no\n').returncode, 7)
+        self.assertEqual(self.pfsh('-c', 'false; exit').returncode, 1)
+        result = self.pfsh('--strict', source='$ exec echo replaced > out\n$ echo no\n')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout, '')
+        self.assertEqual((self.home / 'out').read_text(), 'replaced\n')
+        result = self.pfsh(source='$ exec missing-2046 > out\n$ echo restored\n')
+        self.assertEqual(result.stdout, 'restored\n')
+
+    @unittest.skipUnless(os.name == 'posix', 'POSIX suggestions')
+    def test_unknown_command_suggestion(self):
+        result = self.pfsh('--strict', '-c', 'grpe')
+        self.assertEqual(result.returncode, 127)
+        self.assertIn('Did you mean grep?', result.stderr)
+        with self.assertRaisesRegex(NameError, 'Did you mean grep'):
+            Shell().feed_line('grpe file')
+
+    @unittest.skipUnless(os.name == 'posix', 'POSIX PFSH guide')
+    def test_expression_guide(self):
+        pages = json.loads((CONTENT / 'guides.json').read_text(encoding='utf-8'))
+        page = next(p for p in pages if p['title'] == 'Forth inside PFSH commands')
+        source = '\n'.join(line for section in page['sections']
+                           for line in section['code'])
+        result = self.pfsh('--strict', '--trace', source=source)
+        self.assertEqual(result.stdout.splitlines(),
+                         ['Area is 144', 'Status 1', 'square is a Forth word', 'BLUE'],
+                         result.stderr)
+        self.assertIn('[capture]', result.stderr)
+
+    @unittest.skipUnless(os.name == 'posix', 'POSIX status expansion')
+    def test_status_in_redirect(self):
+        result = self.pfsh('--strict', '-c', 'false; echo saved > "status-$?"')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual((self.home / 'status-1').read_text(), 'saved\n')

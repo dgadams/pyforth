@@ -1,5 +1,27 @@
 # Upgrading PyForth
 
+## Moving from 2.0.0 to 2.1.0
+
+Review PFSH source before running it on POSIX. The following lines can now
+change or end the session.
+
+| Previous use | To preserve child-only behavior |
+| --- | --- |
+| `$ exit 7` | `$$ exit 7` |
+| `$ exec program` | `$$ exec program` |
+| `$ umask 077` | `$$ umask 077` |
+
+`$ source FILE` reads Forth. For shell source, invoke the appropriate shell.
+Use `$$` for the system shell's `type`, arithmetic, special parameters or
+control syntax. In PFSH commands `$$` now expands to the PFSH PID and `$!`
+is a job number. Quote literal `$[...]` with single quotes to avoid evaluating
+Forth. Use the explicit command prefix in scripts as before.
+
+Use `python3 pfsh.py --strict --trace` with trusted sample commands to review
+routing. This executes commands, including explicit `$$` lines. It is not
+a dry run. Neither flag is required for normal operation. Plain PyForth
+keeps its vocabulary and the Windows cmd.exe path remains limited.
+
 ## Moving from 1.6.0 to 2.0.0
 
 Update the matching interpreter, launcher and libraries together. Start PFSH
@@ -14,7 +36,7 @@ word belongs to PFSH. History files need no conversion.
 
 Use Linux, macOS or WSL for full shell behavior. Native Windows retains
 plain PyForth and the limited cmd.exe command path.
-See [PFSH examples](../README.md#pfsh-20-command-examples).
+See [PFSH examples](../README.md#running-a-command-from-another-shell).
 
 ## Moving from 1.2.0 to 1.6.0
 

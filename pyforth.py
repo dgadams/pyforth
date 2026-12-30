@@ -50,7 +50,7 @@ except ImportError:
     termios = tty = None
     import msvcrt
 
-VERSION = "2.0.0"
+VERSION = "2.1.0"
 
 
 # ----------------------------------------------------------------------
@@ -2567,7 +2567,7 @@ def _run_tests(options):
     unittest.main(module=None, argv=argv)
 
 
-def main(interpreter=Forth):
+def main(interpreter=Forth, *, arguments=None, **settings):
     """Run scripts, expressions or stdin, and enter the REPL on a terminal."""
     _use_utf8()
     program = "pyforth" if interpreter is Forth else "pfsh"
@@ -2575,7 +2575,7 @@ def main(interpreter=Forth):
     no_repl = False
     script = None
     script_args = []
-    args = iter(sys.argv[1:])
+    args = iter(sys.argv[1:] if arguments is None else arguments)
     for arg in args:
         if arg == '--test':
             _run_tests(list(args))
@@ -2613,7 +2613,8 @@ def main(interpreter=Forth):
     interactive = sys.stdin.isatty() and not explicit_stdin and not no_repl
     try:
         argv = [script or sys.argv[0], *script_args]
-        forth = interpreter(args=argv, startup=True, interactive=interactive)
+        forth = interpreter(args=argv, startup=True, interactive=interactive,
+                            **settings)
         for arg, expr in actions:
             if arg == '-':
                 forth.load_stream(sys.stdin)
