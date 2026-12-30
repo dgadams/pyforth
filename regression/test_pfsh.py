@@ -249,7 +249,7 @@ class TestShellMode(unittest.TestCase):
     def test_entry_points_and_arguments(self):
         config = self.home / '.config' / 'pyforth'
         config.mkdir(parents=True)
-        (config.parent / 'pyforth.conf').write_text(
+        (config / 'pyforth.fs').write_text(
             '[undefined] cd assert 12 value before-shell')
         (config / 'shell.fs').write_text(
             '[defined] cd assert : after-shell before-shell 1 + ;')
@@ -269,7 +269,7 @@ class TestShellMode(unittest.TestCase):
         core = Forth()
         shell = Shell()
         for vm in (core, shell):
-            vm.load_file(ROOT / 'pyforth.conf')
+            vm.load_file(ROOT / 'pyforth.fs')
         plain = set(core._all_word_names())
         extended = set(shell._all_word_names())
         self.assertEqual((len(plain), len(extended)), (259, 283))
@@ -441,13 +441,28 @@ pipe> . dup 0 get . strip len . $? . cr
     def test_shared_prompt_startup(self):
         config = self.home / '.config'
         (config / 'pyforth').mkdir(parents=True)
-        (config / 'pyforth.conf').write_text('"shared> " to prompt')
+        (config / 'pyforth' / 'pyforth.fs').write_text('"shared> " to prompt')
         for program in (pyforth.__file__, pfsh.__file__):
             result = self.cli('-e', 'prompt type', program=program)
             self.assertEqual(result.stdout.strip(), 'shared>', result.stderr)
         (config / 'pyforth/shell.fs').write_text('"custom> " to prompt')
         self.assertEqual(self.pfsh('-e', 'prompt type').stdout.strip(), 'custom>')
         self.assertEqual(self.cli('-e', 'prompt type').stdout.strip(), 'shared>')
+
+    def test_shortcwd_prompt(self):
+        home = self.home
+        sibling = home.with_name(home.name + '-other')
+        with unittest.mock.patch.object(Path, 'home', return_value=home):
+            for f in (Forth(), Shell()):
+                f.feed_line('"{shortcwd} | {cwd}" to prompt')
+                for path, expected in ((home, '~'),
+                                       (home / 'work' / 'repo', str(Path('~') / 'work' / 'repo')),
+                                       (sibling, str(sibling)),
+                                       (home.parent, str(home.parent))):
+                    with unittest.mock.patch('os.getcwd', return_value=str(path)):
+                        self.assertEqual(f._prompt_str(), f'{expected} | {path}')
+                with unittest.mock.patch('os.getcwd', side_effect=OSError):
+                    self.assertEqual(f._prompt_str(), '? | ?')
 
     def test_prompt_template(self):
         for f, default in ((Forth(), '=> '), (Shell(), 'pfsh> ')):
@@ -512,7 +527,7 @@ readline.add_history('42 2 /')
     def test_opt_in_and_startup_order(self):
         config = self.home / '.config'
         (config / 'pyforth').mkdir(parents=True)
-        (config / 'pyforth.conf').write_text('10 value seed')
+        (config / 'pyforth' / 'pyforth.fs').write_text('10 value seed')
         (config / 'pyforth/shell.fs').write_text(
             ': local-word seed 2 + ; [defined] glob assert')
         check = '[defined] cd [defined] local-word .s'

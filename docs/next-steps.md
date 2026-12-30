@@ -1,4 +1,4 @@
-# PyForth and PFSH 2.1.0 — maintenance handoff
+# PyForth and PFSH 2.2.0 — maintenance handoff
 
 ## Start the next chat here
 
@@ -15,17 +15,17 @@
 
 ## Current baseline
 
-The working release is **2.1.0**, based on `v2.0.0` (`98b6418`). Check Git
+The working release is **2.2.0**, based on `2.1.0` (`559ec95`). Check Git
 rather than assuming anything about release tags, the staging area or origin.
 The release workflow is local review, explicit approval for commit and tag,
 then a manual push by the owner. Keep historical copies such as
 `pyforth_0.16.0.py` out of release packages. Leave unrelated edits alone.
 
 - `pyforth.py` is the standalone interpreter and shared runtime. `stdlib.fs`
-  and `pyforth.conf` provide the default configuration. `extras.fs` is optional.
+  and `pyforth.fs` provide the default configuration. `extras.fs` is optional.
 - `pfsh.py` is the only shell launcher. It subclasses the interpreter and
   loads `shell.fs`, a pure Forth library. Do not restore `pyforth.py --shell`.
-- Shared settings go in `~/.config/pyforth.conf`. PFSH then reads
+- Shared settings go in `~/.config/pyforth/pyforth.fs`. PFSH then reads
   `~/.config/pyforth/shell.fs`. Both support `prompt`. The default vocabularies
   have 259 and 283 names respectively.
 - Prioritize macOS and Linux. WSL is the recommended Windows environment

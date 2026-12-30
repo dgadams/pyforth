@@ -125,7 +125,7 @@ class TestForth(unittest.TestCase):
         self.assertEqual(self.f.stack, [6])
 
     def test_endif_alias(self):
-        self.f.load_file(os.path.join(os.path.dirname(pyforth.__file__), 'pyforth.conf'))
+        self.f.load_file(os.path.join(os.path.dirname(pyforth.__file__), 'pyforth.fs'))
         self.assertEqual(self.eval_line('true if 1 else 2 endif false if 3 else 4 endif'),
                          [1, 4])
         self.f.stack.clear()
@@ -135,7 +135,7 @@ class TestForth(unittest.TestCase):
         )
 
     def test_endif_multiline_and_help(self):
-        self.f.load_file(os.path.join(os.path.dirname(pyforth.__file__), 'pyforth.conf'))
+        self.f.load_file(os.path.join(os.path.dirname(pyforth.__file__), 'pyforth.fs'))
         self.eval_line('true if')
         self.assertTrue(self.f.pending_tokens)
         self.eval_line('  7')
@@ -281,7 +281,7 @@ class TestForth(unittest.TestCase):
         self.assertEqual(self.f.loops, [])
 
     def test_loop_control_through_word_and_catch(self):
-        self.f.load_file(os.path.join(os.path.dirname(pyforth.__file__), 'pyforth.conf'))
+        self.f.load_file(os.path.join(os.path.dirname(pyforth.__file__), 'pyforth.fs'))
         self.assertEqual(self.eval_line(
             ": skip continue ; : stop break ; "
             "0 5 0 do i 1 == if ['] skip catch then "
@@ -402,7 +402,7 @@ class TestForth(unittest.TestCase):
 
 
     def test_core_helpers(self):
-        self.f.load_file(ROOT / 'pyforth.conf')
+        self.f.load_file(ROOT / 'pyforth.fs')
         self.assertEqual(self.eval_line('5 1+ 1- 2 * 2 // 3 min 9 max'), [9])
 
     def test_python_block(self):
@@ -549,7 +549,7 @@ class TestForth(unittest.TestCase):
         self.assertEqual(self.f.stack, [3])
 
     def test_early_binding(self):
-        self.f.load_file(ROOT / 'pyforth.conf')
+        self.f.load_file(ROOT / 'pyforth.fs')
         self.eval_line(': a 1 ; : b a ; : a 2 ; b a')
         self.assertEqual(self.f.stack, [1, 2])
         self.f.stack.clear()
@@ -593,7 +593,7 @@ class TestForth(unittest.TestCase):
         self.assertEqual(result.returncode, 3)
 
     def test_locals(self):
-        self.f.load_file(ROOT / 'pyforth.conf')
+        self.f.load_file(ROOT / 'pyforth.fs')
         self.eval_line(': f {: a b | c -- n :} a b - to c c c * ;')
         self.eval_line(': g {: a :} a 1 > if a 1- recurse a * else 1 then ;')
         self.eval_line('10 3 f 5 g')
@@ -634,7 +634,7 @@ class TestForth(unittest.TestCase):
             app = os.path.join(root, 'app')
             home = os.path.join(root, 'home')
             os.makedirs(app)
-            os.makedirs(os.path.join(home, '.config'))
+            os.makedirs(os.path.join(home, '.config', 'pyforth'))
             script = shutil.copy(pyforth.__file__, app)
             link = os.path.join(root, 'link')
             try:
@@ -642,8 +642,8 @@ class TestForth(unittest.TestCase):
             except OSError:  # Windows needs extra rights to make links
                 link = script
             for path, text in (
-                    (os.path.join(app, 'pyforth.conf'), '1'),
-                    (os.path.join(home, '.config', 'pyforth.conf'), '2')):
+                    (os.path.join(app, 'pyforth.fs'), '1'),
+                    (os.path.join(home, '.config', 'pyforth', 'pyforth.fs'), '2')):
                 with open(path, 'w', encoding='utf-8') as handle:
                     handle.write(text + '\n')
             result = subprocess.run(
@@ -1136,7 +1136,7 @@ PRINTED_EXAMPLES = [
 class TestCheatSheet(unittest.TestCase):
     def run_example(self, source):
         forth = Forth()
-        forth.load_file(ROOT / 'pyforth.conf')
+        forth.load_file(ROOT / 'pyforth.fs')
         forth.load_file(ROOT / 'extras.fs')
         with contextlib.redirect_stdout(io.StringIO()) as out:
             forth.load_stream(io.StringIO(source), 'example')
@@ -1225,7 +1225,7 @@ class TestRegressions(unittest.TestCase):
                        'array enum enumerate flatten unique any? all? find '
                        'prod'.split())
         self.assertTrue(simple.isdisjoint(self.f.words))
-        self.f.load_file(ROOT / 'pyforth.conf')
+        self.f.load_file(ROOT / 'pyforth.fs')
         self.assertTrue(simple.issubset(self.f.words))
         self.assertTrue(optional.isdisjoint(self.f.words))
         for name in simple:
@@ -1241,7 +1241,7 @@ class TestRegressions(unittest.TestCase):
         self.f.load_file(ROOT / 'stdlib.fs')
         self.run_source(': check dup 0== swap 0!= ; 0 check -1 check')
         self.assertEqual(self.f.stack, [True, False, False, True])
-        self.f.load_file(os.path.join(os.path.dirname(pyforth.__file__), 'pyforth.conf'))
+        self.f.load_file(os.path.join(os.path.dirname(pyforth.__file__), 'pyforth.fs'))
         self.run_source('clear 0 0= 0 0<> 42 0= 42 0<>')
         self.assertEqual(self.f.stack, [True, False, False, True])
 
@@ -1288,7 +1288,7 @@ class TestRegressions(unittest.TestCase):
             self.assertEqual(self.f.stack, [2, os.getcwd()])
 
     def test_configured_exit_aliases(self):
-        self.f.load_file(ROOT / 'pyforth.conf')
+        self.f.load_file(ROOT / 'pyforth.fs')
         for name in ('q', 'quit'):
             self.assertIs(self.f.words[name], self.f.words['bye'])
             with self.assertRaises(SystemExit) as err:
@@ -1296,7 +1296,7 @@ class TestRegressions(unittest.TestCase):
             self.assertEqual(err.exception.code, 0)
 
     def test_list_append_and_pop(self):
-        self.f.load_file(ROOT / 'pyforth.conf')
+        self.f.load_file(ROOT / 'pyforth.fs')
         for name in ('push', '??'):
             self.assertFalse(self.f._word_defined(name))
         self.run_source('[] 10 append 20 append dup -1 pop')
@@ -1305,7 +1305,7 @@ class TestRegressions(unittest.TestCase):
     def test_config_aliases_and_library(self):
         aliases = 'endif break 0= 0<> q quit cls'.split()
         self.assertFalse(set(aliases).intersection(self.f._all_word_names()))
-        self.f.load_file(os.path.join(os.path.dirname(pyforth.__file__), 'pyforth.conf'))
+        self.f.load_file(os.path.join(os.path.dirname(pyforth.__file__), 'pyforth.fs'))
         self.assertTrue(set(aliases).issubset(self.f._all_word_names()))
         self.run_source(': t 5 0 do i 2 == if break endif i loop ; t '
                         '{} 42 "k" set "k" in? char X')
@@ -1346,7 +1346,7 @@ class TestRegressions(unittest.TestCase):
         self.assertEqual(self.f.stack, [1, False, True, True])
 
     def test_compiled_nested_branches_need_no_rescan(self):
-        self.f.load_file(ROOT / 'pyforth.conf')
+        self.f.load_file(ROOT / 'pyforth.fs')
         self.run_source(': branches 3 0 do i case '
                         '0 of 2 0 range for j + endfor endof '
                         '1 of true if 10 else 20 then endof '
@@ -1364,7 +1364,7 @@ class TestRegressions(unittest.TestCase):
                           if factory is not None})
 
     def test_default_file_and_clock_words(self):
-        self.f.load_file(os.path.join(os.path.dirname(pyforth.__file__), 'pyforth.conf'))
+        self.f.load_file(os.path.join(os.path.dirname(pyforth.__file__), 'pyforth.fs'))
         for name in ('phi', 'date', 'time', 'read-lines', 'read-file'):
             self.assertIn(name, self.f.words)
         for name in ('?do', '[char]', 'has-key?', 'slurp-file'):
@@ -1378,7 +1378,7 @@ class TestRegressions(unittest.TestCase):
             self.assertEqual(self.f.stack, [['alpha', '', 'beta'], 'alpha\n\nbeta'])
 
     def test_optional_helpers(self):
-        for path in ('pyforth.conf', 'extras.fs'):
+        for path in ('pyforth.fs', 'extras.fs'):
             self.f.load_file(os.path.join(os.path.dirname(pyforth.__file__), path))
         self.run_source('3 sq 2 cube 3 odd? 4 even? 3 0 range rest [] empty?')
         self.assertEqual(self.f.stack, [9, 8, True, True, [1, 2], True])
@@ -1399,7 +1399,7 @@ class TestRegressions(unittest.TestCase):
         self.assertFalse(self.f.pending_tokens)
 
     def test_char_accepts_syntax_characters(self):
-        self.f.load_file(os.path.join(os.path.dirname(pyforth.__file__), 'pyforth.conf'))
+        self.f.load_file(os.path.join(os.path.dirname(pyforth.__file__), 'pyforth.fs'))
         self.run_source('char ( char " : x char ; ; x')
         self.assertEqual(self.f.stack, [ord('('), ord('"'), ord(';')])
 
@@ -1479,7 +1479,7 @@ class TestDictionaryAndStorage(unittest.TestCase):
         self.f = Forth()
 
     def test_old_variable_address_survives_redefinition(self):
-        self.f.load_file(ROOT / 'pyforth.conf')
+        self.f.load_file(ROOT / 'pyforth.fs')
         self.f.feed_line('variable v 7 v ! v variable v 9 v ! v')
         old, current = self.f.stack
         self.assertNotEqual(old, current)
@@ -1496,7 +1496,7 @@ class TestDictionaryAndStorage(unittest.TestCase):
         self.assertEqual(self.f.vars['other'], 8)
 
     def test_alias_help_tracks_the_bound_definition(self):
-        self.f.load_file(ROOT / 'pyforth.conf')
+        self.f.load_file(ROOT / 'pyforth.fs')
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
             self.f.feed_line('synonym add-item append : append 99 ; help add-item see add-item')
@@ -1567,7 +1567,7 @@ class TestDictionaryAndStorage(unittest.TestCase):
                     self.assertEqual(path.read_bytes(), b'preserve me')
 
     def test_library_bindings_and_optional_helpers(self):
-        self.f.load_file(ROOT / 'pyforth.conf')
+        self.f.load_file(ROOT / 'pyforth.fs')
         optional = 'clamp within gcd lcm average merged'.split()
         for word in optional + '2* 2/ 0< 0> tuple? unloop shift-args unlines'.split():
             self.assertFalse(self.f._word_defined(word), word)
@@ -1608,7 +1608,7 @@ class TestReference(unittest.TestCase):
 
     def test_reference_coverage(self):
         f = Forth()
-        f.load_file(ROOT / 'pyforth.conf')
+        f.load_file(ROOT / 'pyforth.fs')
         names = set(f._all_word_names())
         index = json.loads((CONTENT.parent / 'word-index.json').read_text())
         from pfsh import SHELL_DOCS
@@ -1634,7 +1634,7 @@ class TestReference(unittest.TestCase):
             f = Shell()
         else:
             f = Forth()
-        f.load_file(ROOT / 'pyforth.conf')
+        f.load_file(ROOT / 'pyforth.fs')
         f.args = ['tool.fs', 'notes.txt']
         shell_result = subprocess.CompletedProcess([], 0, 'hello\n')
         output = io.StringIO()
@@ -1688,7 +1688,7 @@ class TestReference(unittest.TestCase):
                 if word in ('again', 'begin', 'until'):
                     self.assertEqual(stack, [3])
         f = Forth()
-        f.load_file(ROOT / 'pyforth.conf')
+        f.load_file(ROOT / 'pyforth.fs')
         self.assertEqual(seen, set(f._all_word_names()) | set(SHELL_DOCS))
 
     def test_topic_and_guide_examples(self):
@@ -1710,6 +1710,8 @@ class TestReference(unittest.TestCase):
                                          shell=page['title'].startswith('PFSH only'))
                     continue
                 for section in page['sections']:
+                    if "steps" in section:
+                        continue
                     # Terminal commands are instructions, not Forth source.
                     source = '\n'.join(line for line in section['code']
                                        if not line.startswith(('python3 ', 'py ', 'cd ')))
@@ -1717,9 +1719,7 @@ class TestReference(unittest.TestCase):
                         name = section['heading']
                         with self.subTest(section=name):
                             _, output = self.run_example(
-                                name, source, shell=page['title'] in (
-                                    'Optional shell mode', 'Interactive shell features',
-                                    'PyForth or PFSH?', 'Choosing how to run a command'))
+                                name, source, shell=page.get('group') == 'PFSH')
                             if name == 'Pair and visit values':
                                 self.assertEqual(output.splitlines(),
                                                  ['a -> 1', 'b -> 2', 'c -> 3'])

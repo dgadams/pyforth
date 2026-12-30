@@ -1,5 +1,13 @@
 # Upgrading PyForth
 
+## Moving from 2.1.0 to 2.2.0
+
+Move your personal `~/.config/pyforth.conf` to `~/.config/pyforth/pyforth.fs`.
+Create the directory if needed. If the destination already exists, merge
+your definitions into it. Both programs load this file after the bundled
+`pyforth.fs` beside `pyforth.py`. Update any scripts that copy or load
+`pyforth.conf`. PFSH still loads `~/.config/pyforth/shell.fs` last.
+
 ## Moving from 2.0.0 to 2.1.0
 
 Review PFSH source before running it on POSIX. The following lines can now
@@ -59,7 +67,7 @@ Plain PyForth and both Forth vocabularies are unchanged.
 Replace `python3 pyforth.py --shell` with `python3 pfsh.py` in scripts and
 aliases. Only `pfsh.py` starts PFSH. Keep any following options and arguments.
 
-Both programs now support `prompt`. Set it in `~/.config/pyforth.conf` for
+Both programs now support `prompt`. Set it in `~/.config/pyforth/pyforth.fs` for
 both, or in `~/.config/pyforth/shell.fs` for PFSH alone.
 
 Review top-level PFSH command lines on Linux and macOS.
@@ -78,14 +86,14 @@ See [command routing](../README.md#how-pfsh-chooses-where-to-run-a-command).
 
 ## Moving to 1.1.0
 
-For ordinary PyForth, keep `pyforth.py`, `pyforth.conf` and `stdlib.fs`.
+For ordinary PyForth, keep `pyforth.py`, `pyforth.fs` and `stdlib.fs`.
 For PFSH, also install the matching `pfsh.py` and `shell.fs`. Run
 `python3 pfsh.py` or `python3 pfsh.py --script task.fs`.
 
 If you manually added `"shell.fs" require` to a Forth startup file, remove
 it. The pure Forth library now depends on primitives registered by PFSH.
 Move any aliases or startup commands that use shell words to
-`~/.config/pyforth/shell.fs`. Keep shared words in `~/.config/pyforth.conf`.
+`~/.config/pyforth/shell.fs`. Keep shared words in `~/.config/pyforth/pyforth.fs`.
 Personal files load in the same order as before. History needs no conversion.
 
 For Python integrations use `from pfsh import Shell` and `Shell()` in place
@@ -95,7 +103,7 @@ PFSH additions. In PFSH, run `words-in shell` to see the additions.
 
 ## Moving to 1.0.0
 
-From 0.21.0, replace `pyforth.py`, `pyforth.conf`, `stdlib.fs`, `extras.fs`
+From 0.21.0, replace `pyforth.py`, `pyforth.fs`, `stdlib.fs`, `extras.fs`
 and `shell.fs` together. Preserve any local edits to the bundled files.
 Personal startup files and readline history need no conversion. No Forth
 words were renamed or removed in this release.
@@ -150,7 +158,7 @@ strings and other iterables.
 
 Replace `push` with `append` and `??` with `.s`. The Python helper `push()`
 inside `py:` blocks is unchanged. To run older scripts without editing them,
-put these lines in `~/.config/pyforth.conf`.
+put these lines in `~/.config/pyforth/pyforth.fs`.
 
 ~~~forth
 synonym push append
@@ -173,7 +181,7 @@ the nonmatching list. Both preserve input order. Unlike the optional
 
 ## Vocabulary changes
 
-Keep `pyforth.conf` and `stdlib.fs` beside the interpreter for normal startup.
+Keep `pyforth.fs` and `stdlib.fs` beside the interpreter for normal startup.
 The library now defines `1+`, `1-`, `0==`, `0!=`, `nip`, `tuck`, `2dup` and
 `2drop` in Forth. It still provides `phi`, `time` and `date`. Standalone
 scripts can load `"stdlib.fs" require` explicitly. Use `append` and `bye`
@@ -254,7 +262,7 @@ returns that item. Use `dup` to keep the modified list.
 [] 10 append 20 append dup -1 pop .s   \ leaves [10] and 20
 ~~~
 
-The following spellings come from `pyforth.conf`. Use the replacement
+The following spellings come from `pyforth.fs`. Use the replacement
 when distributing a script with only `pyforth.py`.
 
 | Configured alias | Standalone replacement |

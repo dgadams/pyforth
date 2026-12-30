@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.2.0
+
+- Rename the bundled `pyforth.conf` to `pyforth.fs` beside `pyforth.py`.
+  Both programs load it first. Move personal settings from
+  `~/.config/pyforth.conf` to `~/.config/pyforth/pyforth.fs`. See the
+  [migration guide](docs/migration.md).
+- Add `{shortcwd}` to PyForth and PFSH prompts. It abbreviates the home
+  directory as `~` and leaves paths outside it unchanged. Use `{cwd}`
+  for the full path.
+- Document startup order for both programs and group the PFSH topics
+  in the README and [reference manual](docs/pyforth-reference.pdf).
+
 ## 2.1.0
 
 - Evaluate `$[Forth]` with private stacks and expand `$?`, `$$`, `$!`,

@@ -50,7 +50,7 @@ except ImportError:
     termios = tty = None
     import msvcrt
 
-VERSION = "2.1.0"
+VERSION = "2.2.0"
 
 
 # ----------------------------------------------------------------------
@@ -904,10 +904,22 @@ class Terminal:
             cwd = os.getcwd()
         except OSError:
             cwd = '?'
-        cwd = ''.join(c if c.isprintable() else '?' for c in cwd)
-        fields = {'cwd': cwd, 'depth': len(self.stack), 'status': self.status}
+        shortcwd = cwd
+        if '{shortcwd}' in template:
+            try:
+                relative = Path(cwd).relative_to(Path.home())
+            except (ValueError, RuntimeError, OSError):
+                pass  # Outside home or no home directory available.
+            else:
+                shortcwd = str(Path('~') / relative)
+
+        def printable(path):
+            return ''.join(c if c.isprintable() else '?' for c in path)
+
+        fields = {'cwd': printable(cwd), 'shortcwd': printable(shortcwd),
+                  'depth': len(self.stack), 'status': self.status}
         # Substitute known names only. Never evaluate user input on redraw.
-        return re.sub(r'{(cwd|depth|status)}',
+        return re.sub(r'{(cwd|shortcwd|depth|status)}',
                       lambda m: str(fields[m[1]]), template)
 
     def _prepare_terminal(self):
@@ -2532,8 +2544,8 @@ all take Python escapes, such as \\n \\t \\" \\\\ \\x41 \\u00e9.
 "..." keeps every space; after s" ." abort" and .( one space is skipped.
 
 Startup files, both optional, loaded in this order:
-  pyforth.conf beside pyforth.py
-  ~/.config/pyforth.conf
+  pyforth.fs beside pyforth.py
+  ~/.config/pyforth/pyforth.fs
 PFSH additionally loads shell.fs beside pfsh.py (required)
 and ~/.config/pyforth/shell.fs (optional).
 """)
@@ -2541,8 +2553,8 @@ and ~/.config/pyforth/shell.fs (optional).
 
 def config_files():
     """Existing startup files: beside the script first, then the user's."""
-    paths = (Path(__file__).resolve().with_name('pyforth.conf'),
-             Path.home() / '.config' / 'pyforth.conf')
+    paths = (Path(__file__).resolve().with_name('pyforth.fs'),
+             Path.home() / '.config' / 'pyforth' / 'pyforth.fs')
     # Keep load order while deduplicating paths that resolve to one file.
     found = {path.resolve(): path for path in paths if path.is_file()}
     return [str(path) for path in found.values()]

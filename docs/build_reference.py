@@ -21,7 +21,9 @@ def load_content(name):
 
 LIBRARY_WORDS = load_content('library-words.json')
 PRIMER = load_content('primer.json')
-GUIDE_PAGES = load_content('guides.json')
+guides = load_content('guides.json')
+GUIDE_PAGES = [g for g in guides if not g.get('group')]
+SHELL_GUIDES = [g for g in guides if g.get('group') == 'PFSH']
 PREFACE = load_content('preface.json')
 LICENSE = (ROOT / 'LICENSE').read_text(encoding='utf-8').strip().split('\n\n')
 from pyforth import VERSION, DOCS, Forth
@@ -30,7 +32,7 @@ from pfsh import SHELL_DOCS, Shell
 def entries():
     forth = Shell()
     docs = {**DOCS, **SHELL_DOCS}
-    forth.load_file(str(ROOT / 'pyforth.conf'))
+    forth.load_file(str(ROOT / 'pyforth.fs'))
     words = sorted(forth._all_word_names(), key=lambda word: (word.lower(), word))
     result = []
     for word in words:
@@ -259,7 +261,12 @@ for title, desc, example, words in sections2:
 
 starts = []
 page = 4 + len(PRIMER) + len(GUIDE_PAGES)
-for chunks in plans:
+shell_start = next(i for i, section in enumerate(sections2)
+                   if section[0].startswith('PFSH only /'))
+for i, chunks in enumerate(plans):
+    if i == shell_start:
+        shell_page = page
+        page += len(SHELL_GUIDES)
     starts.append(page)
     page += len(chunks)
 index_start = page
@@ -279,7 +286,8 @@ def render_primer():
         frame(4 + i, title, f'Beginner primer  /  {i + 1} of {len(PRIMER)}')
         y = 640
         for block in blocks:
-            heading, description, code = block['heading'], block['description'], block['code']
+            heading, description = block['heading'], block['description']
+            code = block['steps'] if 'steps' in block else block['code']
             txt(36, y, heading, 'Helvetica-Bold', 15, navy)
             y = para(36, y - 23, description, size=11, leading=16) - 6
             height = 15 * len(code) + 12
@@ -294,14 +302,15 @@ def render_primer():
         end()
 
 
-def render_guides():
-    for i, page in enumerate(GUIDE_PAGES):
+def render_guides(pages, first, prefix, label, level):
+    for i, page in enumerate(pages):
         title, blocks = page['title'], page['sections']
-        dest(f'guide{i}', title, 1)
-        frame(4 + len(PRIMER) + i, title, 'User guide')
+        dest(f'{prefix}{i}', title, level)
+        frame(first + i, title, label)
         y = 640
         for block in blocks:
-            heading, description, code = block['heading'], block['description'], block['code']
+            heading, description = block['heading'], block['description']
+            code = block['steps'] if 'steps' in block else block['code']
             txt(36, y, heading, 'Helvetica-Bold', 15, navy)
             y = para(36, y - 23, description, size=11, leading=16) - 6
             height = 15 * len(code) + 12
@@ -384,6 +393,9 @@ def build(output):
                    for i, page in enumerate(GUIDE_PAGES)]
     navigation += [(title, starts[i], f's{i}')
                    for i, (title, *_) in enumerate(sections2)]
+    navigation += [(page['title'], shell_page + i, f'shell{i}')
+                   for i, page in enumerate(SHELL_GUIDES)]
+    navigation.sort(key=lambda entry: entry[1])
     per = 111
     license_page = index_start + (len(data) + per - 1) // per
     navigation += [('Alphabetical word index', index_start, 'index'),
@@ -391,7 +403,10 @@ def build(output):
     # Leave room for the stack diagram legend below the last divider.
     spacing = min(23, (y - 108) / len(navigation))
     for title, page_number, target in navigation:
-        txt(42, y, title, 'Helvetica-Bold', 10, navy)
+        if page_number == shell_page:
+            title = 'PFSH / Startup order'
+        indent = 12 if shell_page < page_number < index_start else 0
+        txt(42 + indent, y, title, 'Helvetica-Bold', 10, navy)
         txt(539, y, str(page_number), 'Helvetica', 10, teal)
         c.linkRect('', target, (36, y - 4, 576, y + 11), relative=0, thickness=0)
         line(36, y - 5, 576, y - 5)
@@ -399,12 +414,15 @@ def build(output):
     para(36, 92, 'D = data stack, R = return stack, Ex = example. Blue boxes show inputs, green boxes show outputs. The top of each stack is on the right.', size=10, leading=14, fill=muted)
     end()
     render_primer()
-    render_guides()
+    render_guides(GUIDE_PAGES, 4 + len(PRIMER), 'guide', 'User guide', 1)
     for si, (title, desc, example, words) in enumerate(sections2):
+        if si == shell_start:
+            dest('pfsh', 'PFSH', 1)
+            render_guides(SHELL_GUIDES, shell_page, 'shell', 'PFSH', 2)
         for j, chunk in enumerate(plans[si]):
             n = starts[si] + j
             if j == 0:
-                dest(f's{si}', title, 1)
+                dest(f's{si}', title, 2 if si >= shell_start else 1)
             c.bookmarkPage(f'page{n}')
             frame(n, title, f'Reference  /  {si + 1:02d}' + (f'  /  continued {j + 1}' if j else ''))
             y = 648
@@ -466,7 +484,7 @@ def vocabulary_guide():
     """Show exactly which names each distribution file contributes."""
     core = Forth()
     builtin = set(core._all_word_names())
-    core.load_file(ROOT / 'pyforth.conf')
+    core.load_file(ROOT / 'pyforth.fs')
     common = set(core._all_word_names())
     core.load_file(ROOT / 'extras.fs')
     extras = set(core._all_word_names()) - common
@@ -489,7 +507,7 @@ def vocabulary_guide():
             ('PFSH only', shell),
             ('Both programs / built into pyforth.py', builtin),
             ('Both programs / stdlib.fs', library),
-            ('Both programs / pyforth.conf aliases', aliases)]:
+            ('Both programs / pyforth.fs aliases', aliases)]:
         lines += [f'## {heading} ({len(names)})', '',
                   '| Word | Stack effect | Meaning | Page |', '|---|---|---|---:|']
         for word in sorted(names):
