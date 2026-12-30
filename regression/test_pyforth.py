@@ -1650,6 +1650,7 @@ class TestReference(unittest.TestCase):
             os.chdir(folder)
             shutil.copyfile(ROOT / 'stdlib.fs', 'stdlib.fs')
             shutil.copyfile(ROOT / 'extras.fs', 'extras.fs')
+            shutil.copyfile(ROOT / 'colors.fs', 'colors.fs')
             Path('notes.txt').write_text('one\ntwo\n')
             ctx.enter_context(contextlib.redirect_stdout(output))
             ctx.enter_context(contextlib.redirect_stderr(io.StringIO()))

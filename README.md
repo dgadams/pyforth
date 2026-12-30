@@ -1,4 +1,4 @@
-# PyForth 2.2.1
+# PyForth 2.3.0
 
 PyForth is a Forth-inspired interpreter written in Python. It runs interactively
 or executes `.fs` scripts. It uses Python objects on the data stack and does
@@ -11,8 +11,8 @@ not aim for full ANS Forth or Gforth compatibility.
 
 | Command | Prompt | Default vocabulary |
 | --- | --- | --- |
-| `python3 pyforth.py` | `=>` | 258 names |
-| `python3 pfsh.py` | `pfsh>` | All 258 PyForth names plus 24 shell words |
+| `python3 pyforth.py` | `=>` | 264 names |
+| `python3 pfsh.py` | `pfsh>` | All 264 PyForth names plus 24 shell words |
 
 Both programs run Forth. Choose PFSH for interactive commands,
 directory changes, argument lists, native pipelines and job control. Plain
@@ -53,7 +53,7 @@ python3 pyforth.py --script examples/examples.fs
 python3 pyforth.py
 ~~~
 
-The version command should print `pyforth 2.2.1`. The example script prints
+The version command should print `pyforth 2.3.0`. The example script prints
 two hexadecimal conversions and the number vocabulary, then exits with
 status zero. At the `=>` prompt, type `bye` to exit.
 
@@ -66,9 +66,9 @@ the project directory.
 
 | Startup | Names available |
 | --- | ---: |
-| Standalone `pyforth.py` | 223 |
-| With the bundled library and configured words | 258 |
-| With `extras.fs` loaded too | 290 |
+| Standalone `pyforth.py` | 229 |
+| With the bundled library and configured words | 264 |
+| With `extras.fs` loaded too | 296 |
 
 Run only trusted scripts and configuration files. PyForth can execute
 Python code and shell commands with your account’s permissions.
@@ -223,7 +223,7 @@ PFSH adds these options to the [shared options](#command-line-options).
 
 ### Which words can I use?
 
-PFSH provides 282 names by default and 314 with `extras.fs`.
+PFSH provides 288 names by default and 320 with `extras.fs`.
 The table lists **all 24 PFSH additions** alongside related words you can
 use in either program. Counts assume the supplied configuration and no
 personal definitions. The [complete vocabulary](docs/vocabulary.md) lists
@@ -636,7 +636,8 @@ The existing `sh>` still runs a shell command string and trims newlines.
 
 ### Customizing the prompt in both programs
 
-PyForth defaults to `=> ` and PFSH to `pfsh> `. Enter the following in either
+PyForth defaults to `=> `. PFSH shows user, host, directory, stack depth and
+any nonzero exit status before `pfsh> `. Enter the following in either
 program, or put it in `~/.config/pyforth/pyforth.fs` to use it in both.
 For a PFSH-only override, put it in `~/.config/pyforth/shell.fs`, which loads last.
 
@@ -649,9 +650,43 @@ It shows `~` at home, `~/work/pyforth` inside that project and the full
 path outside your home directory. It updates whenever you change directories.
 
 `{cwd}` always shows the full path, `{depth}` the data stack depth and
-`{status}` the last shell command's exit status. Other text is literal.
-Use `"=> " to prompt` or `"pfsh> " to prompt` to restore the respective default.
-Unfinished input still uses `.. `.
+`{status}` the last shell command's exit status.
+Use `{failure}` to show only nonzero status, `{user}` and `{host}` for a short
+login label, or `{hostname}` for the system hostname. Other fields include
+`{time}`, `{pid}`, `{version}` and `{mode}`. With `{mode}`, the template also
+appears during unfinished input. Otherwise you see `.. `. Unknown fields
+stay literal. Use `"pfsh> " to prompt` for the old compact shell prompt.
+
+~~~forth
+"{green}{user}@{host}{reset} {cyan}{shortcwd}{reset} > " to prompt
+"green" style ." Ready" "reset" style cr
+"colors.fs" require
+bright-yellow bold ." Warning" normal cr
+~~~
+
+Load the optional [colors.fs](colors.fs) from the project directory. Set
+`NO_COLOR` to disable styling. Redirected output stays plain.
+
+### Extending the compiler
+
+~~~forth
+: answer [ 6 7 * ] literal ;
+answer . cr
+~~~
+
+The brackets run the calculation during compilation. `literal` embeds 42.
+Mark a named definition `immediate` to execute it during compilation.
+`state` reports whether compilation is active. Python blocks can register
+words through the live interpreter `vm`. Only load trusted extensions.
+
+See [the reference](docs/pyforth-reference.pdf#page=12) for the Forth
+and Python tutorials and [the compiler words](docs/pyforth-reference.pdf#page=19)
+for stack effects. Run [the example](examples/compiler.fs) with either launcher.
+
+~~~sh
+python3 pyforth.py --script examples/compiler.fs
+python3 pfsh.py --script examples/compiler.fs
+~~~
 
 ### Interactive features in PFSH
 

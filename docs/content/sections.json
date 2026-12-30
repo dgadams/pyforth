@@ -29,6 +29,18 @@
     "notes": []
   },
   {
+    "title": "Compiler extensions",
+    "description": "Run a word while compiling or embed a computed value in a definition.",
+    "example": ": answer [ 6 7 * ] literal ; answer .",
+    "words": [
+      "state",
+      "[",
+      "]",
+      "literal",
+      "immediate"
+    ]
+  },
+  {
     "title": "Numbers and arithmetic",
     "description": "Division with / produces a float. Use // for floor division.",
     "example": "17 5 /mod .s",
@@ -277,7 +289,8 @@
       "prompt",
       "page",
       "cls",
-      "typeof"
+      "typeof",
+      "style"
     ],
     "notes": []
   },

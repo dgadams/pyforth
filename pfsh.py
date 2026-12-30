@@ -541,7 +541,8 @@ class _Jobs:
 class Shell(Forth):
     """PyForth with optional shell words and terminal job control."""
 
-    default_prompt = "pfsh> "
+    default_prompt = ("{green}{user}@{host}{reset} {cyan}{shortcwd}{reset} "
+                      "{yellow}[{depth}]{reset} {failure}{bright-white}pfsh> {reset}")
     cli_notes = """pfsh.py [--strict] [--trace] -c COMMAND
   -c COMMAND  Run a command with stdin available and exit with its status
   --strict    Reject automatic /bin/sh fallback (explicit $$ still works)
@@ -848,7 +849,7 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
                 if condition == '||' and self.status == 0:
                     continue
                 try:
-                    self._execute(stages, background)
+                    self._execute_stages(stages, background)
                 except (OSError, ValueError) as err:
                     self.status = 1
                     self._err(f'pfsh: {err}\n')
@@ -928,7 +929,7 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
         self.stack, self.rstack, self.loops, self.locals = [], [], [], {}
         try:
             self.run_tokens(self.tokenize(source))
-            if self.compiling or len(self.stack) != 1 or self.rstack:
+            if self._mode() != "INTERP" or len(self.stack) != 1 or self.rstack:
                 raise ValueError('expected one result and a balanced return stack')
             return str(self.pop())
         except Exception as err:
@@ -937,7 +938,7 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
             self._cancel_input()
             self.stack, self.rstack, self.loops, self.locals, self.new_name = saved
 
-    def _execute(self, stages, background):
+    def _execute_stages(self, stages, background):
         commands, redirects, environments = [], [], []
         for words, files in stages:
             changes = {}

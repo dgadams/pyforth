@@ -1,5 +1,14 @@
 # Upgrading PyForth
 
+## Moving from 2.2.1 to 2.3.0
+
+Existing prompt templates still work. For the previous compact PFSH prompt,
+put `"pfsh> " to prompt` in `~/.config/pyforth/shell.fs`. Set `NO_COLOR`
+to suppress color. Check personal definitions for collisions with the new
+names `[`, `]`, `immediate`, `literal`, `state` and `style`. Python blocks now
+receive the interpreter as `vm`. Rename any persistent Python variable
+using that name. The optional `colors.fs` adds names only when loaded.
+
 ## Moving from 2.2.0 to 2.2.1
 
 Replace `cls` with `page` in scripts that need to keep stack values.

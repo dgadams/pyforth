@@ -288,7 +288,7 @@ class TestShellMode(unittest.TestCase):
             vm.load_file(ROOT / 'pyforth.fs')
         plain = set(core._all_word_names())
         extended = set(shell._all_word_names())
-        self.assertEqual((len(plain), len(extended)), (258, 282))
+        self.assertEqual((len(plain), len(extended)), (264, 288))
         self.assertEqual(plain | set(pfsh.SHELL_DOCS), extended)
         self.assertEqual(extended - plain, set(pfsh.SHELL_DOCS))
         self.assertTrue({'sh', 'sh?', 'sh>', '$?', 'system', 'cwd'} <= plain)
@@ -482,7 +482,11 @@ pipe> . dup 0 get . strip len . $? . cr
 
     def test_prompt_template(self):
         for f, default in ((Forth(), '=> '), (Shell(), 'pfsh> ')):
-            self.assertEqual(f._prompt_str(), default)
+            if isinstance(f, Shell):
+                with unittest.mock.patch.dict(os.environ, NO_COLOR='1'):
+                    self.assertTrue(f._prompt_str().endswith(' [0] pfsh> '))
+            else:
+                self.assertEqual(f._prompt_str(), default)
             f.feed_line('42 "{cwd} {depth} {status} {other}> " to prompt')
             f.status = 7
             self.assertEqual(f._prompt_str(), f'{os.getcwd()} 1 7 {{other}}> ')

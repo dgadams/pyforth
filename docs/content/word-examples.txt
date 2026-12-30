@@ -280,3 +280,9 @@ bg|[] "sleep" append "10" append spawn dup "STOP" signal dup wait drop dup bg du
 signal|[] "sleep" append "10" append spawn dup "TERM" signal wait
 kill|[] "sleep" append "10" append spawn dup kill wait
 pid|pid . cr
+[|: dozen [ 3 4 * ] literal ; dozen .
+]|: hours [ 2 12 * ] literal ; hours .
+state|state .
+immediate|: six 6 ; immediate : result six literal ; result .
+literal|: answer [ 6 7 * ] literal ; answer .
+style|"green" style ." Ready" "reset" style cr

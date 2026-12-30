@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.3.0
+
+- Add a colored PFSH prompt, shared prompt fields, STYLE and optional colors.fs.
+- Add IMMEDIATE, LITERAL, STATE and bracket interpretation in both launchers.
+- Expose vm to Python extensions and document compiler callbacks in the manual.
+- Fix EXECUTE in PFSH by separating its internal pipeline method from Forth execution.
+
 ## 2.2.1
 
 - Give foreground programs the full terminal in PFSH. Restore the status
