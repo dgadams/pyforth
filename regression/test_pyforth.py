@@ -308,6 +308,77 @@ class TestSaving(unittest.TestCase):
         self.vm.feed_line('save-words')
         self.assertEqual(self.vm._changed_names(), [])
 
+    def _interrupt_save(self, vm, edit=False):
+        replace = vm._library._replace
+
+        def publish(path, original, data):
+            replace(path, original, data)
+            if edit:
+                path.write_bytes(data + b': external 9 ;\n')
+            raise KeyboardInterrupt
+
+        with unittest.mock.patch.object(vm._library, '_replace', publish):
+            with self.assertRaises(KeyboardInterrupt):
+                vm.feed_line('save-words')
+
+    def test_interrupted_save_retry_after_publication(self):
+        from pfsh import Shell
+
+        for launcher in (Forth, Shell):
+            with self.subTest(launcher=launcher.__name__):
+                path = self.path.with_name(launcher.__name__ + '.fs')
+                vm = launcher()
+                vm.feed_line(f'"{path.as_posix()}" to save-file checkpoint')
+                vm.feed_line(': six 6 ; save-words : answer six 7 * ;')
+                self._interrupt_save(vm)
+                published = path.read_bytes()
+                self.assertEqual(vm._changed_names(), ['answer'])
+                with unittest.mock.patch.object(vm._library, '_replace') as write:
+                    vm.feed_line('save-words')
+                    write.assert_not_called()
+                self.assertEqual(vm._changed_names(), [])
+                self.assertEqual(path.read_bytes(), published)
+                self.assertEqual(published.count(b': answer '), 1)
+                fresh = launcher()
+                fresh.load_file(path)
+                fresh.feed_line('answer')
+                self.assertEqual(fresh.stack, [42])
+
+    def test_interrupted_save_rejects_external_edits(self):
+        self.vm.feed_line(': first 1 ; save-words : second 2 ;')
+        self._interrupt_save(self.vm, edit=True)
+        edited = self.path.read_bytes()
+        with self.assertRaisesRegex(ValueError, 'changed on disk'):
+            self.vm.feed_line('save-words')
+        self.assertEqual(self.path.read_bytes(), edited)
+        self.assertEqual(self.vm._changed_names(), ['second'])
+
+    def test_interrupted_save_rejects_edit_after_first_save(self):
+        self.vm.feed_line(': first 1 ;')
+        self._interrupt_save(self.vm)
+        published = self.path.read_bytes()
+        edited = published + b': external 9 ;\n'
+        self.path.write_bytes(edited)
+        with self.assertRaisesRegex(ValueError, 'changed on disk'):
+            self.vm.feed_line('save-words')
+        self.assertEqual(self.path.read_bytes(), edited)
+        self.assertEqual(self.vm._changed_names(), ['first'])
+        self.path.write_bytes(published)
+        self.vm.feed_line('save-words')
+        self.assertEqual(self.vm._changed_names(), [])
+
+    def test_interrupted_save_before_publication(self):
+        self.vm.feed_line(': first 1 ; save-words : second 2 ;')
+        original = self.path.read_bytes()
+        with unittest.mock.patch('os.replace', side_effect=KeyboardInterrupt):
+            with self.assertRaises(KeyboardInterrupt):
+                self.vm.feed_line('save-words')
+        self.assertEqual(self.path.read_bytes(), original)
+        self.assertEqual(self.vm._changed_names(), ['second'])
+        self.vm.feed_line('save-word second')
+        self.assertEqual(self.vm._changed_names(), [])
+        self.assertEqual(self.path.read_bytes().count(b': second '), 1)
+
     def test_manual_edits_and_failed_replacement(self):
         original = b'\\ original\n'
         self.path.write_bytes(original)

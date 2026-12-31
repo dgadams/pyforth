@@ -1855,8 +1855,18 @@ class Library:
             if data and not data.endswith(b'\n'):
                 data += b'\n'
             data += ''.join(additions).encode()
-            self._replace(path, original, data)
-        if names:
+            try:
+                self._replace(path, original, data)
+                self._saved_files[path] = data
+            except KeyboardInterrupt:
+                # Publication may have finished before we recorded it.
+                # Never adopt an external edit as the new baseline.
+                self._saved_files.setdefault(path, original)
+                with contextlib.suppress(OSError, ValueError):
+                    if self._read(path) == data:
+                        self._saved_files[path] = data
+                raise
+        elif names:
             self._saved_files[path] = data
         return len(additions)
 
