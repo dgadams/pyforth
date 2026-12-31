@@ -1,13 +1,13 @@
-# PyForth 2.6.1
+# PyForth 2.7.0
 
 PyForth is a Forth-inspired interpreter written in Python. It runs interactively
 or executes `.fs` scripts. It uses Python objects on the data stack and does
 not aim for full ANS Forth or Gforth compatibility.
 
 [Guide and reference](docs/pyforth-reference.pdf) ·
-[PFSH guide](docs/pyforth-reference.pdf#page=28) ·
-[Word reference](docs/pyforth-reference.pdf#page=41) ·
-[Alphabetical index](docs/pyforth-reference.pdf#page=86) · [Examples](examples/examples.fs) ·
+[PFSH guide](docs/pyforth-reference.pdf#page=29) ·
+[Word reference](docs/pyforth-reference.pdf#page=42) ·
+[Alphabetical index](docs/pyforth-reference.pdf#page=87) · [Examples](examples/examples.fs) ·
 [Extending PyForth](docs/extensions.md) ·
 [Migration notes](docs/migration.md) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
 
@@ -62,7 +62,7 @@ python3 pyforth.py -e '7 dup * . cr' --no-repl
 python3 pyforth.py
 ~~~
 
-The version commands should print `pyforth 2.6.1` and `pfsh 2.6.1`.
+The version commands should print `pyforth 2.7.0` and `pfsh 2.7.0`.
 The calculation prints `49`. At the `=>` prompt, type `bye` to exit.
 Use `python3 pfsh.py` for the shell. On Windows use `py` instead of
 `python3`. For full POSIX shell features use WSL.
@@ -216,7 +216,37 @@ Use explicit prefixes such as `$10` for hexadecimal numbers. Compute literals
 inside the declaration, as in `: answer [ 6 7 * ] literal ;`. A value left
 on the stack before compilation will be missing in a fresh interpreter.
 
-Saving supports named colon definitions with captured source. Other
+Run `python3 pyforth.py -s examples/mixed.fs` to print 25 and 50.
+Save the three kinds of definition together in a fresh directory.
+
+```forth
+"./math.fs" to save-file
+checkpoint
+py: square
+    n = pop()
+    push(n * n)
+;py
+2 constant scale-factor
+: sum-squares square swap square + ;
+: scaled-sum sum-squares scale-factor * ;
+3 4 sum-squares . cr
+3 4 scaled-sum . cr
+save-words
+```
+
+In another session, `"./math.fs" require 6 8 scaled-sum . cr` prints 200.
+Back up shared libraries before extending them. Use 2.7.0 or later for
+managed files containing Python or constant records.
+
+Bare `py:` executes at `;py`. A named block runs on each call with a fresh
+copy of the Python namespace. Import modules inside the word, including
+`math` and `os`. Session globals and dynamic calls can prevent saving.
+Python runs with your privileges. Only load trusted source.
+
+For a constant, put one literal and `constant name` on the same line.
+Integers, finite floats, quoted strings, true, false and none work.
+Use `42 constant answer` in place of `6 7 * constant answer` for saving.
+Named colon definitions still need captured source. Other
 declarations, unresolved calls and rebound dependencies can stop a save.
 Dynamic code and compile-time side effects can depend on session state.
 No session state is serialized. Review the original source before reloading.
@@ -260,11 +290,11 @@ and collection helpers such as `hypot` and `zip`, see the
 | Option | Purpose |
 | --- | --- |
 | `-e EXPR` | Evaluate an expression |
-| `--no-repl` | Exit after processing the supplied input |
-| `--script FILE [ARGS...]` | Run one script with the remaining arguments, then exit |
+| `-r`, `--no-repl` | Exit after processing the supplied input |
+| `-s`, `--script FILE [ARGS...]` | Run one script with the remaining arguments, then exit |
 | `-` | Read Forth source from standard input |
 | `-- ARGS...` | Pass remaining arguments to the program |
-| `--version` | Show the version |
+| `-v`, `--version` | Show the version |
 | `-h`, `--help` | Show command-line help |
 | `--test` | Run the built-in unit tests |
 
@@ -765,8 +795,8 @@ Mark a named definition `immediate` to execute it during compilation.
 `state` reports whether compilation is active. Python blocks can register
 words through the live interpreter `vm`. Only load trusted extensions.
 
-See [the reference](docs/pyforth-reference.pdf#page=25) for the Forth
-and Python tutorials and [the compiler words](docs/pyforth-reference.pdf#page=45)
+See [the reference](docs/pyforth-reference.pdf#page=26) for the Forth
+and Python tutorials and [the compiler words](docs/pyforth-reference.pdf#page=46)
 for stack effects. Run [the example](examples/compiler.fs) with either launcher.
 
 ~~~sh

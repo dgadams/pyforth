@@ -1,5 +1,18 @@
 # Upgrading PyForth
 
+## Moving from 2.6.1 to 2.7.0
+
+Back up shared libraries before extending them. Existing colon records,
+including older unchained records, remain readable. Once a managed file
+contains Python or constant records, use 2.7.0 or later for every reader
+and writer. The 2.6.x index expects colon records even when a constant
+could run as plain source. Keep the same startup vocabulary and decimal BASE.
+
+Bare Python blocks and embedding methods keep their behavior. For a saved
+named block, import dependencies inside the body and install them wherever
+you run the library. The short options `-r`, `-s` and `-v` are aliases for
+`--no-repl`, `--script` and `--version` respectively.
+
 ## Moving from 2.6.0 to 2.6.1
 
 Keep your startup files and saved libraries. Both launchers use the same

@@ -1,5 +1,31 @@
 # Extending PyForth
 
+## Named Python words
+
+Feed each line of a trusted block through `vm.feed_line` or use `load_file`.
+
+```forth
+py: hypotenuse
+    import math
+    b, a = pop(), pop()
+    push(math.hypot(a, b))
+;py
+3 4 hypotenuse . cr
+```
+
+Bare `py:` runs at `;py` in the shared namespace. A named block compiles
+once and runs only on a call. Each call copies the current namespace,
+including `vm`, `stack`, `vars`, `push` and `pop`. Nested functions see the
+same bindings. Assignments and imports stay local. Mutations, I/O and stack
+effects survive errors. Python has full process privileges.
+
+SAVE-WORD checks source without running it. Import packages explicitly,
+including math and os. A session helper, a shadowed builtin or a conditional
+import can prevent a save. Keep dictionary calls in a Forth wrapper so their
+bindings can be checked. The conservative check can reject portable code and
+cannot guarantee safety or availability on another machine. Use the existing
+embedding API for compiler callbacks. Named blocks cannot be IMMEDIATE.
+
 Use a Forth instance for embedded code. Subclass Forth when an extension
 needs its own startup sequence or interactive behavior.
 

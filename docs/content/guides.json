@@ -47,7 +47,7 @@
       },
       {
         "heading": "Pass arguments to a script",
-        "description": "Use --script when a single file owns the command line. Everything after its path belongs to that script. Choose either terminal command below and put the last line in tool.fs. In both cases, 0 ARG gives the path to tool.fs, 1 ARG gives red and 2 ARG gives one string containing a space. The bundled ARGS word gives the arguments after the path as a list.",
+        "description": "Both launchers accept -r for --no-repl, -s for --script and -v for --version. Use --script when a single file owns the command line. Everything after its path belongs to that script. Choose either terminal command below and put the last line in tool.fs. In both cases, 0 ARG gives the path to tool.fs, 1 ARG gives red and 2 ARG gives one string containing a space. The bundled ARGS word gives the arguments after the path as a list.",
         "code": [
           "python3 pyforth.py --script tool.fs red \"two words\"",
           "py pyforth.py --script tool.fs red \"two words\"",
@@ -236,7 +236,60 @@
     ],
     "lead": "Use a fresh session and a new file for this exercise. Imagine you have tried several definitions and want to keep just the next two. CHECKPOINT records what is already in the dictionary. It leaves those words available and writes nothing.",
     "chapter": "Writing programs",
-    "close": "For your first library, stick to named colon definitions. A variable has both a declaration and a current value. Saving the declaration alone would say nothing about changes to that value. PyForth leaves variables, constants and aliases for you to put in a source file by hand."
+    "close": "Keep variables and aliases in handwritten source. SAVE-WORDS also accepts named Python words and constants defined directly from a literal."
+  },
+  {
+    "title": "Saving a mixed library",
+    "walkthrough": "mixed",
+    "chapter": "Writing programs",
+    "lead": "Start in a fresh directory. Use 2.7.0 or later for mixed libraries. Load only trusted files.",
+    "sections": [
+      {
+        "heading": "Define and save four words",
+        "description": "Bare PY: runs at ;PY. Named blocks run on each call. Expect 25, 50 and four names.",
+        "code": [
+          "\"./math.fs\" to save-file",
+          "checkpoint",
+          "py: square",
+          "    n = pop()",
+          "    push(n * n)",
+          ";py",
+          "2 constant scale-factor",
+          ": sum-squares square swap square + ;",
+          ": scaled-sum sum-squares scale-factor * ;",
+          "3 4 sum-squares . cr",
+          "3 4 scaled-sum . cr",
+          "changed",
+          "save-words",
+          "changed",
+          "save-words"
+        ]
+      },
+      {
+        "heading": "Open the other launcher in the same directory",
+        "description": "Expect 200 and only next-result pending.",
+        "code": [
+          "\"./math.fs\" require",
+          "\"./math.fs\" to save-file",
+          "checkpoint",
+          "see square",
+          "help scale-factor",
+          "6 8 scaled-sum . cr",
+          ": next-result scaled-sum 1 + ;",
+          "changed",
+          "save-words"
+        ]
+      },
+      {
+        "heading": "Check the result in a third session",
+        "description": "Expect 201.",
+        "code": [
+          "\"./math.fs\" require",
+          "6 8 next-result . cr"
+        ]
+      }
+    ],
+    "close": "Import modules inside the word. Save 42 constant answer directly. Computed constants such as 6 7 * constant answer cannot be saved."
   },
   {
     "title": "When a save needs another word",

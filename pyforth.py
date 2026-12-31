@@ -59,7 +59,7 @@ except ImportError:
     termios = tty = None
     import msvcrt
 
-VERSION = "2.6.1"
+VERSION = "2.7.0"
 
 _COLORS = "black red green yellow blue magenta cyan white".split()
 _STYLES = dict(reset=0, bold=1, dim=2, underline=4, reverse=7)
@@ -453,7 +453,7 @@ CORE_VOCABULARY = {
         bind=lambda vm: vm._value, names=1, defines=True),
 
     'constant': WordSpec(
-        '( x -- ) Define constant: <val> constant <name>',
+        '( x -- ) Define a constant. Save with a direct literal',
         bind=lambda vm: vm._constant, names=1, defines=True),
 
     'to': WordSpec(
@@ -481,7 +481,7 @@ CORE_VOCABULARY = {
         bind=lambda vm: vm._get_save_file),
 
     'save-word': WordSpec(
-        '( -- ) Save one named colon definition: save-word name',
+        '( -- ) Save a colon word, named Python word or literal constant',
         bind=lambda vm: vm._save, names=1),
 
     'save-words': WordSpec(
@@ -1101,10 +1101,10 @@ CORE_VOCABULARY = {
         bind=lambda vm: vm._evaluate, group='input'),
 
     'py:': WordSpec(
-        '( -- ) Start a Python block; end it with ;py on its own line'),
+        '( -- ) Start Python. Add a name to define a callable word'),
 
     ';py': WordSpec(
-        '( -- ) End and run a py: block (has stack, push, pop, vars)'),
+        '( -- ) Run bare Python or compile a named Python word'),
 
     'py-call': WordSpec(
         '( a1..an n fn -- [res] ) Call Python function with n args',
@@ -1483,13 +1483,19 @@ class Terminal:
                 print("\nInterrupted")
                 self._reset()
             except Exception as err:
-                print(f"\nError: {err}")
+                print(f"\nError: {_error_text(err)}")
                 self._reset()
 
 
 # ----------------------------------------------------------------------
 # Exceptions and word markers
 # ----------------------------------------------------------------------
+
+# Include a named block's original source when a later call fails.
+def _error_text(err):
+    location = getattr(err, 'pyforth_location', None)
+    return f"{location}: {err}" if location else str(err)
+
 
 class _ForthExit(Exception):
     """Internal control-flow signal for EXIT."""
@@ -1794,12 +1800,23 @@ def tokenize(line):
 # Model comprehensions as separate scopes even on Python versions that
 # inline them. Only the symbol table sees this tree, never the interpreter.
 class _SeparateScopes(ast.NodeTransformer):
+    # Symbol tables omit the implicit read in n += 1. Expose that read
+    # without duplicating or executing any side effects in the actual code.
+    def visit_AugAssign(self, node):
+        self.generic_visit(node)
+        if isinstance(node.target, ast.Name):
+            read = ast.Name(node.target.id, ast.Load())
+            node.value = ast.Tuple([read, node.value], ast.Load())
+        return node
+
+    # Keep comprehension targets local to their own iteration.
     def visit_ListComp(self, node):
         self.generic_visit(node)
         return ast.GeneratorExp(node.elt, node.generators)
 
     visit_SetComp = visit_ListComp
 
+    # Both key and value expressions may read session names.
     def visit_DictComp(self, node):
         self.generic_visit(node)
         pair = ast.Tuple([node.key, node.value], ast.Load())
@@ -1818,7 +1835,7 @@ def _check_python(word, env):
     # Report line numbers relative to the complete saved declaration.
     def reject(name, node):
         raise ValueError(f"Cannot save {word.name}: {name} at line "
-                         f"{node.lineno + 1}. Use an explicit import "
+                         f"{getattr(node, 'lineno', 1) + 1}. Use an import "
                          "or a Forth wrapper")
 
     # Nested free variables are resolved by Python's enclosing function.
@@ -1842,6 +1859,8 @@ def _check_python(word, env):
 
     for stmt in _SeparateScopes().visit(tree).body:
         for node in ast.walk(stmt):
+            if isinstance(node, ast.NamedExpr):
+                reject(node.target.id, node)
             if isinstance(node, ast.Name) and node.id in dynamic:
                 reject(node.id, node)
             if isinstance(node, ast.Attribute) and (
@@ -1853,8 +1872,8 @@ def _check_python(word, env):
                 reject(node.attr, node)
             if isinstance(node, (ast.Global, ast.Delete, ast.ClassDef)):
                 reject(type(node).__name__, node)
-            if isinstance(node, ast.alias) and node.name == '*':
-                reject('*', node)
+            if isinstance(node, ast.alias) and node.name in dynamic | {'*'}:
+                reject(node.name, node)
         table = symtable.symtable(ast.unparse(stmt), '<save>', 'exec')
         check(table, stmt)
         if isinstance(stmt, (ast.Assign, ast.Import, ast.ImportFrom,
@@ -2273,10 +2292,13 @@ class Forth(Terminal):
             if not parts or parts[0] != 'py:':
                 self.feed_tokens(self.tokenize(line))
             elif self._mode() != 'INTERP':
+                self._cancel_input()
                 raise SyntaxError("PY: cannot be inside a definition or block")
             elif len(parts) > 2:
                 raise SyntaxError("Expected PY: or PY: name")
             else:
+                if len(parts) == 2:
+                    self._check_binding(parts[1])
                 # Keep the header with the body so cancellation drops both.
                 self.py_lines = [line]
         elif line.strip().lower() != ';py':
@@ -2291,14 +2313,24 @@ class Forth(Terminal):
             name = parts[1]
             filename, number = getattr(self, '_location', ('<py:>', len(lines)))
             # Align tracebacks with the original file, including its header.
-            start = max(1, number - len(lines) + 1)
-            code = compile('\n' * start + source, f'{filename} ({name})',
-                           'exec')
+            start = max(1, number - len(lines))
+            label = f'{filename} (py: {name})'
+            code = compile('\n' * start + source, label, 'exec')
 
             # A shared globals/locals mapping lets nested functions see
             # assignments from this invocation without leaking them to peers.
             def call():
-                exec(code, self._py_namespace().copy())
+                try:
+                    exec(code, self._py_namespace().copy())
+                except Exception as err:
+                    # Keep the exception type for embedded callers and CATCH.
+                    trace = err.__traceback__
+                    while trace and trace.tb_frame.f_code is not code:
+                        trace = trace.tb_next
+                    if trace:
+                        with contextlib.suppress(AttributeError, TypeError):
+                            err.pyforth_location = f"{label}:{trace.tb_lineno}"
+                    raise
 
             text = '\n'.join(lines + [line])
             word = self._define(name, call, [text], kind='python')
@@ -3147,7 +3179,13 @@ class Forth(Terminal):
     def _definition_text(name, word):
         """Format stored source consistently for HELP and SEE."""
         if word.kind in ('python', 'constant') and word.source_text:
-            return word.source_text
+            if name == word.name:
+                return word.source_text
+            # A detached synonym must display its own callable spelling.
+            if word.kind == 'python':
+                _, _, body = word.source_text.partition('\n')
+                return f"py: {name}\n{body}"
+            return f"{word.source_text.rsplit(None, 1)[0]} {name}"
         if word.kind == 'constant':
             return f"{word.source[0]} constant {name}"
         suffix = " immediate" if word.immediate else ""
@@ -3268,11 +3306,14 @@ class Forth(Terminal):
         word = self.words.get(name)
         if (not word or word.name != name or word.defines
                 or word.kind not in ('user', 'python', 'constant')
-                or word.source_text is None):
+                or not word.context or word.source_text is None):
             if word and word.kind == 'constant':
                 raise ValueError(f"Cannot save {name}: use a direct literal "
                                  "declaration with a base prefix if needed")
             raise ValueError(f"Cannot save {name}: need source text")
+        if word.kind == 'constant' and (
+                'constant' in manual or 'constant' in saved):
+            raise ValueError(f"Cannot save {name}: CONSTANT was rebound")
         if word.kind == 'python':
             _check_python(word, self.py_env)
         if word.save_issue:
@@ -3334,11 +3375,16 @@ class Forth(Terminal):
     # Defining words and MARKER
     # ------------------------------------------------------------------
 
-    def _bind(self, name, word):
-        """Replace one dictionary binding without changing existing calls."""
+    # Reject reserved headers before collecting a potentially long body.
+    def _check_binding(self, name):
         if (name == 'base' or name in self.control or name in SYNTAX
                 or name in self.syntax_aliases):
             raise SyntaxError(f"Cannot redefine: {name}")
+
+    # Recheck during publication, including calls through the embedding API.
+    def _bind(self, name, word):
+        """Replace one dictionary binding without changing existing calls."""
+        self._check_binding(name)
         if self._kind(name) == 'variable':
             self.vars.bindings.pop(name, None)
         self._latest = None
@@ -3640,12 +3686,14 @@ class Forth(Terminal):
                     err.location = err.location or f"{name}:{lineno}"
                     raise
                 self._cancel_input()
-                raise RuntimeError(f"{name}:{lineno}: {err}") from err
+                detail = _error_text(err)
+                raise RuntimeError(f"{name}:{lineno}: {detail}") from err
             except BrokenPipeError:
                 raise
             except Exception as err:
                 self._cancel_input()
-                raise RuntimeError(f"{name}:{lineno}: {err}") from err
+                detail = _error_text(err)
+                raise RuntimeError(f"{name}:{lineno}: {detail}") from err
         if self._mode() != "INTERP":
             self._cancel_input()
             raise SyntaxError(f"Unclosed block or definition in {name}")
@@ -3797,13 +3845,13 @@ def cli_help(program, notes=''):
 Run Forth files in order. A single - reads source from stdin.
 Piped input is read after the arguments unless - is given.
 
-  -e EXPR      Run a Forth expression
-  --no-repl    Exit after running the supplied input
-  --script F   Run F, pass it the remaining arguments, then exit
-  --           Pass the remaining arguments to the program
-  -h, --help   Show this help
-  --version    Show the interpreter version
-  --test       Run the built-in unit tests
+  -e EXPR        Run a Forth expression
+  -h, --help     Show this help
+  -r, --no-repl  Exit after running the supplied input
+  -s, --script F Run F, pass it the remaining arguments, then exit
+  -v, --version  Show version number
+  --             Pass the remaining arguments to the program
+  --test         Run the built-in unit tests
 
 Strings: "text", s" text", ." text", abort" text" and .( text)
 all take Python escapes, such as \\n \\t \\" \\\\ \\x41 \\u00e9.
@@ -3869,7 +3917,7 @@ def cli_session(interpreter, argv, *, error_prefix='Error', quiet_pipe=True,
             # The reader went away: discard further output and exit quietly.
             os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
             sys.exit(141)
-        sys.exit(f"{error_prefix}: {err}")
+        sys.exit(f"{error_prefix}: {_error_text(err)}")
 
 
 def main(interpreter=Forth, *, arguments=None, **settings):
@@ -3888,19 +3936,19 @@ def main(interpreter=Forth, *, arguments=None, **settings):
         if arg in ('-h', '--help'):
             cli_help(program, interpreter.cli_notes)
             return
-        if arg == '--version':
+        if arg in ('-v', '--version'):
             print(f"{program} {VERSION}")
             return
         if arg == '--':
             script_args = list(args)
-        elif arg == '--script':
+        elif arg in ('--script', '-s'):
             script = next(args, None)
             if script is None:
                 sys.exit("Error: --script requires a file")
             actions.append((script, None))
             script_args = list(args)
             no_repl = True
-        elif arg == '--no-repl':
+        elif arg in ('-r', '--no-repl'):
             no_repl = True
         elif arg == '-e':
             expr = next(args, None)

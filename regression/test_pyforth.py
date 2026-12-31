@@ -82,7 +82,7 @@ class TestSaving(unittest.TestCase):
                            ('push(math.pi)', 'math'), ('g = globals', 'globals'),
                            ('run = vm.execute_word', 'execute_word'),
                            ('if pop(): import os\npush(os.name)', 'os'),
-                           ('push(x)\nx = 2', 'x'), ('push(len([]))', 'len')]:
+                           ('x += 1', 'x'), ('push(x)\nx = 2', 'x'), ('push(len([]))', 'len')]:
             vm.load_stream(io.StringIO('py: last-bad\n' + body + '\n;py'))
             vm.py_env['len'] = lambda x: 123
             pending = vm._changed_names()
@@ -184,6 +184,61 @@ class TestSaving(unittest.TestCase):
             self.vm.feed_line('2 constant occupied')
             with self.assertRaisesRegex(ValueError, 'conflict'):
                 self.vm.feed_line('save-words')
+
+    # Check interrupted input, failed REQUIRE and retry with a corrected file.
+    def test_python_input_recovery(self):
+        vm = self.vm
+        vm.feed_line(': stable 9 ; checkpoint')
+        token = vm.lookup('stable')
+        vm.feed_line('py: stable')
+        vm._cancel_input()
+        vm.feed_line('stable')
+        self.assertEqual(vm.pop(), 9)
+        stream = unittest.mock.Mock()
+        stream.readline.side_effect = ['py: stable\n', KeyboardInterrupt]
+        with self.assertRaises(KeyboardInterrupt):
+            vm.load_stream(stream)
+        self.assertIsNone(vm.py_lines)
+        path = self.path.as_posix()
+        self.path.write_text('py: stable\n!\n;py', encoding='utf-8')
+        with self.assertRaisesRegex(RuntimeError, 'stable.*line 2'):
+            vm.feed_line(f'"{path}" require')
+        self.assertIs(vm.lookup('stable'), token)
+        self.assertEqual(vm._changed_names(), [])
+        self.path.write_text('py: stable\n1/0\n;py', encoding='utf-8')
+        vm.feed_line(f'"{path}" require')
+        with self.assertRaisesRegex(RuntimeError, r'stable\):2'):
+            vm.load_stream(io.StringIO('stable'))
+        vm.feed_line('1 2 +')
+        self.assertEqual(vm.pop(), 3)
+
+    # Check shell routing resumes and aliases keep their own display names.
+    def test_python_shell_and_aliases(self):
+        from pfsh import Shell
+        vm = Shell()
+        vm.feed_line('py: route-demo')
+        self.assertEqual(vm._completion_options(''), ['    '])
+        vm.feed_line('push(1)')
+        vm.feed_line(';py')
+        self.assertIn('route-demo ', vm._completion_options('route-dem'))
+        with unittest.mock.patch.object(vm, '_shell') as run:
+            vm.feed_line('$$ echo routed')
+            run.assert_called_once_with('echo routed')
+        vm.feed_line('synonym detached route-demo : route-demo 2 ;')
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            vm.feed_line('see detached')
+        self.assertIn('py: detached\npush(1)\n;py', out.getvalue())
+
+    # Even a recomputed digest cannot turn a batch into a single declaration.
+    def test_record_boundaries(self):
+        for source in [': a ; : b ;', ': a 1', '2 constant a 3 constant b',
+                       'py: a\npass\n;py\npy: b\npass\n;py', 'py: a\npass']:
+            word = pyforth.Word('a', None)
+            word.source_text = source
+            word.context = hashlib.sha256().hexdigest()
+            record = pyforth.Library._record(word, word.fingerprint(), hashlib.sha256())
+            with self.assertRaisesRegex(ValueError, 'conflict'):
+                pyforth.Library._index(record.encode())
 
     def test_cancelled_and_failed_definitions_discard_tracking(self):
         for source, error in [(': unfinished missing', SyntaxError),
@@ -2424,12 +2479,49 @@ class TestReference(unittest.TestCase):
                 fresh.feed_line('"./mywords.fs" require 3 fourth 3 cube')
                 self.assertEqual(fresh.stack, [81, 27])
 
+    # Run the printed lines through actual CLI processes in both directions.
+    def test_mixed_walkthrough(self):
+        pages = json.loads((CONTENT / 'guides.json').read_text(encoding='utf-8'))
+        lesson = next(p for p in pages if p.get('walkthrough') == 'mixed')
+        create, extend, check = [s['code'] for s in lesson['sections']]
+        for writer, reader in [('pyforth', 'pfsh'), ('pfsh', 'pyforth')]:
+            for single in (False, True):
+                with tempfile.TemporaryDirectory(prefix='mixed words ') as home:
+                    # Each invocation must start without personal libraries.
+                    def run(program, lines):
+                        result = subprocess.run(
+                            [sys.executable, str(ROOT / (program + '.py')), '-r'],
+                            input='\n'.join(lines) + '\n', cwd=home, text=True,
+                            capture_output=True, timeout=20,
+                            env=dict(os.environ, HOME=home, USERPROFILE=home))
+                        self.assertEqual(result.returncode, 0, result.stderr)
+                        return result.stdout
+
+                    names = ['square', 'scale-factor', 'sum-squares', 'scaled-sum']
+                    lines = create.copy()
+                    if single:
+                        i = lines.index('save-words')
+                        lines[i:i+1] = ['save-word ' + n for n in names]
+                    first = run(writer, lines)
+                    self.assertEqual(first.split()[:6], ['25', '50'] + names)
+                    self.assertIn('Saved 0 words', first)
+                    path = Path(home) / 'math.fs'
+                    original = path.read_bytes()
+                    self.assertEqual(original.count(b'pyforth-save'), 4)
+                    second = run(reader, extend)
+                    self.assertIn('py: square', second)
+                    self.assertIn('2 constant scale-factor', second)
+                    self.assertIn('200 next-result Saved 1 word', ' '.join(second.split()))
+                    self.assertTrue(path.read_bytes().startswith(original))
+                    last = run(writer, [check[0], check[0], 'depth . cr', check[1]])
+                    self.assertEqual(last.split(), ['0', '201'])
+
     def test_topic_and_guide_examples(self):
         for file in ('sections', 'primer', 'guides'):
             pages = json.loads((CONTENT / (file + '.json')).read_text(
                 encoding='utf-8'))
             for page in pages:
-                if page.get('walkthrough') in ('loading', 'saving'):
+                if page.get('walkthrough') in ('loading', 'saving', 'mixed'):
                     continue  # Dedicated walkthrough tests share files across steps.
                 if page['title'] in ('Direct execution and native pipelines',
                                      'PFSH command routing',

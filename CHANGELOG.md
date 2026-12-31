@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.7.0
+
+- Define Python words with `py: name`. They compile at `;py` and run on
+  each call with fresh local bindings. Bare blocks still run immediately.
+- Save named Python words and direct literal constants alongside colon
+  definitions. Save checks flag session dependencies before writing.
+  Use 2.7.0 or later for libraries containing the new records.
+- Both launchers accept `-r`, `-s` and `-v` for `--no-repl`, `--script`
+  and `--version`.
+
 ## 2.6.1
 
 - Retry an interrupted save after the library has been written without
