@@ -34,6 +34,45 @@ class TestSaving(unittest.TestCase):
         output.__enter__()
         self.addCleanup(output.__exit__, None, None, None)
 
+    # Named code is inert until invoked, including through old bindings.
+    def test_named_python(self):
+        from pfsh import Shell
+        for vm in (Forth(), Shell()):
+            vm.load_stream(io.StringIO('py:\ncalls = []\n;py'))
+            block = ('  PY: Sq\n    # local scope\n\n    n = pop()\n'
+                     '    def calc(): return n*n\n    calls.append(n)\n'
+                     '    push(calc())\n  ;PY')
+            vm.load_stream(io.StringIO(block))
+            vm.feed_line("see sq help sq : old sq ; synonym alt sq ' sq")
+            self.assertEqual(vm.lookup('sq').source_text, block)
+            self.assertIn('sq', vm._all_word_names())
+            self.assertEqual(vm.py_env['calls'], [])
+            vm.feed_line('marker restore-sq')
+            vm.load_stream(io.StringIO('py: sq\npush(0)\n;py'))
+            with self.assertRaises(SyntaxError):
+                vm.feed_line('immediate')
+            vm.feed_line('2 swap execute 3 old 4 alt sq')
+            self.assertEqual(vm.stack, [4, 9, 16, 0])
+            vm.feed_line('restore-sq 5 sq')
+            self.assertEqual(vm.py_env['calls'], [2, 3, 4, 5])
+            self.assertNotIn('n', vm.py_env)
+
+    # Incomplete or invalid replacements must leave the old token intact.
+    def test_python_recovery(self):
+        vm = self.vm
+        vm.feed_line(': good 1 ; checkpoint')
+        for bad in ('py: good\n?', 'py: good\n?\n;py', 'py: good extra',
+                    'py: if\npass\n;py', ': foo [\npy: good'):
+            with self.assertRaises((SyntaxError, RuntimeError)):
+                vm.load_stream(io.StringIO(bad))
+            self.assertEqual(vm._changed_names(), [])
+            vm.feed_line('good')
+            self.assertEqual(vm.pop(), 1)
+        vm.load_stream(io.StringIO('py: bad\n1/0\n;py'))
+        with self.assertRaises(ZeroDivisionError):
+            vm.feed_line('bad')
+        vm.feed_line('good')
+
     def test_cancelled_and_failed_definitions_discard_tracking(self):
         for source, error in [(': unfinished missing', SyntaxError),
                               (': broken missing if ;', RuntimeError)]:

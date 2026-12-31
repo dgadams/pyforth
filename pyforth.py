@@ -1465,6 +1465,7 @@ class Terminal:
                     finally:
                         self._reading = False
                 except EOFError:
+                    self._cancel_input()
                     print()
                     break
                 except KeyboardInterrupt:
@@ -2129,20 +2130,44 @@ class Forth(Terminal):
 
     def feed_line(self, line):
         """Take one source line, collecting py: ... ;py blocks verbatim."""
-        word = line.strip().lower()
+        line = line.rstrip('\r\n')
         if self.py_lines is None:
-            if word != 'py:':
+            parts = line.lower().split()
+            if not parts or parts[0] != 'py:':
                 self.feed_tokens(self.tokenize(line))
-            elif self.compiling or self._paused or self.pending_tokens:
+            elif self._mode() != 'INTERP':
                 raise SyntaxError("PY: cannot be inside a definition or block")
+            elif len(parts) > 2:
+                raise SyntaxError("Expected PY: or PY: name")
             else:
-                self.py_lines = []
-        elif word != ';py':
-            self.py_lines.append(line.rstrip('\r\n'))
+                # Keep the header with the body so cancellation drops both.
+                self.py_lines = [line]
+        elif line.strip().lower() != ';py':
+            self.py_lines.append(line)
         else:
-            source = textwrap.dedent('\n'.join(self.py_lines))
-            self.py_lines = None
-            exec(compile(source, '<py:>', 'exec'), self._py_namespace())
+            lines, self.py_lines = self.py_lines, None
+            source = textwrap.dedent('\n'.join(lines[1:]))
+            parts = lines[0].lower().split()
+            if len(parts) == 1:
+                exec(compile(source, '<py:>', 'exec'), self._py_namespace())
+                return
+            name = parts[1]
+            filename, number = getattr(self, '_location', ('<py:>', len(lines)))
+            # Align tracebacks with the original file, including its header.
+            start = max(1, number - len(lines) + 1)
+            code = compile('\n' * start + source, f'{filename} ({name})',
+                           'exec')
+
+            # A shared globals/locals mapping lets nested functions see
+            # assignments from this invocation without leaking them to peers.
+            def call():
+                exec(code, self._py_namespace().copy())
+
+            text = '\n'.join(lines + [line])
+            word = self._define(name, call, [text], kind='python')
+            word.source_text = text
+            SaveTracker(0, 0).finish(word)
+            word.save_issue = 'Python source requires validation'
 
     def _token_name(self, raw):
         name = raw.lower()
@@ -2982,6 +3007,8 @@ class Forth(Terminal):
     @staticmethod
     def _definition_text(name, word):
         """Format stored source consistently for HELP and SEE."""
+        if word.kind == 'python':
+            return word.source_text
         if word.kind == 'constant':
             return f"{word.source[0]} constant {name}"
         suffix = " immediate" if word.immediate else ""
@@ -3414,7 +3441,19 @@ class Forth(Terminal):
 
     def load_stream(self, stream, name="<stdin>"):
         """Run a text stream and report errors with source locations."""
+        outer = getattr(self, '_location', ('<py:>', 0))
+        try:
+            self._read_stream(stream, name)
+        except KeyboardInterrupt:
+            self._cancel_input()
+            raise
+        finally:
+            self._location = outer
+
+    # Nested REQUIRE restores the enclosing source coordinates on return.
+    def _read_stream(self, stream, name):
         for lineno, line in enumerate(iter(stream.readline, ''), 1):
+            self._location = name, lineno
             if lineno == 1 and line.startswith('#!'):
                 continue
             try:
@@ -3445,7 +3484,7 @@ class Forth(Terminal):
             self.source_dirs.append(os.path.dirname(os.path.abspath(path)))
             try:
                 self.load_stream(handle, path)
-            except Exception:
+            except (Exception, KeyboardInterrupt):
                 if not seen:
                     self.required.pop(key, None)  # allow another try
                 raise
