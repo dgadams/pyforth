@@ -17,6 +17,9 @@ The dictionary maps names to callable Word objects. Compiled references
 and synonyms keep those objects alive even when a name is reused.
 """
 
+import ast
+import builtins
+import symtable
 import atexit
 import getpass
 import hashlib
@@ -1774,8 +1777,12 @@ def tokenize(line):
             string_value(token)  # Validate escapes even while compiling.
         elif lower in NAME_WORDS:
             pattern = WORD
-        if lower in (':', ';', 'immediate'):
+        if (lower in (':', ';', 'immediate', 'constant')
+                or tokens and tokens[-1].lower() == 'constant'):
+            if lower == 'constant' and tokens:
+                tokens.spans[len(tokens) - 1] = previous_span
             tokens.spans[len(tokens)] = match.span()
+        previous_span = match.span()
         tokens.append(token)
     return tokens
 
@@ -1783,6 +1790,79 @@ def tokenize(line):
 # ----------------------------------------------------------------------
 # Saved source libraries
 # ----------------------------------------------------------------------
+
+# Model comprehensions as separate scopes even on Python versions that
+# inline them. Only the symbol table sees this tree, never the interpreter.
+class _SeparateScopes(ast.NodeTransformer):
+    def visit_ListComp(self, node):
+        self.generic_visit(node)
+        return ast.GeneratorExp(node.elt, node.generators)
+
+    visit_SetComp = visit_ListComp
+
+    def visit_DictComp(self, node):
+        self.generic_visit(node)
+        pair = ast.Tuple([node.key, node.value], ast.Load())
+        return ast.GeneratorExp(pair, node.generators)
+
+
+# Check at save time because bare blocks can replace a builtin at any time.
+# A name becomes available only after an unconditional statement completes.
+def _check_python(word, env):
+    body = textwrap.dedent('\n'.join(word.source_text.split('\n')[1:-1]))
+    known = {'vm', 'stack', 'vars', 'push', 'pop'}
+    dynamic = {'globals', 'locals', 'eval', 'exec', '__builtins__',
+               'compile', '__import__', 'getattr', 'breakpoint'}
+    tree = ast.parse(body)
+
+    # Report line numbers relative to the complete saved declaration.
+    def reject(name, node):
+        raise ValueError(f"Cannot save {word.name}: {name} at line "
+                         f"{node.lineno + 1}. Use an explicit import "
+                         "or a Forth wrapper")
+
+    # Nested free variables are resolved by Python's enclosing function.
+    # Only global reads need to be supplied by the module or builtins.
+    def check(table, statement):
+        for symbol in table.get_symbols():
+            name = symbol.get_name()
+            if not symbol.is_referenced() or not symbol.is_global():
+                continue
+            if name in known:
+                continue
+            if (name in vars(builtins) and name not in env
+                    and not symbol.is_assigned()):
+                continue
+            node = next((n for n in ast.walk(statement)
+                         if isinstance(n, ast.Name) and n.id == name),
+                        statement)
+            reject(name, node)
+        for child in table.get_children():
+            check(child, statement)
+
+    for stmt in _SeparateScopes().visit(tree).body:
+        for node in ast.walk(stmt):
+            if isinstance(node, ast.Name) and node.id in dynamic:
+                reject(node.id, node)
+            if isinstance(node, ast.Attribute) and (
+                    node.attr in dynamic or node.attr.startswith('__')
+                    or node.attr in ('execute_word', 'lookup', 'feed_line',
+                                     'words', 'py_env', 'run_tokens')
+                    or isinstance(node.value, ast.Name)
+                    and node.value.id == 'vm'):
+                reject(node.attr, node)
+            if isinstance(node, (ast.Global, ast.Delete, ast.ClassDef)):
+                reject(type(node).__name__, node)
+            if isinstance(node, ast.alias) and node.name == '*':
+                reject('*', node)
+        table = symtable.symtable(ast.unparse(stmt), '<save>', 'exec')
+        check(table, stmt)
+        if isinstance(stmt, (ast.Assign, ast.Import, ast.ImportFrom,
+                             ast.FunctionDef, ast.AsyncFunctionDef)):
+            for sym in table.get_symbols():
+                if sym.is_imported() or sym.is_assigned():
+                    known.add(sym.get_name())
+
 
 class SaveTracker:
     """Collect reload requirements for one definition, including [ ... ]."""
@@ -1827,6 +1907,78 @@ class SaveTracker:
         refs = [target.fingerprint() for target in self.dependencies.values()
                 if target is not None]
         word.context = hashlib.sha256(''.join(refs).encode()).hexdigest()
+
+
+# Shared conversion keeps indexing independent of the live VM and BASE.
+def _literal_value(tok, base, tracker=None):
+    if len(tok) >= 2 and tok[0] == tok[-1] == '"':
+        return string_value(tok)
+    if tok.lower() in CONSTANTS:
+        return CONSTANTS[tok.lower()]
+    sign = ''
+    number = tok
+    if number[:1] in ('+', '-'):
+        sign, number = number[0], number[1:]
+    prefix = next(
+        (p for p in NUMBER_PREFIXES if number.lower().startswith(p)), None
+    )
+    if prefix is not None:
+        base = NUMBER_PREFIXES[prefix]
+        number = number[len(prefix):]
+    try:
+        if sign and number[:1] in ('+', '-'):
+            raise ValueError
+        value = int(sign + number, base)
+        if prefix is None and base != 10 and tracker:
+            tracker.issue("use an explicit numeric base prefix")
+        return value
+    except ValueError:
+        pass
+    if prefix is None and base == 10:
+        try:
+            return float(tok)
+        except ValueError:
+            pass
+    raise NameError(f"Undefined word: {tok}")
+
+
+# Reject values whose spelling cannot reproduce a finite literal.
+def _portable_literal(raw):
+    value = _literal_value(raw, 10)
+    if type(value) is float and not math.isfinite(value):
+        raise ValueError("Nonfinite literal")
+    return value
+
+
+# Validate the record as source only. Never run destination code or imports.
+def _record_name(rows):
+    header = rows[0].lower().split()
+    if header[:1] == ['py:']:
+        if (len(header) != 2 or rows[-1].strip().lower() != ';py'
+                or any(r.strip().lower() == ';py' for r in rows[1:-1])):
+            raise ValueError
+        compile(textwrap.dedent('\n'.join(rows[1:-1])), '<library>', 'exec')
+        name = header[1]
+    else:
+        tokens = [t.lower() for row in rows for t in tokenize(row)]
+        if tokens[0] == ':':
+            name = tokens[1]
+            # CHAR ; and ['] ; consume their operand as data.
+            i = 2
+            while tokens[i] != ';':
+                if tokens[i] in (':', ':noname'):
+                    raise ValueError
+                i += 1 + PARSE_SKIP.get(tokens[i], 0)
+            if tokens[i + 1:] not in ([], ['immediate']):
+                raise ValueError
+        elif len(rows) == 1 and len(tokens) == 3 and tokens[1] == 'constant':
+            _portable_literal(tokenize(rows[0])[0])
+            name = tokens[2]
+        else:
+            raise ValueError
+    if name in SYNTAX or name in BLOCK_OPENERS or name == 'base':
+        raise ValueError
+    return name
 
 
 class Library:
@@ -1889,6 +2041,19 @@ class Library:
         previous = ''
         for line in lines:
             if not line.startswith('\\ pyforth-save '):
+                header = line.lower().split()
+                if header[:1] == ['py:']:
+                    if len(header) > 2:
+                        raise ValueError("Save conflict: invalid PY: header")
+                    if len(header) == 2:
+                        manual.add(header[1])
+                    for row in lines:
+                        if row.strip().lower() == ';py':
+                            break
+                    else:
+                        raise ValueError("Save conflict: unclosed PY: block")
+                    previous = ''
+                    continue
                 for token in tokenize(line):
                     if previous in (':', 'constant', 'variable', 'value',
                                     'marker', 'synonym', 'defer'):
@@ -1909,11 +2074,11 @@ class Library:
                 payload = (context + text).encode()
                 if hashlib.sha256(payload).hexdigest() != digest:
                     raise ValueError
-                tokens = [t for row in rows for t in tokenize(row)]
-                if tokens[0] != ':':
+                if not re.fullmatch('[0-9a-f]{64}', context):
                     raise ValueError
-                name = tokens[1].lower()
-            except (ValueError, StopIteration, IndexError):
+                name = _record_name(rows)
+            except (ValueError, StopIteration, IndexError, SyntaxError,
+                    NameError):
                 raise ValueError("Save conflict: edited saved source") from None
             saved[name] = digest
             history.update(digest.encode())
@@ -2056,6 +2221,7 @@ class Forth(Terminal):
             for name, spec in CORE_VOCABULARY.items()
             if spec.bind is not None
         }
+        self._core_constant = self.words['constant']
         self.words['save-file'].kind = 'value'
         self.words['save-file'].cell = self._save_file
         self.words['prompt'].kind = 'value'
@@ -2097,36 +2263,7 @@ class Forth(Terminal):
 
     def parse_literal(self, tok):
         """Convert a literal using BASE or an explicit numeric prefix."""
-        if len(tok) >= 2 and tok[0] == tok[-1] == '"':
-            return string_value(tok)
-        if tok.lower() in CONSTANTS:
-            return CONSTANTS[tok.lower()]
-        base = self.vars['base']
-        sign = ''
-        number = tok
-        if number[:1] in ('+', '-'):
-            sign, number = number[0], number[1:]
-        prefix = next(
-            (p for p in NUMBER_PREFIXES if number.lower().startswith(p)), None
-        )
-        if prefix is not None:
-            base = NUMBER_PREFIXES[prefix]
-            number = number[len(prefix):]
-        try:
-            if sign and number[:1] in ('+', '-'):
-                raise ValueError
-            value = int(sign + number, base)
-            if prefix is None and base != 10 and self._tracker:
-                self._tracker.issue("use an explicit numeric base prefix")
-            return value
-        except ValueError:
-            pass
-        if prefix is None and base == 10:
-            try:
-                return float(tok)
-            except ValueError:
-                pass
-        raise NameError(f"Undefined word: {tok}")
+        return _literal_value(tok, self.vars['base'], self._tracker)
 
     def feed_line(self, line):
         """Take one source line, collecting py: ... ;py blocks verbatim."""
@@ -2167,7 +2304,6 @@ class Forth(Terminal):
             word = self._define(name, call, [text], kind='python')
             word.source_text = text
             SaveTracker(0, 0).finish(word)
-            word.save_issue = 'Python source requires validation'
 
     def _token_name(self, raw):
         name = raw.lower()
@@ -2249,7 +2385,7 @@ class Forth(Terminal):
             self._pending_lines = lines
         else:
             self._pending_lines = []
-            self.run_tokens(tokens)
+            self.run_tokens(tokens, direct=True)
 
     # ------------------------------------------------------------------
     # Compiler
@@ -2593,7 +2729,7 @@ class Forth(Terminal):
         # Evaluate one string as a sequence of Forth tokens.
         self.run_tokens(self.tokenize(str(self.pop())))
 
-    def run_tokens(self, tokens, *, source=True):
+    def run_tokens(self, tokens, *, source=True, direct=False):
         """Interpret or compile a list of tokens."""
         i = 0
         while i < len(tokens):
@@ -2635,7 +2771,10 @@ class Forth(Terminal):
                 # A compiled call keeps its binding across redefinitions.
                 word = getattr(raw, 'word', None) or self.words.get(tok)
                 if word is None:
-                    self.push(self.parse_literal(raw))
+                    value = self.parse_literal(raw)
+                    self.push(value)
+                    if direct and self._direct_constant(tokens, i, value):
+                        i += 2
                 else:
                     if source and self._paused:
                         self._tracker.uses(tok, word)
@@ -3007,7 +3146,7 @@ class Forth(Terminal):
     @staticmethod
     def _definition_text(name, word):
         """Format stored source consistently for HELP and SEE."""
-        if word.kind == 'python':
+        if word.kind in ('python', 'constant') and word.source_text:
             return word.source_text
         if word.kind == 'constant':
             return f"{word.source[0]} constant {name}"
@@ -3128,8 +3267,14 @@ class Forth(Terminal):
     def _save_candidate(self, name, saved, manual):
         word = self.words.get(name)
         if (not word or word.name != name or word.defines
+                or word.kind not in ('user', 'python', 'constant')
                 or word.source_text is None):
-            raise ValueError(f"Cannot save {name}: need a named colon word")
+            if word and word.kind == 'constant':
+                raise ValueError(f"Cannot save {name}: use a direct literal "
+                                 "declaration with a base prefix if needed")
+            raise ValueError(f"Cannot save {name}: need source text")
+        if word.kind == 'python':
+            _check_python(word, self.py_env)
         if word.save_issue:
             raise ValueError(f"Cannot save {name}: {word.save_issue}")
         for missing in word.absent:
@@ -3238,10 +3383,41 @@ class Forth(Terminal):
         cell = _Cell(name, 0)
         self._define(name, lambda: self.push(cell), kind='variable', cell=cell)
 
-    def _constant(self, name):
+    # Only the direct input loop can supply source. Control bodies,
+    # EVALUATE and compiled definers all use ordinary stack semantics.
+    def _direct_constant(self, tokens, i, value):
+        if (self._paused or self.new_name or i + 1 >= len(tokens)
+                or tokens[i].lower() != 'constant'
+                or self.words.get('constant') is not self._core_constant):
+            return False
+        raw, _, last = tokens[i - 1:i + 2]
+        if (not isinstance(raw, _Delimiter) or not isinstance(last, _Delimiter)
+                or raw.row != last.row or raw.lines is not last.lines):
+            return False
+        text = raw.lines[raw.row][raw.start:last.end]
+        try:
+            restored = _portable_literal(raw)
+        except (ValueError, NameError):
+            return False
+        if (type(restored) is not type(value) or restored != value
+                or self.stack[-1] is not value
+                or (type(value) is int and self.vars['base'] != 10
+                    and not raw.lower().lstrip('+-').startswith(
+                        tuple(NUMBER_PREFIXES)))):
+            return False
+        self._constant(last.lower(), text, raw.lower())
+        return True
+
+    # Store declaration text independently of the fallback display value.
+    def _constant(self, name, text=None, literal=None):
         val = self.pop()
-        self._define(name, lambda: self.push(val), [repr(val)],
-                     kind='constant')
+        word = self._define(name, lambda: self.push(val), [repr(val)],
+                            kind='constant')
+        if text is not None:
+            word.source_text = text
+            tracker = SaveTracker(0, 0)
+            tracker.expects_absent(literal)
+            tracker.finish(word)
 
     def _value(self, name):
         cell = _Cell(name, self.pop())

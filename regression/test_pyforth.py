@@ -73,6 +73,118 @@ class TestSaving(unittest.TestCase):
             vm.feed_line('bad')
         vm.feed_line('good')
 
+    # A failed final member cannot publish an earlier valid definition.
+    def test_python_scope(self):
+        vm = self.vm
+        vm.feed_line(': first-good 1 ;')
+        for body, name in [('def f(): return multiplier', 'multiplier'),
+                           ('push([i*m for i in range(3)])', 'm'),
+                           ('push(math.pi)', 'math'), ('g = globals', 'globals'),
+                           ('run = vm.execute_word', 'execute_word'),
+                           ('if pop(): import os\npush(os.name)', 'os'),
+                           ('push(x)\nx = 2', 'x'), ('push(len([]))', 'len')]:
+            vm.load_stream(io.StringIO('py: last-bad\n' + body + '\n;py'))
+            vm.py_env['len'] = lambda x: 123
+            pending = vm._changed_names()
+            with self.assertRaisesRegex(ValueError, 'last-bad.*' + name):
+                vm.feed_line('save-words')
+            self.assertEqual(pending, vm._changed_names())
+            self.assertFalse(self.path.exists())
+
+    # Check exact types because bool and int compare equal in Python.
+    def test_literal_declarations(self):
+        pairs = [('2', 2), ('-7', -7), ('$ff', 255), ('0', 0),
+                 ('3.14159', 3.14159), ('-0.0', -0.0), ('true', True),
+                 ('false', False), ('none', None), ('"Hi λ\\"!"', 'Hi λ"!')]
+        for i, (raw, _) in enumerate(pairs):
+            declaration = f'{raw}  CONSTANT k{i}'
+            self.vm.feed_line('1 drop ' + declaration + ' 2 drop')
+            self.assertEqual(self.vm.lookup(f'k{i}').source_text, declaration)
+        self.vm.feed_line('save-words')
+        fresh = Forth()
+        fresh.load_file(self.path)
+        self.assertEqual(fresh.stack, [])
+        for i, (_, expected) in enumerate(pairs):
+            fresh.feed_line(f'k{i}')
+            value = fresh.pop()
+            self.assertIs(type(value), type(expected))
+            self.assertEqual(repr(value), repr(expected))
+
+    # Lookalikes from generated input or dictionary calls lack provenance.
+    def test_computed_constants(self):
+        for source in ['42 dup constant k', '42\nconstant k', 'inf constant k',
+                       ': maker constant ; 2 maker k', 'true if 2 constant k then',
+                       '"2 constant k" evaluate', ': 7 7 ; 7 constant k',
+                       '16 base ! 1 constant k']:
+            vm = Forth()
+            vm.load_stream(io.StringIO(source))
+            self.assertIsNone(vm.lookup('k').source_text)
+        self.vm.feed_line('16 base ! $10 constant ok save-word ok')
+        self.assertEqual(self.vm.vars['base'], 16)
+
+    # Fixture generated with the interpreter at annotated tag v2.6.1.
+    def test_extend_legacy(self):
+        original = (ROOT / 'regression/fixtures/2.6.1.fs').read_bytes()
+        self.path.write_bytes(original)
+        vm = self.vm
+        vm.load_file(self.path)
+        vm.feed_line('save-word legacy')
+        self.assertEqual(original, self.path.read_bytes())
+        vm.load_stream(io.StringIO('checkpoint\npy: roots\nimport math as m\n'
+                                   'n = pop()\ndef f(x): return m.sqrt(x*n)\n'
+                                   'push([f(i) for i in range(2)])\n;py\n'
+                                   '4 constant k : result legacy k roots ;'))
+        with self.assertRaisesRegex(ValueError, 'dependency'):
+            vm.feed_line('save-word result')
+        vm.feed_line('save-words')
+        fresh = Forth()
+        fresh.load_file(self.path)
+        fresh.feed_line('result')
+        self.assertEqual(fresh.stack, [17, [0.0, 2.0]])
+
+    # Old callers must keep the original version after replaying the file.
+    def test_mixed_rebinding(self):
+        for declaration in ('{} constant item', 'py: item\npush({})\n;py'):
+            with tempfile.TemporaryDirectory() as folder:
+                path = Path(folder) / 'mixed words.fs'
+                vm = Forth()
+                vm.feed_line(f'"{path.as_posix()}" to save-file')
+                vm.load_stream(io.StringIO(declaration.format(1)))
+                vm.feed_line(': old item ;')
+                vm.load_stream(io.StringIO(declaration.format(2)))
+                with self.assertRaisesRegex(ValueError, 'rebound'):
+                    vm.feed_line('save-words')
+                vm.load_stream(io.StringIO(declaration.format(1)))
+                vm.feed_line(': old item ; save-words')
+                vm.load_stream(io.StringIO(declaration.format(2)))
+                vm.feed_line(': newer item ; save-words')
+                fresh = Forth()
+                fresh.load_file(path)
+                fresh.feed_line('old newer')
+                self.assertEqual(fresh.stack, [1, 2])
+
+    # A Python string can contain both Forth and record-looking text.
+    def test_python_index(self):
+        from pfsh import Shell
+        vm = Shell()
+        block = ('py: occupied\ns = """\n$ echo hello\n: fake ;\n'
+                 'constant pretend\n\\\\ pyforth-save 0\n"""\npush(s)\n;py\n')
+        vm.load_stream(io.StringIO(block))
+        vm.feed_line('occupied')
+        self.assertIn('$ echo hello', vm.pop())
+        self.assertEqual(vm._mode(), 'INTERP')
+        for header in ('py:', 'py: occupied'):
+            data = block.replace('py: occupied', header).encode()
+            _, manual, _ = pyforth.Library._index(data)
+            self.assertEqual(manual, set(header.split()[1:]))
+            with self.assertRaisesRegex(ValueError, 'unclosed'):
+                pyforth.Library._index(data[:-4])
+        for source in [block, '3 constant occupied']:
+            self.path.write_text(source, encoding='utf-8')
+            self.vm.feed_line('2 constant occupied')
+            with self.assertRaisesRegex(ValueError, 'conflict'):
+                self.vm.feed_line('save-words')
+
     def test_cancelled_and_failed_definitions_discard_tracking(self):
         for source, error in [(': unfinished missing', SyntaxError),
                               (': broken missing if ;', RuntimeError)]:
@@ -144,7 +256,7 @@ class TestSaving(unittest.TestCase):
         for source, error in [
                 (': n 1 ; : old n ; : n 2 ;', 'rebound dependency n'),
                 (': a missing ;', 'dependency missing'),
-                (': good 1 ; 2 constant k', 'Cannot save k'),
+                (': good 1 ; 6 7 * constant k', 'Cannot save k'),
                 (': original 2 ; synonym other original', 'Cannot save other'),
                 (': maker constant ;', 'Cannot save maker')]:
             with self.subTest(source=source):
