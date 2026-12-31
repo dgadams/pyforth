@@ -69,6 +69,7 @@ for offset, color in enumerate(_COLORS):
 
 
 def _style(name):
+    """Return the ANSI style sequence when this output supports color."""
     if name not in _STYLES:
         raise ValueError(f"Unknown terminal style: {name}")
     if (not sys.stdout.isatty() or 'NO_COLOR' in os.environ
@@ -83,6 +84,7 @@ def _style(name):
 # ----------------------------------------------------------------------
 
 def _set_item(container, val, key):
+    """Replace a keyed item and return its container for further use."""
     container[key] = val
     return container
 
@@ -94,11 +96,13 @@ def _mutate(container, method, *args):
 
 
 def _delete(container, key):
+    """Delete a keyed item and return the modified container."""
     del container[key]
     return container
 
 
 def _format(args, tmpl):
+    """Format the supplied arguments with the template on top."""
     args = args if isinstance(args, (list, tuple)) else [args]
     return str(tmpl).format(*args)
 
@@ -113,6 +117,12 @@ class Word:
     def __init__(self, name, action, source=None, kind='user', cell=None,
                  *, doc=None, origin='user', names: int = 0,
                  defines: bool = False):
+        """Store the binding, its display metadata and its parsing contract.
+
+        A definition retains its identity when another word takes its name.
+        Source text is attached only when the interpreter has captured a
+        complete declaration that can be replayed.
+        """
         self.doc = doc
         self.origin = origin
         self.name = name
@@ -136,11 +146,13 @@ class Word:
                    names=spec.names, defines=spec.defines)
 
     def fingerprint(self):
+        """Hash the declaration together with its original binding context."""
         # Equal text can bind different calls after a redefinition.
         text = self.source_text or self.name
         return hashlib.sha256((self.context + text).encode()).hexdigest()
 
     def __call__(self, *names):
+        """Invoke the bound action with any names consumed by the parser."""
         return self.action(*names)
 
     def __repr__(self):
@@ -163,13 +175,13 @@ class WordSpec:
     defines: bool = False
 
 
-# A factory binds each implementation to one interpreter. Syntax entries
-# have no factory because the parser handles them directly.
 def _op(arity, fn):
+    """Build an action that consumes ordered operands and pushes one result."""
     return lambda vm: lambda: vm.push(fn(*vm._take(arity)))
 
 
 def _stack(count, order):
+    """Build a stack operation from the input count and output positions."""
     return lambda vm: lambda: vm._shuffle(count, order)
 
 
@@ -1135,6 +1147,7 @@ WORD_GROUPS = _word_groups()
 # ----------------------------------------------------------------------
 
 def _control_words(vm):
+    """Bind control-flow openers to the handlers of one interpreter."""
     return {
         'if':    vm._exec_if,
         'case':  vm._exec_case,
@@ -1180,6 +1193,7 @@ NAME_WORDS = {*PARSE_SKIP, 'help', 'see', 'words-like', 'save-word'}
 # ----------------------------------------------------------------------
 
 def term_rows_cols():
+    """Return terminal dimensions as rows followed by columns."""
     cols, rows = shutil.get_terminal_size((80, 24))
     return rows, cols
 
@@ -1235,6 +1249,7 @@ class Terminal:
             self._midline = not text.endswith('\n')
 
     def _apply_style(self):
+        """Apply the style named on the stack to terminal output."""
         sequence = _style(str(self.pop()))
         if sequence:
             sys.stdout.write(sequence)
@@ -1249,6 +1264,7 @@ class Terminal:
             sys.stdout.flush()
 
     def _page(self):
+        """Clear the terminal and rebuild the display layout."""
         if sys.stdout.isatty():
             sys.stdout.write("\033[2J")
             self._layout()
@@ -1288,10 +1304,12 @@ class Terminal:
                 self._bar_row = rows
 
     def _status_off(self):
+        """Disable the status display and release its reserved row."""
         self.status_enabled = False
         self._clear_status()
 
     def _status_on(self):
+        """Enable the stack display and reserve its terminal row."""
         if not self.status_enabled:
             self.status_enabled = True
             print()  # Intentional: the blank line is needed on Windows.
@@ -1333,6 +1351,7 @@ class Terminal:
         return self._matches[state] if state < len(self._matches) else None
 
     def _completion_options(self, text):
+        """Offer matching words or indentation at the start of a Python line."""
         if self.py_lines is not None and not text:
             return ['    ']  # Tab indents Python
         low = text.lower()
@@ -1357,6 +1376,7 @@ class Terminal:
 
     @staticmethod
     def _save_history(hist_file):
+        """Persist readline history when the history file is available."""
         with contextlib.suppress(OSError):
             folder = os.path.dirname(hist_file)
             os.makedirs(folder, mode=0o700, exist_ok=True)
@@ -1380,6 +1400,12 @@ class Terminal:
         return "INTERP"
 
     def _prompt_str(self):
+        """Render the current prompt without losing the continuation cue.
+
+        A template lacking a mode field falls back to the continuation prompt
+        during multiline input. Read optional host and user details only on
+        demand and tolerate missing directories or accounts.
+        """
         continuing = self._mode() != "INTERP"
         template = self.prompt_template()
         if continuing and '{mode}' not in template:
@@ -1398,6 +1424,7 @@ class Terminal:
                 shortcwd = str(Path('~') / relative)
 
         def printable(path):
+            """Replace control characters before displaying external text."""
             return ''.join(c if c.isprintable() else '?' for c in path)
 
         fields = {'cwd': printable(cwd), 'shortcwd': printable(shortcwd),
@@ -1417,6 +1444,7 @@ class Terminal:
             fields.update(hostname=host, host=host.split('.')[0])
 
         def expand(match):
+            """Expand a prompt field, preserving unrecognized placeholders."""
             key = match[1]
             if key in _STYLES:
                 return _style(key)
@@ -1429,10 +1457,12 @@ class Terminal:
         return re.sub(r'{([a-z-]+)}', expand, template)
 
     def _prepare_terminal(self):
+        """Enable terminal escapes before drawing the first page."""
         _enable_ansi()
         self._page()
 
     def _read_line_input(self):
+        """Read a line while keeping ANSI styling out of cursor calculations."""
         prompt = self._prompt_str()
         if readline and sys.stdin.isatty() and sys.stdout.isatty():
             # GNU readline counts only visible columns between redraws.
@@ -1491,8 +1521,8 @@ class Terminal:
 # Exceptions and word markers
 # ----------------------------------------------------------------------
 
-# Include a named block's original source when a later call fails.
 def _error_text(err):
+    """Include the original Python location when a named call fails."""
     location = getattr(err, 'pyforth_location', None)
     return f"{location}: {err}" if location else str(err)
 
@@ -1505,11 +1535,13 @@ class ForthThrow(Exception):
     """Raised by THROW, ABORT and ABORT"; CATCH turns it into a code."""
 
     def __init__(self, code, message=None):
+        """Retain the throw code separately from its printable explanation."""
         super().__init__(message or f"THROW {code}")
         self.code = code
         self.location = None  # "file:line" where it was first raised
 
     def __str__(self):
+        """Add the innermost recorded file location to the error message."""
         text = super().__str__()
         return f"{self.location}: {text}" if self.location else text
 
@@ -1518,6 +1550,7 @@ class _InputTokens(list):
     """Keep line coordinates until FEED_TOKENS assembles a source block."""
 
     def __init__(self, line):
+        """Keep the input line and selected token offsets until dispatch."""
         super().__init__()
         self.line = line
         self.spans = {}
@@ -1527,6 +1560,7 @@ class _Delimiter(str):
     """A source position that survives slicing interpreted control blocks."""
 
     def __new__(cls, text, lines, start, end):
+        """Attach a position in the shared source buffer to this token."""
         token = super().__new__(cls, text)
         token.lines = lines
         token.row = len(lines) - 1
@@ -1535,6 +1569,7 @@ class _Delimiter(str):
         return token
 
     def immediate_suffix(self, previous):
+        """Capture IMMEDIATE without copying intervening commands."""
         line = self.lines[self.row]
         if (isinstance(previous, _Delimiter) and previous == ';'
                 and previous.row == self.row and previous.lines is self.lines):
@@ -1545,6 +1580,7 @@ class _Delimiter(str):
         return '\n' + line[:self.end]
 
     def through(self, last):
+        """Slice the original rows between two related source markers."""
         if not isinstance(last, _Delimiter) or last.lines is not self.lines:
             return None
         rows = self.lines[self.row:last.row + 1]
@@ -1562,10 +1598,12 @@ class _Cell:
     """
 
     def __init__(self, name, value):
+        """Allocate storage whose identity survives name rebinding."""
         self.name = name
         self.value = value
 
     def __repr__(self):
+        """Display the variable name without exposing its current value."""
         return f'<variable {self.name}>'
 
 
@@ -1575,6 +1613,7 @@ class _SaveFile:
     value = ''
 
     def select(self, path):
+        """Resolve the parent now and leave the final path for link checks."""
         if not isinstance(path, str) or not path.strip():
             raise ValueError("SAVE-FILE needs a nonempty path")
         # Resolve the directory now. Keep the final component intact so
@@ -1587,12 +1626,17 @@ class _Variables(MutableMapping):
     """Expose current variable values to embedded Python as vars[name]."""
 
     def __init__(self):
+        """Start a mapping of visible names to stable storage cells."""
         self.bindings = {}
 
     def __getitem__(self, name):
+        """Read the value currently stored in the named cell."""
         return self.bindings[name].value
 
     def __setitem__(self, name, value):
+        """Validate BASE and update an existing cell without changing its
+        identity.
+        """
         if name == 'base':
             value = _check_base(value)
         if name in self.bindings:
@@ -1601,20 +1645,24 @@ class _Variables(MutableMapping):
             self.bindings[name] = _Cell(name, value)
 
     def __delitem__(self, name):
+        """Remove a binding while preserving the required BASE variable."""
         if name == 'base':
             raise KeyError("Cannot delete base")
         del self.bindings[name]
 
     def __iter__(self):
+        """Iterate over the visible variable names."""
         return iter(self.bindings)
 
     def __len__(self):
+        """Count the visible variable bindings."""
         return len(self.bindings)
 
 
 class _Block(str):
     """Relative offsets stay valid when a nested block is sliced out."""
     def __new__(cls, token):
+        """Create an opener whose branch offsets will be filled by linking."""
         obj = super().__new__(cls, token)
         # Offsets count tokens from the opener. IF and BEGIN have at most
         # one ELSE or WHILE. CASE stores alternating OF and ENDOF offsets.
@@ -1636,6 +1684,7 @@ class _Block(str):
         self.marks.append(offset)
 
     def close(self, token, offset):
+        """Check the closer and record its offset from the opener."""
         opener = self.lower()
         if token not in BLOCK_OPENERS[opener]:
             raise SyntaxError(f"Unexpected {token.upper()}")
@@ -1652,6 +1701,9 @@ class _Ref(str):
     Subclassing str lets the same parser scan source and compiled bodies.
     """
     def __new__(cls, source, word=None):
+        """Pair source spelling with a call target or pending recursive
+        reference.
+        """
         obj = super().__new__(cls, source)
         obj.word = word  # RECURSE sets this when its definition ends
         return obj
@@ -1675,6 +1727,7 @@ CONSTANTS = {'true': True, 'false': False, 'none': None}
 
 
 def _check_base(base):
+    """Require an integer radix supported by the digit alphabet."""
     if type(base) is not int or not 2 <= base <= len(DIGITS):
         raise ValueError("Base must be an integer from 2 to 36")
     return base
@@ -1724,6 +1777,11 @@ ESCAPE = re.compile(r"""
 
 
 def _decode_escape(match):
+    """Decode one escape and reject incomplete or invalid Unicode values.
+
+    Named and numeric escapes need explicit validation. Decoding just the
+    matched escape leaves adjacent non-ASCII text unchanged.
+    """
     raw = match.group()
     code = raw[1]
     if code == 'N':
@@ -1749,6 +1807,7 @@ def _decode_escape(match):
 
 
 def decode_escapes(text):
+    """Decode escapes while preserving unescaped Unicode characters."""
     return ESCAPE.sub(_decode_escape, text)
 
 
@@ -1797,57 +1856,90 @@ def tokenize(line):
 # Saved source libraries
 # ----------------------------------------------------------------------
 
-# Model comprehensions as separate scopes even on Python versions that
-# inline them. Only the symbol table sees this tree, never the interpreter.
 class _SeparateScopes(ast.NodeTransformer):
-    # Symbol tables omit the implicit read in n += 1. Expose that read
-    # without duplicating or executing any side effects in the actual code.
+    """Normalize reads and comprehension scopes for symbol analysis.
+
+    Some Python versions inline comprehensions. Rewriting them as generator
+    expressions gives iteration variables a distinct scope on every version.
+    Only the analysis tree changes. Calls still use the original code object.
+    """
+
     def visit_AugAssign(self, node):
+        """Expose the implicit read in an augmented assignment.
+
+        Python can report only a write for n += 1. Put a read into the analysis
+        tree so a missing initial value cannot silently come from the session.
+        The executable code never sees this rewrite.
+        """
         self.generic_visit(node)
         if isinstance(node.target, ast.Name):
             read = ast.Name(node.target.id, ast.Load())
             node.value = ast.Tuple([read, node.value], ast.Load())
         return node
 
-    # Keep comprehension targets local to their own iteration.
     def visit_ListComp(self, node):
+        """Give list and set comprehensions a distinct iteration scope."""
         self.generic_visit(node)
         return ast.GeneratorExp(node.elt, node.generators)
 
     visit_SetComp = visit_ListComp
 
-    # Both key and value expressions may read session names.
     def visit_DictComp(self, node):
+        """Check both key and value expressions in the iteration scope."""
         self.generic_visit(node)
         pair = ast.Tuple([node.key, node.value], ast.Load())
         return ast.GeneratorExp(pair, node.generators)
 
 
-# Check at save time because bare blocks can replace a builtin at any time.
-# A name becomes available only after an unconditional statement completes.
 def _check_python(word, env):
+    """Check a named block against the namespace at the time of saving.
+
+    Analyze each statement before adding the names it establishes. Conditional
+    bindings cannot guarantee that a later read will find a local value. Check
+    nested global reads as well as outer ones because both use the same per-call
+    namespace.
+
+    This conservative check neither imports dependencies nor runs the body. It
+    cannot guarantee portability or make untrusted Python safe.
+    """
     body = textwrap.dedent('\n'.join(word.source_text.split('\n')[1:-1]))
-    known = {'vm', 'stack', 'vars', 'push', 'pop'}
+    known_vm = {'stack', 'vars', 'push', 'pop'}
+    known = known_vm | {'vm'}
     dynamic = {'globals', 'locals', 'eval', 'exec', '__builtins__',
                'compile', '__import__', 'getattr', 'breakpoint'}
+    # A bare block can replace the builtin mapping as well as individual
+    # globals. Never resolve a name by calling a user-supplied mapping.
+    standard = env.get('__builtins__', __builtins__) is __builtins__
+    untracked = {
+        'execute_word', 'lookup', 'feed_line', 'feed_tokens', 'load_file',
+        'load_stream', 'words', 'py_env', 'run_tokens', 'define',
+        'define_immediate', 'compile_call', '_eval', '_py_namespace',
+        '_lookup', '_invoke', '_call', '_evaluate',
+    }
     tree = ast.parse(body)
 
-    # Report line numbers relative to the complete saved declaration.
     def reject(name, node):
+        """Report the offending reference relative to the saved header."""
         raise ValueError(f"Cannot save {word.name}: {name} at line "
                          f"{getattr(node, 'lineno', 1) + 1}. Use an import "
                          "or a Forth wrapper")
 
-    # Nested free variables are resolved by Python's enclosing function.
-    # Only global reads need to be supplied by the module or builtins.
-    def check(table, statement):
+    def check(table, statement, *, module=False, recursive=None):
+        """Check global reads in this scope and its nested functions.
+
+        Python resolves parameters, local variables and closure cells inside
+        their lexical scopes. Only global reads can fall through to the session
+        dictionary copied at invocation.
+        """
         for symbol in table.get_symbols():
             name = symbol.get_name()
-            if not symbol.is_referenced() or not symbol.is_global():
+            if not symbol.is_referenced():
                 continue
-            if name in known:
+            if not module and not symbol.is_global():
                 continue
-            if (name in vars(builtins) and name not in env
+            if name in known or name == recursive:
+                continue
+            if (standard and name in vars(builtins) and name not in env
                     and not symbol.is_assigned()):
                 continue
             node = next((n for n in ast.walk(statement)
@@ -1855,7 +1947,15 @@ def _check_python(word, env):
                         statement)
             reject(name, node)
         for child in table.get_children():
-            check(child, statement)
+            # The function name exists when its body runs. Defaults and
+            # decorators run before binding, so never grant it to those
+            # expressions or to a decorator that might call it early.
+            delayed = recursive
+            if (isinstance(statement, (ast.FunctionDef, ast.AsyncFunctionDef))
+                    and not statement.decorator_list
+                    and child.get_name() == statement.name):
+                delayed = statement.name
+            check(child, statement, recursive=delayed)
 
     for stmt in _SeparateScopes().visit(tree).body:
         for node in ast.walk(stmt):
@@ -1863,19 +1963,21 @@ def _check_python(word, env):
                 reject(node.target.id, node)
             if isinstance(node, ast.Name) and node.id in dynamic:
                 reject(node.id, node)
-            if isinstance(node, ast.Attribute) and (
-                    node.attr in dynamic or node.attr.startswith('__')
-                    or node.attr in ('execute_word', 'lookup', 'feed_line',
-                                     'words', 'py_env', 'run_tokens')
-                    or isinstance(node.value, ast.Name)
-                    and node.value.id == 'vm'):
-                reject(node.attr, node)
+            if isinstance(node, ast.Attribute):
+                # A method can be captured from an alias before it is
+                # called. Check attribute reads, including bound methods.
+                direct = (isinstance(node.value, ast.Name)
+                          and node.value.id == 'vm')
+                if (node.attr in dynamic or node.attr.startswith('__')
+                        or node.attr in untracked
+                        or direct and node.attr not in known_vm):
+                    reject(node.attr, node)
             if isinstance(node, (ast.Global, ast.Delete, ast.ClassDef)):
                 reject(type(node).__name__, node)
             if isinstance(node, ast.alias) and node.name in dynamic | {'*'}:
                 reject(node.name, node)
         table = symtable.symtable(ast.unparse(stmt), '<save>', 'exec')
-        check(table, stmt)
+        check(table, stmt, module=True)
         if isinstance(stmt, (ast.Assign, ast.Import, ast.ImportFrom,
                              ast.FunctionDef, ast.AsyncFunctionDef)):
             for sym in table.get_symbols():
@@ -1890,6 +1992,7 @@ class SaveTracker:
                  'absent', 'reason')
 
     def __init__(self, stack_depth, return_depth):
+        """Record stack boundaries before any compile-time code can run."""
         self.stack_floor = stack_depth
         self.return_floor = return_depth
         self.dependencies = {}
@@ -1901,9 +2004,11 @@ class SaveTracker:
         self.dependencies[name] = word
 
     def expects_absent(self, name):
+        """Require a token to remain unbound when the library is replayed."""
         self.absent.add(name)
 
     def issue(self, reason):
+        """Remember why the current definition cannot be saved safely."""
         self.reason = reason
 
     def check_stack(self, index, *, clearing=False):
@@ -1915,6 +2020,7 @@ class SaveTracker:
                 self.issue("uses the session stack at compile time")
 
     def check_return_stack(self, index):
+        """Detect reads of return-stack entries that predate compilation."""
         if index < self.return_floor:
             self.issue("uses the return stack at compile time")
 
@@ -1928,8 +2034,13 @@ class SaveTracker:
         word.context = hashlib.sha256(''.join(refs).encode()).hexdigest()
 
 
-# Shared conversion keeps indexing independent of the live VM and BASE.
 def _literal_value(tok, base, tracker=None):
+    """Parse a token with an explicit radix and optional compiler tracker.
+
+    Prefixes override BASE for this token alone. Mark unprefixed nondecimal
+    integers as session dependent during compilation. The library scanner uses
+    the same conversion with decimal input and no live interpreter.
+    """
     if len(tok) >= 2 and tok[0] == tok[-1] == '"':
         return string_value(tok)
     if tok.lower() in CONSTANTS:
@@ -1961,16 +2072,22 @@ def _literal_value(tok, base, tracker=None):
     raise NameError(f"Undefined word: {tok}")
 
 
-# Reject values whose spelling cannot reproduce a finite literal.
 def _portable_literal(raw):
+    """Decode a decimal-library literal and reject nonfinite floats."""
     value = _literal_value(raw, 10)
     if type(value) is float and not math.isfinite(value):
         raise ValueError("Nonfinite literal")
     return value
 
 
-# Validate the record as source only. Never run destination code or imports.
-def _record_name(rows):
+def _record_name(rows, saved=(), manual=()):
+    """Verify a managed record and return its normalized binding name.
+
+    The record must describe exactly one declaration. Check Python delimiters
+    before compiling the dedented body for syntax only. For Forth, skip parsed
+    operands so a semicolon used as data cannot close a definition. Never
+    execute destination contents.
+    """
     header = rows[0].lower().split()
     if header[:1] == ['py:']:
         if (len(header) != 2 or rows[-1].strip().lower() != ';py'
@@ -1982,12 +2099,29 @@ def _record_name(rows):
         tokens = [t.lower() for row in rows for t in tokenize(row)]
         if tokens[0] == ':':
             name = tokens[1]
-            # CHAR ; and ['] ; consume their operand as data.
+            # A previously saved or handwritten replacement may no longer
+            # parse names like its core namesake. Local names also take
+            # precedence over ordinary words in the compiler.
+            local = set()
             i = 2
             while tokens[i] != ';':
-                if tokens[i] in (':', ':noname'):
+                token = tokens[i]
+                if token == '{:':
+                    end = tokens.index(':}', i + 1)
+                    names = tokens[i + 1:end]
+                    if '--' in names:
+                        names = names[:names.index('--')]
+                    local.update(names)
+                    i = end + 1
+                    continue
+                if token in (':', ':noname', 'py:', ';py'):
                     raise ValueError
-                i += 1 + PARSE_SKIP.get(tokens[i], 0)
+                count = PARSE_SKIP.get(token, 0)
+                spec = CORE_VOCABULARY.get(token)
+                if (spec and not spec.defines and token not in local
+                        and token not in saved and token not in manual):
+                    count = max(count, spec.names)
+                i += 1 + count
             if tokens[i + 1:] not in ([], ['immediate']):
                 raise ValueError
         elif len(rows) == 1 and len(tokens) == 3 and tokens[1] == 'constant':
@@ -1995,7 +2129,8 @@ def _record_name(rows):
             name = tokens[2]
         else:
             raise ValueError
-    if name in SYNTAX or name in BLOCK_OPENERS or name == 'base':
+    if (name in SYNTAX or name in BLOCK_OPENERS or name == 'base'
+            or any(c.isspace() for c in name)):
         raise ValueError
     return name
 
@@ -2004,10 +2139,17 @@ class Library:
     """Read and append source records, remembering each destination per VM."""
 
     def __init__(self):
+        """Remember the last accepted bytes for each destination."""
         self._saved_files = {}
 
     def save(self, path, names, candidate):
-        """Validate names in order and publish the complete batch once."""
+        """Validate names in order and publish the complete batch once.
+
+        Build records in memory against a provisional index so later words
+        can depend on earlier additions. Only a successful replacement or a
+        verified interrupted publication establishes new destination bytes.
+        The VM owns the pending list and advances it after this returns.
+        """
         original = self._read(path)
         if self._saved_files.get(path, original) != original:
             raise ValueError(f"Save conflict: {path} changed on disk")
@@ -2044,6 +2186,7 @@ class Library:
 
     @staticmethod
     def _record(word, digest, history):
+        """Frame source with its line count, digest and prior history."""
         text = word.source_text
         size = text.count('\n') + 1
         header = f"\\ pyforth-save {size} {word.context} {digest}"
@@ -2051,7 +2194,13 @@ class Library:
 
     @staticmethod
     def _index(data):
-        """Read saved records without executing any destination code."""
+        """Read destination bindings without executing any source.
+
+        Return the latest managed digest per name, reserved handwritten
+        names and the cumulative record history. Count physical lines in
+        managed records. Skip entire handwritten Python bodies so quoted
+        text cannot masquerade as a declaration or record header.
+        """
         lines = iter(data.decode('utf-8').split('\n'))
         saved, manual = {}, set()
         # Chain record digests so deleting or moving an earlier binding
@@ -2059,6 +2208,8 @@ class Library:
         history = hashlib.sha256()
         previous = ''
         for line in lines:
+            if line.rstrip() == '\\ pyforth-save':
+                raise ValueError("Save conflict: truncated record header")
             if not line.startswith('\\ pyforth-save '):
                 header = line.lower().split()
                 if header[:1] == ['py:']:
@@ -2095,7 +2246,7 @@ class Library:
                     raise ValueError
                 if not re.fullmatch('[0-9a-f]{64}', context):
                     raise ValueError
-                name = _record_name(rows)
+                name = _record_name(rows, saved, manual)
             except (ValueError, StopIteration, IndexError, SyntaxError,
                     NameError):
                 raise ValueError("Save conflict: edited saved source") from None
@@ -2175,6 +2326,13 @@ class Forth(Terminal):
     default_prompt = "=> "
 
     def __init__(self, *, args=None, startup=False, interactive=False):
+        """Initialize independent stacks, dictionary, source buffers and save
+        state.
+
+        Bind core actions to this VM before reading startup code. Capture the
+        baseline only after startup so bundled and personal definitions are
+        available as dependencies without appearing in CHANGED.
+        """
         # The right end of each list is the top. Data and return stacks
         # hold Python objects. DO and FOR put indices on a separate stack
         # so I and J still work when a word uses >R or R>.
@@ -2267,6 +2425,7 @@ class Forth(Terminal):
         return self.default_prompt
 
     def _finish_startup(self):
+        """Snapshot startup bindings and protected paths before user input."""
         self._startup = self.words.copy()
         self._startup_paths = set(self.required)
         self._startup_aliases = self.syntax_aliases.copy()
@@ -2285,7 +2444,14 @@ class Forth(Terminal):
         return _literal_value(tok, self.vars['base'], self._tracker)
 
     def feed_line(self, line):
-        """Take one source line, collecting py: ... ;py blocks verbatim."""
+        """Interpret one Forth line or collect a complete Python block.
+
+        Keep the original header, body and terminator for inspection and
+        saving. Compile a dedented copy only after leaving collection mode,
+        so a syntax error cannot strand the interpreter in Python mode.
+        Bare blocks run immediately. Named blocks publish their action only
+        after compilation succeeds and run separately on every call.
+        """
         line = line.rstrip('\r\n')
         if self.py_lines is None:
             parts = line.lower().split()
@@ -2317,19 +2483,28 @@ class Forth(Terminal):
             label = f'{filename} (py: {name})'
             code = compile('\n' * start + source, label, 'exec')
 
-            # A shared globals/locals mapping lets nested functions see
-            # assignments from this invocation without leaking them to peers.
             def call():
+                """Execute the body in a fresh copy of the VM namespace.
+
+                Using one mapping for globals and locals lets nested functions
+                see assignments made during this call. Referenced objects remain
+                shared. Preserve exception types while recording the source line
+                for CLI diagnostics.
+                """
                 try:
                     exec(code, self._py_namespace().copy())
                 except Exception as err:
-                    # Keep the exception type for embedded callers and CATCH.
+                    # Prefer the innermost line in this block, even when
+                    # the failing expression belongs to a nested helper.
+                    number = start + 1
                     trace = err.__traceback__
-                    while trace and trace.tb_frame.f_code is not code:
+                    while trace:
+                        if trace.tb_frame.f_code.co_filename == label:
+                            number = trace.tb_lineno
                         trace = trace.tb_next
-                    if trace:
+                    if not hasattr(err, 'pyforth_location'):
                         with contextlib.suppress(AttributeError, TypeError):
-                            err.pyforth_location = f"{label}:{trace.tb_lineno}"
+                            err.pyforth_location = f"{label}:{number}"
                     raise
 
             text = '\n'.join(lines + [line])
@@ -2338,6 +2513,7 @@ class Forth(Terminal):
             SaveTracker(0, 0).finish(word)
 
     def _token_name(self, raw):
+        """Normalize a token and resolve parser aliases before dispatch."""
         name = raw.lower()
         return self.syntax_aliases.get(name, name)
 
@@ -2367,6 +2543,11 @@ class Forth(Terminal):
         # A new THEN alias can close a block later on the same line.
         closers = set()
         for i, t, word in self._structure(tokens):
+            # Validate structural syntax even in a branch that never runs.
+            # The compiler handles colon bodies, including locals comments.
+            if t in ('py:', ';py') and (not in_colon or paused):
+                self._cancel_input()
+                raise SyntaxError(f"{t.upper()} requires a standalone line")
             if in_colon:
                 if t == ';':
                     in_colon = paused = False
@@ -2424,6 +2605,7 @@ class Forth(Terminal):
     # ------------------------------------------------------------------
 
     def _word_defined(self, name):
+        """Check dictionary entries, syntax and built-in literal names."""
         name = name.lower()
         return (name in CONSTANTS or name in self.words or name in self.control
                 or name in SYNTAX or name in self.syntax_aliases)
@@ -2442,6 +2624,7 @@ class Forth(Terminal):
         return self.words[name]
 
     def _defined_token(self, tok, tokens, i):
+        """Evaluate a definition query and track its reload assumptions."""
         name = self._next_token(tokens, i, tok)
         if self._tracker:
             name = name.lower()
@@ -2485,11 +2668,13 @@ class Forth(Terminal):
         return self._define(name.lower(), action)
 
     def define_immediate(self, name, action):
+        """Register a Python callback that runs during compilation."""
         word = self.define(name, action)
         word.immediate = True
         return word
 
     def execute_word(self, name):
+        """Resolve a name now and invoke its zero-operand action."""
         self.lookup(name)()
 
     def next_token(self):
@@ -2503,14 +2688,17 @@ class Forth(Terminal):
         return tokens[i]
 
     def _check_compiling(self):
+        """Require a definition with an active body before emitting code."""
         if not self.compiling or self.current_word is None:
             raise SyntaxError("Expected an active definition")
 
     def compile_literal(self, value):
+        """Compile a push of the supplied object into the current body."""
         self._check_compiling()
         self.current_def.append(self._literal(repr(value), value))
 
     def compile_call(self, name):
+        """Bind a call now and record the dependency needed during reload."""
         self._check_compiling()
         word = self.lookup(name)
         if word.names:
@@ -2519,19 +2707,23 @@ class Forth(Terminal):
         self.current_def.append(_Ref(name, word))
 
     def _compile_top(self):
+        """Compile the current top value as a literal."""
         self._check_compiling()
         self.compile_literal(self.pop())
 
     def _pause_compilation(self):
+        """Interpret bracketed input while retaining the unfinished body."""
         self._check_compiling()
         self.compiling, self._paused = False, True
 
     def _resume_compilation(self):
+        """Resume the paused compiler after a matching closing bracket."""
         if not self._paused:
             raise SyntaxError("Unexpected ]")
         self.compiling, self._paused = True, False
 
     def _immediate(self, suffix=" immediate"):
+        """Mark the latest eligible colon definition and retain its suffix."""
         word = self._latest
         if (self.compiling or self._paused or word is None
                 or self.words.get(word.name) is not word or word.defines):
@@ -2574,6 +2766,11 @@ class Forth(Terminal):
             i += 1
         elif tok == ';':
             self._finish_definition(raw)
+        elif tok in ('py:', ';py'):
+            # Parsed operands such as HELP PY: have already been consumed.
+            # A delimiter here would otherwise become an unusable call.
+            self._cancel_input()
+            raise SyntaxError(f"{tok.upper()} requires a standalone line")
         elif tok == ']':
             raise SyntaxError('Unexpected ]')
         elif tok == 'recurse':
@@ -2641,6 +2838,7 @@ class Forth(Terminal):
 
         if tok == 'to' and name in self.local_names:
             def assign():
+                """Store the top value in this invocation's local binding."""
                 self.locals[name] = self.pop()
 
             return _Ref(source, assign)
@@ -2655,6 +2853,7 @@ class Forth(Terminal):
         read = self.pop if tok == 'to' else self._pop_xt
 
         def update():
+            """Assign through the cell captured when the caller was compiled."""
             self._assign(target.cell, read())
 
         return _Ref(source, update)
@@ -2679,6 +2878,7 @@ class Forth(Terminal):
                 raise SyntaxError(f"Invalid local name: {name}")
 
         def bind():
+            """Initialize argument and scratch locals for one invocation."""
             values = self._take(len(args))
             self.locals.update(zip(args, values))
             self.locals.update(dict.fromkeys(spare, 0))
@@ -2720,6 +2920,12 @@ class Forth(Terminal):
         return defines
 
     def _finish_definition(self, last):
+        """Link the completed body and publish its stable execution target.
+
+        Anonymous bodies leave an execution token. Named bodies also receive the
+        captured declaration and dependency metadata. Resolve RECURSE only after
+        the final Word exists so later redefinitions cannot redirect it.
+        """
         start = self._definition_start
         name, body = self.current_word, self.current_def
         tracker = self._tracker
@@ -2745,6 +2951,7 @@ class Forth(Terminal):
     def _defining_word(self, body):
         """A definition that names what it creates from its caller's input."""
         def builder(name):
+            """Supply the caller's name until this defining word returns."""
             outer, self.new_name = self.new_name, name
             try:
                 self._call(body)
@@ -2758,6 +2965,7 @@ class Forth(Terminal):
     # ------------------------------------------------------------------
 
     def _evaluate(self):
+        """Interpret a string without treating it as direct source input."""
         # Evaluate one string as a sequence of Forth tokens.
         self.run_tokens(self.tokenize(str(self.pop())))
 
@@ -2887,6 +3095,7 @@ class Forth(Terminal):
     # ------------------------------------------------------------------
 
     def _bounds(self, tokens, i):
+        """Link an uncompiled block on demand and locate its delimiters."""
         pos = i - 1
         if not isinstance(tokens[pos], _Block):
             self._link_blocks(tokens, pos)
@@ -2894,6 +3103,7 @@ class Forth(Terminal):
         return block.marks, pos + block.end
 
     def _exec_if(self, tokens, i, source):
+        """Consume the flag and execute only the selected branch."""
         marks, end = self._bounds(tokens, i)
         other = i - 1 + marks[0] if marks else end
         if self.pop():
@@ -2972,6 +3182,12 @@ class Forth(Terminal):
         return end + 1
 
     def _exec_begin(self, tokens, i, source):
+        """Run a BEGIN loop and return the position after its closing word.
+
+        WHILE tests the first part before executing the remainder. UNTIL tests
+        after each pass. AGAIN repeats unconditionally. LEAVE and CONTINUE apply
+        to the innermost loop.
+        """
         marks, end = self._bounds(tokens, i)
         mid = i - 1 + marks[0] if marks else end
         before, after = tokens[i:mid], tokens[mid + 1:end]
@@ -2996,19 +3212,23 @@ class Forth(Terminal):
     # ------------------------------------------------------------------
 
     def _clear_stack(self):
+        """Clear the stack and flag any loss of preexisting compiler inputs."""
         if self._tracker:
             self._tracker.check_stack(0, clearing=True)
         self.stack.clear()
 
     def _depth(self):
+        """Push the current depth and track its compile-time dependency."""
         if self._tracker:
             self._tracker.check_stack(0)
         self.push(len(self.stack))
 
     def push(self, val):
+        """Place one Python object on the data stack without conversion."""
         self.stack.append(val)
 
     def pop(self):
+        """Remove the top item and track reads across the compiler boundary."""
         if not self.stack:
             raise IndexError("Stack underflow")
         if self._tracker:
@@ -3029,6 +3249,7 @@ class Forth(Terminal):
         return items
 
     def _shuffle(self, count, order):
+        """Replace the top items using the requested permutation."""
         items = self._take(count)
         self.stack.extend(items[k] for k in order)
 
@@ -3048,12 +3269,14 @@ class Forth(Terminal):
         self.push(self.stack.pop(index) if move else self.stack[index])
 
     def _qdup(self):
+        """Duplicate the top item only when it is truthy."""
         x = self.pop()
         self.push(x)
         if x:
             self.push(x)
 
     def _rtop(self, remove=False):
+        """Inspect or remove the return-stack top with compiler tracking."""
         if not self.rstack:
             raise IndexError("Return stack underflow")
         if self._tracker:
@@ -3065,15 +3288,18 @@ class Forth(Terminal):
     # ------------------------------------------------------------------
 
     def _divmod(self):
+        """Push the remainder followed by the floor quotient."""
         a, b = self._take(2)
         quot, rem = divmod(a, b)
         self.stack += [rem, quot]
 
     def _star_slash(self):
+        """Multiply two operands and floor-divide by the third."""
         a, b, c = self._take(3)
         self.push(a * b // c)
 
     def _star_slash_mod(self):
+        """Push the product's remainder and quotient in Forth order."""
         a, b, c = self._take(3)
         quot, rem = divmod(a * b, c)
         self.stack += [rem, quot]
@@ -3083,17 +3309,21 @@ class Forth(Terminal):
     # ------------------------------------------------------------------
 
     def _loop_index(self, level):
+        """Push the index of the requested enclosing loop."""
         if len(self.loops) < level:
             raise IndexError("Loop index underflow")
         self.push(self.loops[-level])
 
     def _leave(self):
+        """Signal the innermost loop to stop."""
         raise _ForthLeave("BREAK or LEAVE outside a loop")
 
     def _continue(self):
+        """Signal the innermost loop to begin its next iteration."""
         raise _ForthContinue("CONTINUE outside a loop")
 
     def _exit(self):
+        """Return from the current definition through nested control blocks."""
         raise _ForthExit("EXIT outside a definition")
 
     # ------------------------------------------------------------------
@@ -3101,13 +3331,16 @@ class Forth(Terminal):
     # ------------------------------------------------------------------
 
     def _set_base(self, base):
+        """Set the validated radix used for integer input and output."""
         self.vars['base'] = base
 
     def _to_base(self):
+        """Format an integer in the supplied radix without changing BASE."""
         num, base = self._take(2)
         self.push(_format_integer(num, base))
 
     def _base_to(self):
+        """Convert text to an integer using the supplied radix."""
         text, base = self._take(2)
         self.push(int(str(text), _check_base(base)))
 
@@ -3122,21 +3355,26 @@ class Forth(Terminal):
     # ------------------------------------------------------------------
 
     def _dot_r(self):
+        """Print the value right-aligned in the requested field."""
         num, width = self._take(2)
         self._out(self._display(num).rjust(width))
 
     def _stack_text(self):
+        """Format the depth and contents without consuming any values."""
         items = ' '.join(self._display(x) if type(x) is int else repr(x)
                          for x in self.stack)
         return f"<{len(self.stack)}> {items}"
 
     def _dot(self):
+        """Print and consume the top item using the current numeric base."""
         self._out(f"{self._display(self.pop())} ")
 
     def _dot_s(self):
+        """Display the whole data stack without consuming it."""
         self._out(f"{self._stack_text()} ")
 
     def _typeof(self):
+        """Print the Python type name of the consumed item."""
         self._out(f"{type(self.pop()).__name__} ")
 
     # ------------------------------------------------------------------
@@ -3144,6 +3382,7 @@ class Forth(Terminal):
     # ------------------------------------------------------------------
 
     def _all_word_names(self):
+        """Collect dictionary and syntax names for listing and completion."""
         return sorted({
             *self.words, *self.control, *SYNTAX, *self.syntax_aliases
         })
@@ -3265,15 +3504,18 @@ class Forth(Terminal):
     # ------------------------------------------------------------------
 
     def _assert(self):
+        """Throw the assertion failure code if the flag is false."""
         if not self.pop():
             raise ForthThrow(-256, "Assertion failed")
 
     def _throw(self):
+        """Raise a Forth exception for a nonzero throw code."""
         code = self.pop()
         if code:
             raise ForthThrow(code)
 
     def _abort(self):
+        """Abort the current computation with the standard throw code."""
         raise ForthThrow(-1, "Aborted")
 
     def _catch(self):
@@ -3300,9 +3542,17 @@ class Forth(Terminal):
     # ------------------------------------------------------------------
 
     def _get_save_file(self):
+        """Push the selected path or the initial empty string."""
         self.push(self._save_file.value)
 
     def _save_candidate(self, name, saved, manual):
+        """Validate one binding against the destination at its replay position.
+
+        The saved mapping includes earlier members of this batch. Check identity
+        in the live dictionary and fingerprints in the library so an old caller
+        cannot silently bind a replacement. Recheck Python globals here because
+        the session can change after registration.
+        """
         word = self.words.get(name)
         if (not word or word.name != name or word.defines
                 or word.kind not in ('user', 'python', 'constant')
@@ -3339,6 +3589,12 @@ class Forth(Terminal):
         return word
 
     def _save(self, name=None):
+        """Publish one word or all pending bindings to the selected library.
+
+        Reject startup destinations before touching the file. Advance only the
+        selected checkpoint entries after the complete write succeeds. On any
+        failure the caller can retry with the same pending names.
+        """
         if not self._save_file.value:
             raise ValueError('Set SAVE-FILE with "./mywords.fs" to save-file')
         path = Path(self._save_file.value)
@@ -3356,32 +3612,35 @@ class Forth(Terminal):
         self._out(f"Saved {count} {unit} to {path}\n")
 
     def _record_binding(self, name):
+        """Assign a new binding identity and move the name to the end."""
         # Synonyms share a word but each declaration has its own identity.
         # Reinsertion moves a redefined name to its latest position.
         self._bindings.pop(name, None)
         self._bindings[name] = object()
 
     def _checkpoint(self):
+        """Treat the current binding identities as the clean baseline."""
         self._baseline = self._bindings.copy()
 
     def _changed_names(self):
+        """Return changed names in their latest definition order."""
         return [name for name, binding in self._bindings.items()
                 if self._baseline.get(name) is not binding]
 
     def _changed(self):
+        """Print pending names without advancing the checkpoint."""
         self._print_columns(self._changed_names())
 
     # ------------------------------------------------------------------
     # Defining words and MARKER
     # ------------------------------------------------------------------
 
-    # Reject reserved headers before collecting a potentially long body.
     def _check_binding(self, name):
+        """Reject protected names before collection and again at publication."""
         if (name == 'base' or name in self.control or name in SYNTAX
                 or name in self.syntax_aliases):
             raise SyntaxError(f"Cannot redefine: {name}")
 
-    # Recheck during publication, including calls through the embedding API.
     def _bind(self, name, word):
         """Replace one dictionary binding without changing existing calls."""
         self._check_binding(name)
@@ -3395,6 +3654,7 @@ class Forth(Terminal):
 
     def _define(self, name, action, source=None, kind='user', cell=None,
                 *, names=0, defines=False):
+        """Create a word and install it through the shared binding checks."""
         word = Word(name, action, source, kind, cell,
                     names=names, defines=defines)
         self._bind(name, word)
@@ -3414,6 +3674,7 @@ class Forth(Terminal):
         cells.update((cell, cell.value) for cell in variables.values())
 
         def restore():
+            """Restore captured bindings, storage and loaded-file state."""
             self._latest = None
             self.words = words.copy()
             self._bindings = bindings.copy()
@@ -3426,19 +3687,30 @@ class Forth(Terminal):
         self._define(name, restore, kind='marker')
 
     def _variable(self, name):
+        """Bind a new variable that pushes its stable address."""
         cell = _Cell(name, 0)
         self._define(name, lambda: self.push(cell), kind='variable', cell=cell)
 
-    # Only the direct input loop can supply source. Control bodies,
-    # EVALUATE and compiled definers all use ordinary stack semantics.
     def _direct_constant(self, tokens, i, value):
+        """Consume a direct literal declaration if replay preserves its value.
+
+        The outer input loop calls this immediately after pushing a literal.
+        Require the original CONSTANT binding and adjacent tokens on the same
+        source line. Check the exact object on the stack and the type produced
+        under decimal reload rules.
+
+        Return False without consuming anything when provenance is uncertain.
+        Normal dispatch then handles computed values and generated definitions
+        without granting them savable source.
+        """
         if (self._paused or self.new_name or i + 1 >= len(tokens)
                 or tokens[i].lower() != 'constant'
                 or self.words.get('constant') is not self._core_constant):
             return False
         raw, _, last = tokens[i - 1:i + 2]
         if (not isinstance(raw, _Delimiter) or not isinstance(last, _Delimiter)
-                or raw.row != last.row or raw.lines is not last.lines):
+                or raw.row != last.row or raw.lines is not last.lines
+                or any(c.isspace() for c in last)):
             return False
         text = raw.lines[raw.row][raw.start:last.end]
         try:
@@ -3454,8 +3726,13 @@ class Forth(Terminal):
         self._constant(last.lower(), text, raw.lower())
         return True
 
-    # Store declaration text independently of the fallback display value.
     def _constant(self, name, text=None, literal=None):
+        """Bind an immutable name to the consumed object.
+
+        Only direct declarations supply original text. Record the literal as an
+        absent name so a destination word cannot intercept it on reload. Keep a
+        display fallback for values created by other execution paths.
+        """
         val = self.pop()
         word = self._define(name, lambda: self.push(val), [repr(val)],
                             kind='constant')
@@ -3466,28 +3743,34 @@ class Forth(Terminal):
             tracker.finish(word)
 
     def _value(self, name):
+        """Allocate a mutable cell and bind a word that reads its value."""
         cell = _Cell(name, self.pop())
         self._define(name, lambda: self.push(cell.value), kind='value',
                      cell=cell)
 
     def _kind(self, name):
+        """Return a binding's kind or None for an unknown name."""
         return getattr(self.words.get(name), 'kind', None)
 
     def _to(self, name):
+        """Assign the top item to a named VALUE."""
         if self._kind(name) != 'value':
             raise NameError(f"Not a VALUE: {name}")
         self._assign(self.words[name].cell, self.pop())
 
     def _assign(self, cell, value):
+        """Validate a new save destination or update an ordinary cell."""
         if cell is self._save_file:
             cell.select(value)
         else:
             cell.value = value
 
     def _defer(self, name):
+        """Bind an action whose execution token can be supplied later."""
         cell = _Cell(name, None)
 
         def run():
+            """Invoke the current deferred action or report an unset binding."""
             if cell.value is None:
                 raise NameError(f"DEFER not set: {name}")
             cell.value()
@@ -3495,6 +3778,7 @@ class Forth(Terminal):
         self._define(name, run, kind='defer', cell=cell)
 
     def _is(self, name):
+        """Install an execution token in a deferred word."""
         if self._kind(name) != 'defer':
             raise NameError(f"Not a DEFER word: {name}")
         self.words[name].cell.value = self._pop_xt()
@@ -3506,6 +3790,7 @@ class Forth(Terminal):
         return getattr(self.words.get(name), 'name', name)
 
     def _synonym(self, new, old):
+        """Share the original Word or register a parser alias for THEN."""
         target = self.syntax_aliases.get(old, old)
         if target == 'then':
             if self._word_defined(new):
@@ -3530,14 +3815,17 @@ class Forth(Terminal):
         raise NameError(f"Not a variable: {addr}")
 
     def _fetch(self):
+        """Replace a variable address with the value it contains."""
         self.push(self._storage(self.pop()).value)
 
     def _store(self):
+        """Store through an address and enforce the allowed BASE range."""
         val, addr = self._take(2)
         cell = self._storage(addr)
         cell.value = _check_base(val) if cell.name == 'base' else val
 
     def _add_store(self):
+        """Add to a cell while preserving the radix invariant."""
         val, addr = self._take(2)
         cell = self._storage(addr)
         if cell.name == 'base':
@@ -3546,6 +3834,7 @@ class Forth(Terminal):
             cell.value += val
 
     def _print_var(self):
+        """Print the value stored at the supplied address."""
         self._fetch()
         self._dot()
 
@@ -3554,18 +3843,21 @@ class Forth(Terminal):
     # ------------------------------------------------------------------
 
     def _tick(self, name):
+        """Look up the named word and push its execution token."""
         word = self._lookup(name)
         if self._paused:
             self._tracker.uses(name, word)
         self.push(word)
 
     def _pop_xt(self):
+        """Pop a callable token or report an invalid execution target."""
         xt = self.pop()
         if not callable(xt):
             raise TypeError(f"Not executable: {xt!r}")
         return xt
 
     def _execute(self):
+        """Invoke the execution token on top of the stack."""
         self._pop_xt()()
 
     def _to_string(self):
@@ -3581,19 +3873,23 @@ class Forth(Terminal):
         self.push(output.getvalue())
 
     def _apply(self, xt, item):
+        """Supply one collection element to an execution token."""
         self.push(item)
         xt()
 
     def _sort_by(self):
+        """Sort items by the keys produced by a Forth word."""
         xt = self._pop_xt()
 
         def key(item):
+            """Run the key word once and consume its result."""
             self._apply(xt, item)
             return self.pop()
 
         self.push(sorted(self.pop(), key=key))
 
     def _map(self):
+        """Collect one transformed result per input element."""
         xt = self._pop_xt()
         out = []
         for item in self.pop():
@@ -3602,6 +3898,7 @@ class Forth(Terminal):
         self.push(out)
 
     def _filter(self):
+        """Keep the elements for which the supplied token returns true."""
         xt = self._pop_xt()
         out = []
         for item in self.pop():
@@ -3621,6 +3918,7 @@ class Forth(Terminal):
         self.push(result)
 
     def _each(self):
+        """Invoke the supplied word once for each element."""
         xt = self._pop_xt()
         for item in self.pop():
             self._apply(xt, item)
@@ -3630,13 +3928,16 @@ class Forth(Terminal):
     # ------------------------------------------------------------------
 
     def _arg(self):
+        """Push an indexed script argument or an empty string if missing."""
         n = int(self.pop())
         self.push(self.args[n] if 0 <= n < len(self.args) else '')
 
     def _next_arg(self):
+        """Remove and push the next argument while retaining the script path."""
         self.push(self.args.pop(1) if len(self.args) > 1 else '')
 
     def _setenv(self):
+        """Set the named environment variable to the supplied text."""
         value, name = self._take(2)
         os.environ[str(name)] = str(value)
 
@@ -3669,11 +3970,22 @@ class Forth(Terminal):
         except KeyboardInterrupt:
             self._cancel_input()
             raise
+        except Exception:
+            # A stream can fail between lines, outside the dispatcher's
+            # exception handler. Never leave a partial Python header live.
+            if self.py_lines is not None:
+                self._cancel_input()
+            raise
         finally:
             self._location = outer
 
-    # Nested REQUIRE restores the enclosing source coordinates on return.
     def _read_stream(self, stream, name):
+        """Feed numbered lines and attach file context to execution errors.
+
+        Skip an initial shebang. Preserve Forth throw codes for an enclosing
+        CATCH and discard unfinished input on errors or unexpected EOF. The
+        enclosing stream restores its location when a nested load returns.
+        """
         for lineno, line in enumerate(iter(stream.readline, ''), 1):
             self._location = name, lineno
             if lineno == 1 and line.startswith('#!'):
@@ -3695,8 +4007,13 @@ class Forth(Terminal):
                 detail = _error_text(err)
                 raise RuntimeError(f"{name}:{lineno}: {detail}") from err
         if self._mode() != "INTERP":
+            message = f"Unclosed block or definition in {name}"
+            if self.py_lines:
+                header = self.py_lines[0].strip()
+                first = self._location[1] - len(self.py_lines) + 1
+                message = f"{name}:{first}: Unclosed {header}, expected ;py"
             self._cancel_input()
-            raise SyntaxError(f"Unclosed block or definition in {name}")
+            raise SyntaxError(message)
 
     def load_file(self, path):
         """Run a Forth source file, reporting the line of any error."""
@@ -3720,16 +4037,19 @@ class Forth(Terminal):
     # ------------------------------------------------------------------
 
     def _shell(self, command, **options):
+        """Run a child shell and remember its exit status."""
         result = subprocess.run(str(command), shell=True, **options)
         self.status = result.returncode
         return result
 
     def _capture(self):
+        """Capture shell output and strip trailing newlines."""
         result = self._shell(self.pop(), stdout=subprocess.PIPE, text=True,
                              errors='replace')
         self.push(result.stdout.rstrip('\n'))
 
     def _err(self, text):
+        """Flush normal output before writing a diagnostic to stderr."""
         sys.stdout.flush()
         print(text, end='', file=sys.stderr, flush=True)
 
@@ -3738,23 +4058,32 @@ class Forth(Terminal):
     # ------------------------------------------------------------------
 
     def _read_file(self):
+        """Read a UTF-8 file and push its contents."""
         path = Path(str(self.pop())).expanduser()
         self.push(path.read_text(encoding='utf-8'))
 
     def _write_file(self):
+        """Replace a file with the supplied UTF-8 text."""
         text, path = self._take(2)
         Path(str(path)).expanduser().write_text(str(text), encoding='utf-8')
 
     def _append_file(self):
+        """Append UTF-8 text to the supplied path."""
         text, path = self._take(2)
         with Path(str(path)).expanduser().open('a', encoding='utf-8') as handle:
             handle.write(str(text))
 
     @staticmethod
     def _file_ior(err):
+        """Return the system error number or a bad-handle fallback."""
         return getattr(err, 'errno', None) or errno.EBADF
 
     def _open_file(self, create):
+        """Open or create a UTF-8 stream and push its handle and I/O result.
+
+        Validate access before requesting truncation. If wrapping the descriptor
+        fails, close it before reporting the error to Forth.
+        """
         path, mode = self._take(2)
         modes = {'r/o': (os.O_RDONLY, 'r'),
                  'w/o': (os.O_WRONLY, 'w'),
@@ -3788,10 +4117,12 @@ class Forth(Terminal):
             self.push(0)
 
     def _close_file(self):
+        """Close the supplied handle and push its I/O result."""
         handle = self.pop()
         self._push_ior(lambda: handle.close())
 
     def _read_line(self):
+        """Push line text, a flag distinguishing EOF and the I/O result."""
         handle = self.pop()
         try:
             line = handle.readline()
@@ -3801,10 +4132,12 @@ class Forth(Terminal):
             self.stack.extend((line.removesuffix('\n'), line != '', 0))
 
     def _write_line(self):
+        """Write one line with a trailing newline and push the I/O result."""
         line, handle = self._take(2)
         self._push_ior(lambda: handle.write(f"{line}\n"))
 
     def _time_date(self):
+        """Push local time and date from seconds through year."""
         now = time.localtime()
         self.stack.extend((now.tm_sec, now.tm_min, now.tm_hour,
                            now.tm_mday, now.tm_mon, now.tm_year))
@@ -3820,9 +4153,11 @@ class Forth(Terminal):
         return self.py_env
 
     def _eval(self, expr):
+        """Evaluate an expression in this VM's shared Python namespace."""
         return eval(expr, self._py_namespace())
 
     def _py_eval(self):
+        """Evaluate the top string and push the resulting Python object."""
         self.push(self._eval(str(self.pop())))
 
     def _py_call(self):

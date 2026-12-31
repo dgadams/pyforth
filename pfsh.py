@@ -201,6 +201,12 @@ def _span_end(text, start):
 
 
 def _parameter(spec, substitute):
+    """Expand a parameter, its length or a pattern-based substitution.
+
+    Choose the search direction from the operator so single and doubled prefix
+    or suffix operators remove the shortest and longest matches respectively.
+    Expand the operand only when the operation needs it.
+    """
     if spec.startswith('#') and _NAME.fullmatch(spec[1:]):
         return str(len(os.getenv(spec[1:], '')))
     match = _PARAMETER.fullmatch(spec)
@@ -375,6 +381,7 @@ class _Job:
     """One process group. Only this class waits on its direct children."""
 
     def __init__(self, children, label):
+        """Track each child by PID and retain the last stage for its status."""
         self.children = {child.pid: child for child in children}
         self.group = children[0].pid
         self.last = children[-1]
@@ -383,6 +390,12 @@ class _Job:
         self.modes = None
 
     def update(self, block=False):
+        """Collect process-group events and update each child's state.
+
+        When waiting, block only while at least one child can still run. Drain
+        pending events after a stop so the caller sees a consistent group state
+        before choosing whether to return the terminal.
+        """
         flags = os.WUNTRACED | os.WCONTINUED
         while self.children:
             waiting = block and len(self.stopped) < len(self.children)
@@ -400,6 +413,7 @@ class _Job:
 
     @property
     def state(self):
+        """Describe the pipeline as running, fully stopped or finished."""
         if not self.children:
             return f'Done ({self.last.returncode})'
         if len(self.stopped) == len(self.children):
@@ -407,6 +421,7 @@ class _Job:
         return 'Running'
 
     def send(self, sig):
+        """Signal the process group and clear stop records on continuation."""
         if not self.children:
             raise ValueError("Job already finished")
         os.killpg(self.group, sig)
@@ -452,26 +467,33 @@ class _Jobs:
     """Translate session-local job numbers to owned process groups."""
 
     def __init__(self, out, lend_display):
+        """Initialize the job table with callbacks for output and display
+        handoff.
+        """
         self._out = out
         self._lend_display = lend_display
         self.table = {}
         self.latest = 0
 
     def remember(self, job):
+        """Assign the next session job number and remember the pipeline."""
         self.latest += 1
         self.table[self.latest] = job
         return self.latest
 
     def refresh(self):
+        """Poll every known job without waiting for further events."""
         for job in self.table.values():
             job.update()
 
     def show(self):
+        """Display the current state and command label for each job."""
         self.refresh()
         for number, job in self.table.items():
             self._out(f'[{number}] {job.state} {job.group} {job.label}\n')
 
     def get(self, number):
+        """Validate the job number and refresh its state before use."""
         if type(number) is not int or number not in self.table:
             raise ValueError(f"Unknown job: {number}")
         job = self.table[number]
@@ -479,6 +501,11 @@ class _Jobs:
         return job
 
     def send(self, number, name):
+        """Resolve a signal name and deliver it to the selected job.
+
+        Resume stopped children after TERM so they can process it. A group that
+        exits between signals needs no further action.
+        """
         if os.name != 'posix':
             raise NotImplementedError("Job control requires POSIX")
         key = str(name).upper().removeprefix('SIG')
@@ -492,6 +519,11 @@ class _Jobs:
                 job.send(signal.SIGCONT)
 
     def wait(self, number, foreground=False):
+        """Wait for a job and remove it only after all children have exited.
+
+        Foreground waits lend the terminal to the process group. A stopped job
+        stays in the table so it can be resumed later.
+        """
         job = self.get(number)
         if foreground and job.children:
             fd = _terminal_fd()
@@ -504,6 +536,7 @@ class _Jobs:
         return self.result(job)
 
     def foreground(self, job, fd):
+        """Transfer terminal control and continue a job only if stopped."""
         with _foreground(job, fd):
             # A fast reader may have received SIGTTIN before the handoff.
             # Check after the handoff. Sending CONT to a running command
@@ -516,12 +549,14 @@ class _Jobs:
 
     @staticmethod
     def result(job):
+        """Return the stop status or the final stage's exit code."""
         if job.stopped:
             return 128 + next(iter(job.stopped.values()))
         return job.last.returncode
 
     @staticmethod
     def _finished_after_hangup(job):
+        """Allow a bounded delay for exit events after a hangup."""
         # On macOS, SIGCONT can fail with EPERM while the group exits.
         # Allow a bounded interval for waitpid to report every exit.
         for delay in (0, .001, .002, .004, .008, .016):
@@ -533,6 +568,11 @@ class _Jobs:
         return False
 
     def close(self):
+        """Hang up remaining jobs and wake stopped groups before shutdown.
+
+        On macOS a group can disappear during SIGCONT. Suppress a permission
+        failure only if every child is confirmed to have exited.
+        """
         # Wake stopped jobs so they can handle the hangup before exit.
         self.refresh()
         for job in self.table.values():
@@ -578,6 +618,12 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
 
     def __init__(self, *, args=None, startup=False, interactive=False,
                  strict=False, trace=False):
+        """Initialize job control and bind the shell vocabulary to one VM.
+
+        Keep routing disabled during core initialization. Load shell words
+        before personal overrides, then capture the complete startup baseline
+        for saving and dependency checks.
+        """
         self.strict = strict
         self.trace = trace
         self._worker = False
@@ -605,6 +651,7 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
         self._finish_startup()
 
     def _wait_word(self, foreground=False):
+        """Wait for the numbered job and push its status."""
         self.status = self.jobs.wait(self.pop(), foreground)
         self.push(self.status)
 
@@ -634,11 +681,13 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
             self._define(name, action, kind='builtin')
 
     def _original_cd(self):
+        """Check that CD still points to the original directory action."""
         word = self.words.get('cd')
         return word is not None and word.origin == 'shell' and word.name == 'cd'
 
     @staticmethod
     def _cd(path, *, expand=True):
+        """Change directories, update PWD and return the old path."""
         previous = os.getcwd()
         os.chdir(os.path.expanduser(path) if expand else path)
         os.environ['OLDPWD'] = previous
@@ -646,18 +695,22 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
         return previous
 
     def _pushd(self):
+        """Save the old directory after a successful directory change."""
         self._dirs.append(self._cd(self.pop()))
 
     def _popd(self):
+        """Return to the saved directory and remove it only on success."""
         if not self._dirs:
             raise IndexError("Directory stack empty")
         self._cd(self._dirs[-1])
         self._dirs.pop()  # Keep inaccessible paths available for a retry.
 
     def _glob(self):
+        """Push sorted matches after expanding a leading home directory."""
         self.push(sorted(glob.glob(os.path.expanduser(self.pop()))))
 
     def _history(self):
+        """Push a snapshot of the available readline history."""
         if readline is None:
             self.push([])
             return
@@ -665,6 +718,7 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
         self.push([readline.get_history_item(i) for i in range(1, count + 1)])
 
     def _prepare_terminal(self):
+        """Restore interrupt handling before preparing the terminal display."""
         # A launcher may ignore interrupts. Restore Ctrl+C for the shell
         # and the foreground programs it starts.
         if (os.name == 'posix'
@@ -673,6 +727,7 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
         super()._prepare_terminal()
 
     def _child_changed(self, *_):
+        """Refresh background jobs while the prompt is waiting for input."""
         # The foreground wait owns waitpid while a command is executing.
         if self._reading:
             self._reading = False
@@ -682,6 +737,7 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
                 self._reading = True
 
     def repl(self):
+        """Run the interactive shell and restore the previous child handler."""
         if os.name != 'posix':
             return super().repl()
         old = signal.signal(signal.SIGCHLD, self._child_changed)
@@ -691,6 +747,7 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
             signal.signal(signal.SIGCHLD, old)
 
     def _setup_readline(self):
+        """Configure history and editing for the readline backend."""
         super()._setup_readline()
         if readline is None:
             return
@@ -715,6 +772,7 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
         self._remember_line('')
 
     def _remember_line(self, line):
+        """Record interactive input according to the shell history policy."""
         if readline is None or not hasattr(self, '_history_limit'):
             return
         count = readline.get_current_history_length()
@@ -726,6 +784,14 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
             readline.remove_history_item(0)
 
     def _completion_options(self, text):
+        """Choose completions using the text before the cursor and the input
+        mode.
+
+        Delegate Python indentation to the interpreter. In command mode
+        distinguish executable names from arguments, redirections and job
+        numbers. Retain Forth candidates when either language can begin the
+        line.
+        """
         if readline is None or self.py_lines is not None:
             return super()._completion_options(text)
         before = readline.get_line_buffer()[:readline.get_begidx()]
@@ -777,6 +843,7 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
         return super()._completion_options(text)
 
     def _read_line_input(self):
+        """Record the input before adding an implicit command prefix."""
         self._child_changed()
         line = super()._read_line_input()
         self._remember_line(line)
@@ -785,6 +852,12 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
         return line
 
     def _implicit(self, line):
+        """Decide whether a top-level interactive line names a native command.
+
+        Give literals, syntax and dictionary words priority. Only the original
+        CD binding supports the path shorthand. For leading assignments, check
+        the program that follows them before choosing shell execution.
+        """
         fields = line.split(None, 1)
         if not fields:
             return False
@@ -818,6 +891,12 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
                 or bool(shutil.which(os.path.expanduser(name))))
 
     def feed_line(self, line):
+        """Route explicit shell prefixes only while the interpreter is idle.
+
+        Pass all lines of an open Python or Forth block to the base interpreter,
+        including strings that resemble commands. Resume shell routing after the
+        block closes.
+        """
         # Leave $?, $!, hex literals, definitions and Python blocks alone.
         if self._shell_ready and self._mode() == "INTERP":
             match = re.match(r'^[ \t]*(\$\$?)[ \t]+', line)
@@ -839,6 +918,7 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
             raise
 
     def _unknown(self, name):
+        """Build an unknown-command diagnostic with relevant suggestions."""
         names = set(self._all_word_names()).union(_BUILTINS, self.aliases)
         if os.sep not in name:
             names.update(item.strip() for item in _executables(''))
@@ -847,6 +927,7 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
         return f'Unknown word or command: {name}{hint}'
 
     def _route(self, kind, command):
+        """Report a routing decision when tracing is enabled."""
         if self.trace:
             self._err(f'[{kind}] {command}\n')
 
@@ -897,6 +978,11 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
                 str(Path(__file__).resolve().parent), command], env
 
     def _substitute(self, kind, text):
+        """Expand a Forth expression, shell parameter or command substitution.
+
+        Capture simple pipelines directly. Use a separate shell worker for
+        commands that can mutate session state or need compound syntax.
+        """
         if kind == '[':
             return self._forth_expression(text)
         if kind == '$':
@@ -923,6 +1009,7 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
         return result.stdout.decode('utf-8', errors='replace').rstrip('\n')
 
     def _can_capture(self, stages):
+        """Check whether a pipeline can be captured without a shell worker."""
         for words, redirects in stages:
             first = words[0][0]
             if (redirects or len(words[0]) != 1 or first in _BUILTINS
@@ -936,6 +1023,7 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
         return True
 
     def _capture_programs(self, stages):
+        """Capture a pipeline and restore the caller's status."""
         programs = [[arg for word in words
                      for arg in _expand_word(word, self._substitute)]
                     for words, _ in stages]
@@ -964,6 +1052,12 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
                 raise ValueError(f'Forth expression: {err}') from err
 
     def _execute_stages(self, stages, background):
+        """Expand stages and dispatch builtins or external programs.
+
+        Keep temporary environment assignments and redirects attached to their
+        original stage. Resolve the complete command before launching any child
+        process.
+        """
         commands, redirects, environments = [], [], []
         for words, files in stages:
             changes = {}
@@ -1014,6 +1108,7 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
         self._launch(commands, redirects, background, environments)
 
     def _launch(self, commands, redirects, background, environments=()):
+        """Start the pipeline and report any background job number."""
         # Keep the last status visible while expanding redirection paths.
         try:
             if any(environments):
@@ -1033,6 +1128,7 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
             self._out(f'[{result}] {self.jobs.table[result].group}\n')
 
     def _describe(self, name, args):
+        """Resolve names for TYPE or WHICH and report missing commands."""
         if not args:
             raise ValueError('expected a name')
         status = 0
@@ -1054,6 +1150,7 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
         return status
 
     def _exec(self, args, streams):
+        """Replace the process with a program, restoring streams on failure."""
         if not args:
             raise ValueError('expected a program')
         # A successful exec never returns. Restore descriptors on failure.
@@ -1076,6 +1173,7 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
             os.execvp(args[0], args)
 
     def _builtin(self, name, args):
+        """Run a builtin in the current shell and return its exit status."""
         if name in ('type', 'which'):
             return self._describe(name, args)
         if name == 'exit':
@@ -1130,6 +1228,7 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
         return 0
 
     def _alias(self, command, args):
+        """List, define or remove command aliases in the current session."""
         if command == 'unalias' and args == ['-a']:
             self.aliases.clear()
             return
@@ -1151,6 +1250,7 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
 
     @staticmethod
     def _environment(name, args):
+        """Validate all changes before updating the environment."""
         if not args:
             raise ValueError('expected a variable name')
         changes = []
@@ -1166,6 +1266,7 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
                 os.environ.pop(key, None)
 
     def _job_command(self, name, args):
+        """Resolve job numbers and process job control requests."""
         if name == 'wait' and not args:
             for number in list(self.jobs.table):
                 self.jobs.wait(number)
@@ -1187,6 +1288,7 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
         return 0
 
     def _shell(self, command, **options):
+        """Run a shell command with terminal handoff when available."""
         if not options and _terminal_fd() is not None:
             code = self._pipeline([['/bin/sh', '-c', str(command)]], False)
             return subprocess.CompletedProcess(command, code)
@@ -1223,6 +1325,13 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
 
     def _run_stages(self, stages, fd, background, output_target,
                     redirects=None, environments=None):
+        """Connect the pipeline, manage its group and collect its status.
+
+        Build pipes before applying redirects so each stage can override either
+        endpoint. Close parent copies promptly to allow EOF downstream.
+        Foreground jobs borrow the terminal, while background jobs retain their
+        group for later waits and signals.
+        """
         managed = background or fd is not None
         children = []
         stream = None
@@ -1312,6 +1421,7 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
         return self.status
 
     def _capture(self):
+        """Capture shell output with job control on a controlling terminal."""
         if _terminal_fd() is None:
             return super()._capture()
         self._pipeline([['/bin/sh', '-c', str(self.pop())]], True)
@@ -1336,6 +1446,12 @@ def _run_child(command):
 
 
 def main():
+    """Parse PFSH options and dispatch command mode or the shared CLI.
+
+    Command mode owns a single shell command and returns its process status.
+    File, expression and interactive invocations use the same argument handling
+    as PyForth.
+    """
     args = sys.argv[1:]
     options = {}
     while args and args[0] in ('--strict', '--trace'):

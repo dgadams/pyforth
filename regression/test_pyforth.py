@@ -34,8 +34,8 @@ class TestSaving(unittest.TestCase):
         output.__enter__()
         self.addCleanup(output.__exit__, None, None, None)
 
-    # Named code is inert until invoked, including through old bindings.
     def test_named_python(self):
+        """Named code is inert until invoked, including through old bindings."""
         from pfsh import Shell
         for vm in (Forth(), Shell()):
             vm.load_stream(io.StringIO('py:\ncalls = []\n;py'))
@@ -57,8 +57,8 @@ class TestSaving(unittest.TestCase):
             self.assertEqual(vm.py_env['calls'], [2, 3, 4, 5])
             self.assertNotIn('n', vm.py_env)
 
-    # Incomplete or invalid replacements must leave the old token intact.
     def test_python_recovery(self):
+        """Incomplete or invalid replacements must leave the old token intact."""
         vm = self.vm
         vm.feed_line(': good 1 ; checkpoint')
         for bad in ('py: good\n?', 'py: good\n?\n;py', 'py: good extra',
@@ -73,8 +73,8 @@ class TestSaving(unittest.TestCase):
             vm.feed_line('bad')
         vm.feed_line('good')
 
-    # A failed final member cannot publish an earlier valid definition.
     def test_python_scope(self):
+        """A failed final member cannot publish an earlier valid definition."""
         vm = self.vm
         vm.feed_line(': first-good 1 ;')
         for body, name in [('def f(): return multiplier', 'multiplier'),
@@ -91,8 +91,8 @@ class TestSaving(unittest.TestCase):
             self.assertEqual(pending, vm._changed_names())
             self.assertFalse(self.path.exists())
 
-    # Check exact types because bool and int compare equal in Python.
     def test_literal_declarations(self):
+        """Check exact types because bool and int compare equal in Python."""
         pairs = [('2', 2), ('-7', -7), ('$ff', 255), ('0', 0),
                  ('3.14159', 3.14159), ('-0.0', -0.0), ('true', True),
                  ('false', False), ('none', None), ('"Hi λ\\"!"', 'Hi λ"!')]
@@ -110,8 +110,8 @@ class TestSaving(unittest.TestCase):
             self.assertIs(type(value), type(expected))
             self.assertEqual(repr(value), repr(expected))
 
-    # Lookalikes from generated input or dictionary calls lack provenance.
     def test_computed_constants(self):
+        """Lookalikes from generated input or dictionary calls lack provenance."""
         for source in ['42 dup constant k', '42\nconstant k', 'inf constant k',
                        ': maker constant ; 2 maker k', 'true if 2 constant k then',
                        '"2 constant k" evaluate', ': 7 7 ; 7 constant k',
@@ -122,8 +122,8 @@ class TestSaving(unittest.TestCase):
         self.vm.feed_line('16 base ! $10 constant ok save-word ok')
         self.assertEqual(self.vm.vars['base'], 16)
 
-    # Fixture generated with the interpreter at annotated tag v2.6.1.
     def test_extend_legacy(self):
+        """Fixture generated with the interpreter at annotated tag v2.6.1."""
         original = (ROOT / 'regression/fixtures/2.6.1.fs').read_bytes()
         self.path.write_bytes(original)
         vm = self.vm
@@ -142,8 +142,8 @@ class TestSaving(unittest.TestCase):
         fresh.feed_line('result')
         self.assertEqual(fresh.stack, [17, [0.0, 2.0]])
 
-    # Old callers must keep the original version after replaying the file.
     def test_mixed_rebinding(self):
+        """Old callers must keep the original version after replaying the file."""
         for declaration in ('{} constant item', 'py: item\npush({})\n;py'):
             with tempfile.TemporaryDirectory() as folder:
                 path = Path(folder) / 'mixed words.fs'
@@ -163,8 +163,8 @@ class TestSaving(unittest.TestCase):
                 fresh.feed_line('old newer')
                 self.assertEqual(fresh.stack, [1, 2])
 
-    # A Python string can contain both Forth and record-looking text.
     def test_python_index(self):
+        """A Python string can contain both Forth and record-looking text."""
         from pfsh import Shell
         vm = Shell()
         block = ('py: occupied\ns = """\n$ echo hello\n: fake ;\n'
@@ -185,8 +185,8 @@ class TestSaving(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'conflict'):
                 self.vm.feed_line('save-words')
 
-    # Check interrupted input, failed REQUIRE and retry with a corrected file.
     def test_python_input_recovery(self):
+        """Check interrupted input, failed REQUIRE and retry with a corrected file."""
         vm = self.vm
         vm.feed_line(': stable 9 ; checkpoint')
         token = vm.lookup('stable')
@@ -212,8 +212,8 @@ class TestSaving(unittest.TestCase):
         vm.feed_line('1 2 +')
         self.assertEqual(vm.pop(), 3)
 
-    # Check shell routing resumes and aliases keep their own display names.
     def test_python_shell_and_aliases(self):
+        """Check shell routing resumes and aliases keep their own display names."""
         from pfsh import Shell
         vm = Shell()
         vm.feed_line('py: route-demo')
@@ -229,8 +229,8 @@ class TestSaving(unittest.TestCase):
             vm.feed_line('see detached')
         self.assertIn('py: detached\npush(1)\n;py', out.getvalue())
 
-    # Even a recomputed digest cannot turn a batch into a single declaration.
     def test_record_boundaries(self):
+        """Even a recomputed digest cannot turn a batch into a single declaration."""
         for source in [': a ; : b ;', ': a 1', '2 constant a 3 constant b',
                        'py: a\npass\n;py\npy: b\npass\n;py', 'py: a\npass']:
             word = pyforth.Word('a', None)
@@ -239,6 +239,143 @@ class TestSaving(unittest.TestCase):
             record = pyforth.Library._record(word, word.fingerprint(), hashlib.sha256())
             with self.assertRaisesRegex(ValueError, 'conflict'):
                 pyforth.Library._index(record.encode())
+
+    def test_save_recursive_helper(self):
+        """Distinguish recursion in the body from early reads in defaults."""
+        vm = self.vm
+        vm.load_stream(io.StringIO(
+            'py: factorial\n'
+            'def product(n):\n'
+            '    return n * product(n-1) if n else 1\n'
+            'vm.stack.append(product(pop()))\n;py'))
+        vm.feed_line('save-words')
+        fresh = Forth()
+        fresh.load_file(self.path)
+        fresh.feed_line('5 factorial')
+        self.assertEqual(fresh.stack, [120])
+        vm.load_stream(io.StringIO(
+            'py: early\ndef f(n=f): return n\npush(f())\n;py'))
+        with self.assertRaisesRegex(ValueError, 'early.*f at line 2'):
+            vm.feed_line('save-words')
+
+    def test_indirect_python_dependencies(self):
+        """Reject indirect VM calls and replaced builtin namespaces."""
+        for body, name in [('alias = vm\nalias.load_file("x")', 'load_file'),
+                           ('alias = vm\nalias._eval("x")', '_eval'),
+                           ('from builtins import eval as run', 'eval'),
+                           ('push(len([]))', 'len')]:
+            vm = self.vm
+            vm.load_stream(io.StringIO('py: indirect\n' + body + '\n;py'))
+            if name == 'len':
+                vm.py_env['__builtins__'] = {'len': lambda _: 42}
+            with self.assertRaisesRegex(ValueError, 'indirect.*' + name):
+                vm.feed_line('save-words')
+            self.assertFalse(self.path.exists())
+
+    def test_record_parsed_operands(self):
+        """A parsed delimiter or a locals comment cannot end a record."""
+        self.vm.feed_line(': show-end help ; ; : show-start help : ;')
+        self.vm.feed_line(': local {: n -- ; :} n ; save-words')
+        original = self.path.read_bytes()
+        fresh = Forth()
+        fresh.load_file(self.path)
+        fresh.feed_line(f'"{self.path.as_posix()}" to save-file save-words')
+        self.assertEqual(self.path.read_bytes(), original)
+        fresh.feed_line('42 local')
+        self.assertEqual(fresh.pop(), 42)
+
+    def test_reject_inline_python_syntax(self):
+        """Keep PY: and ;PY out of bodies except as parsed operands."""
+        for source in [': bad py: inner ;', ': bad ;py ;',
+                       'false if py: inner then']:
+            with self.assertRaisesRegex(RuntimeError, 'PY:|;PY'):
+                self.vm.load_stream(io.StringIO(source))
+            self.assertEqual(self.vm._changed_names(), [])
+        self.vm.feed_line(': inspect help py: ; inspect')
+
+    def test_mixed_interrupted_publication(self):
+        """Retry both sides of publication without duplicating the batch."""
+        vm = self.vm
+        vm.feed_line(': original 5 ; save-words')
+        original = self.path.read_bytes()
+        vm.load_stream(io.StringIO('py: times\npush(pop()*pop())\n;py\n'
+                                   '2 constant k : answer original k times ;'))
+        names = ['times', 'k', 'answer']
+        with unittest.mock.patch('os.replace', side_effect=KeyboardInterrupt):
+            with self.assertRaises(KeyboardInterrupt):
+                vm.feed_line('save-words')
+        self.assertEqual(vm._changed_names(), names)
+        self.assertEqual(self.path.read_bytes(), original)
+        self._interrupt_save(vm)
+        published = self.path.read_bytes()
+        self.assertTrue(published.startswith(original))
+        self.assertEqual(vm._changed_names(), names)
+        edited = published + b': external 0 ;\n'
+        self.path.write_bytes(edited)
+        with self.assertRaisesRegex(ValueError, 'changed on disk'):
+            vm.feed_line('save-words')
+        self.assertEqual(self.path.read_bytes(), edited)
+        self.assertEqual(vm._changed_names(), names)
+        self.path.write_bytes(published)
+        vm.feed_line('save-words')
+        self.assertEqual(self.path.read_bytes(), published)
+        self.assertEqual(vm._changed_names(), [])
+        fresh = Forth()
+        fresh.load_file(self.path)
+        fresh.feed_line('answer')
+        self.assertEqual(fresh.stack, [10])
+
+    def test_python_source_locations(self):
+        """Keep the header and deepest failing helper line in diagnostics."""
+        vm = self.vm
+        with self.assertRaisesRegex(SyntaxError, 'demo.fs:2:.*py: missing'):
+            vm.load_stream(io.StringIO('\npy: missing\npass'), 'demo.fs')
+        self.assertEqual(vm._mode(), 'INTERP')
+        source = 'py: bad\ndef fail():\n    return 1/0\nfail()\n;py\nbad'
+        with self.assertRaisesRegex(RuntimeError, r'demo.fs \(py: bad\):3'):
+            vm.load_stream(io.StringIO(source), 'demo.fs')
+        stream = unittest.mock.Mock()
+        stream.readline.side_effect = ['py: interrupted\n', OSError('read')]
+        with self.assertRaises(OSError):
+            vm.load_stream(stream)
+        vm.feed_line('3 4 +')
+        self.assertEqual(vm.stack, [7])
+        self.assertEqual(vm._changed_names(), ['bad'])
+
+    def test_interactive_python_cancel(self):
+        """A cancelled replacement cannot consume the next prompt's input."""
+        vm = self.vm
+        vm.feed_line(': stable 7 ; checkpoint')
+        lines = ['py: stable', 'push(8)', KeyboardInterrupt, 'stable',
+                 'py: stable', 'push(9)', EOFError]
+        with contextlib.ExitStack() as ctx:
+            for method in ('_setup_readline', '_make_room_for_prompt',
+                           '_draw_status'):
+                ctx.enter_context(unittest.mock.patch.object(vm, method))
+            ctx.enter_context(unittest.mock.patch('signal.signal'))
+            ctx.enter_context(unittest.mock.patch.object(
+                vm, '_read_line_input', side_effect=lines))
+            vm.repl()
+        self.assertEqual(vm.stack, [7])
+        self.assertEqual(vm._mode(), 'INTERP')
+        self.assertEqual(vm._changed_names(), [])
+
+    def test_damaged_mixed_records(self):
+        """Truncation, edits and reorderings must leave the bytes alone."""
+        self.vm.load_stream(io.StringIO(
+            'py: square\npush(pop()**2)\n;py\n3 constant k save-words'))
+        data = self.path.read_bytes()
+        rows = data.splitlines(keepends=True)
+        for damaged in (data + b'\\ pyforth-save', data[:-4],
+                        data.replace(b'**2', b'**3'),
+                        b''.join(rows[4:] + rows[:4])):
+            self.path.write_bytes(damaged)
+            vm = Forth()
+            vm.feed_line(f'"{self.path.as_posix()}" to save-file 4 constant n')
+            with self.assertRaisesRegex(ValueError, 'conflict'):
+                vm.feed_line('save-words')
+            self.assertEqual(vm._changed_names(), ['n'])
+            self.assertEqual(self.path.read_bytes(), damaged)
 
     def test_cancelled_and_failed_definitions_discard_tracking(self):
         for source, error in [(': unfinished missing', SyntaxError),
@@ -2479,16 +2616,16 @@ class TestReference(unittest.TestCase):
                 fresh.feed_line('"./mywords.fs" require 3 fourth 3 cube')
                 self.assertEqual(fresh.stack, [81, 27])
 
-    # Run the printed lines through actual CLI processes in both directions.
     def test_mixed_walkthrough(self):
+        """Run the printed lines through actual CLI processes in both directions."""
         pages = json.loads((CONTENT / 'guides.json').read_text(encoding='utf-8'))
         lesson = next(p for p in pages if p.get('walkthrough') == 'mixed')
         create, extend, check = [s['code'] for s in lesson['sections']]
         for writer, reader in [('pyforth', 'pfsh'), ('pfsh', 'pyforth')]:
             for single in (False, True):
                 with tempfile.TemporaryDirectory(prefix='mixed words ') as home:
-                    # Each invocation must start without personal libraries.
                     def run(program, lines):
+                        """Each invocation must start without personal libraries."""
                         result = subprocess.run(
                             [sys.executable, str(ROOT / (program + '.py')), '-r'],
                             input='\n'.join(lines) + '\n', cwd=home, text=True,
