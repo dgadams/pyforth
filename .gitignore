@@ -15,8 +15,9 @@ regression/pyforth-examples.html
 regression/pyforth-examples.pdf
 pyforth-example.tmp
 
-# Local maintenance handoff
-/docs/next-steps.md
+# Local maintenance handoffs and author reviews
+/docs/next-steps*.md
+/docs/author-review*.md
 
 # Local exports and portable builds
 /pyforth_sources.txt

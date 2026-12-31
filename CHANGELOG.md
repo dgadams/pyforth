@@ -120,7 +120,7 @@
 - Add `type`, `which`, `source`, `umask`, `exec` and `exit` as session commands.
   **Breaking behavior** applies to `$ exec` and `$ exit`. Use `$$` to isolate them.
 - Add `--strict`, `--trace` and spelling suggestions. See the
-  [migration guide](docs/migration.md) and [maintenance handoff](docs/next-steps.md).
+  [migration guide](docs/migration.md).
 
 ## 2.0.0
 
