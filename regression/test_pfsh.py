@@ -262,10 +262,12 @@ class TestShellMode(unittest.TestCase):
         finally:
             os.close(slave)
 
-        def receive(marker=b'pfsh> '):
+        def receive(marker=b'pfsh> ', *, after=None):
             buf = b''
             deadline = time.monotonic() + 6
-            while marker not in buf:
+            # libedit can redraw the prompt while completing or recalling
+            # input. Wait for the prompt following the command's output.
+            while marker not in (buf.partition(after)[2] if after else buf):
                 remaining = max(0, deadline - time.monotonic())
                 self.assertTrue(select.select([master], [], [], remaining)[0],
                                 buf[-500:])
@@ -280,9 +282,9 @@ class TestShellMode(unittest.TestCase):
                 os.write(master, b': completion-demo 817 ;\n')
                 receive()
                 os.write(master, b'completion-dem\t . cr\n')
-                self.assertIn(b'817 \r\n', receive())
+                receive(after=b'817 \r\n')
                 os.write(master, b'\x1b[A\n')
-                self.assertIn(b'817 \r\n', receive())
+                receive(after=b'817 \r\n')
             # Simulate an editor resetting margins and resizing the display.
             (self.home / 'editor.py').write_text(
                 'import fcntl, struct, termios\n'
@@ -424,6 +426,140 @@ class TestShellMode(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()) as out:
             shell.feed_line(': cd 17 ; help cd')
         self.assertEqual(out.getvalue(), ': cd 17 ;\n')
+
+    def test_shell_help_survives_personal_redefinition(self):
+        config = self.home / '.config' / 'pyforth'
+        config.mkdir(parents=True)
+        (config / 'shell.fs').write_text(
+            'synonym old-cd cd : cd 17 ; : pwd 42 ;\n', encoding='utf-8')
+        result = self.pfsh(source='help old-cd help cd help pwd\n')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.splitlines(), [
+            'cd: ' + pfsh.SHELL_DOCS['cd'], ': cd 17 ;', ': pwd 42 ;'])
+
+    def test_command_session_errors_and_status(self):
+        self.assertEqual(pfsh._exit_status(-15), 143)
+        self.assertEqual(pfsh._exit_status(7), 7)
+        config = self.home / '.config' / 'pyforth'
+        config.mkdir(parents=True)
+        (config / 'pyforth.fs').write_text('unknown-startup-word\n', encoding='utf-8')
+        for result, prefix in ((self.cli('--no-repl'), 'Error: '),
+                               (self.pfsh('-c', 'echo unused'), 'pfsh: ')):
+            self.assertEqual(result.returncode, 1)
+            self.assertTrue(result.stderr.startswith(prefix), result.stderr)
+            self.assertIn('unknown-startup-word', result.stderr)
+            self.assertEqual(result.stdout, '')
+
+    def test_lend_display_restores_resized_terminal_on_error(self):
+        vm = Forth()
+        vm.status_enabled = True
+        vm._bar_row = 24
+        with unittest.mock.patch.object(sys, 'stdout') as output, \
+                unittest.mock.patch.object(pyforth, 'term_rows_cols',
+                                           side_effect=[(24, 80), (32, 80)]):
+            output.isatty.return_value = True
+            with vm.lend_display(False):
+                self.assertEqual(vm._bar_row, 24)
+            output.write.assert_not_called()
+            with self.assertRaises(KeyboardInterrupt):
+                with vm.lend_display():
+                    self.assertIsNone(vm._bar_row)
+                    raise KeyboardInterrupt
+            self.assertEqual(vm._bar_row, 32)
+            self.assertIn('\033[1;31r', output.write.call_args.args[0])
+
+    def test_expression_cleanup_and_recovery(self):
+        vm = Shell()
+        vm.feed_line(': twice dup + ; 7 8 >r')
+        vm.new_name = 'outer'
+        saved = vm.stack, vm.rstack, vm.loops, vm.locals
+        for source in ('drop', '1 >r 2', ': incomplete [ 42'):
+            with self.subTest(source=source):
+                with self.assertRaisesRegex(ValueError, 'Forth expression:'):
+                    vm._forth_expression(source)
+                self.assertEqual(vm._forth_expression('21 twice'), '42')
+                for original, current in zip(saved, (vm.stack, vm.rstack,
+                                                      vm.loops, vm.locals)):
+                    self.assertIs(original, current)
+                self.assertEqual((vm.stack, vm.rstack, vm.new_name), ([7], [8], 'outer'))
+        vm.feed_line('r> +')
+        self.assertEqual(vm.stack, [15])
+
+    def test_shell_instances_keep_separate_bindings(self):
+        first, second = Shell(), Shell()
+        self.assertIsNot(first.lookup('cd'), second.lookup('cd'))
+        first.feed_line(': cd 17 ;')
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            second.feed_line('help cd')
+        self.assertEqual(out.getvalue(), 'cd: ' + pfsh.SHELL_DOCS['cd'] + '\n')
+        with self.assertRaisesRegex(NameError, 'Unknown category: shell'):
+            Forth().feed_line('words-in shell')
+
+    def test_word_metadata_and_categories_are_local(self):
+        first, second = Shell(), Shell()
+        for name in ('prompt', 'save-file', 'dup'):
+            word = first.lookup(name)
+            self.assertIsInstance(word, pyforth.Word)
+            self.assertEqual(word.origin, 'core')
+            self.assertEqual(word.doc, pyforth.CORE_VOCABULARY[name].doc)
+        for name, doc in pfsh.SHELL_DOCS.items():
+            word = first.lookup(name)
+            self.assertEqual((word.origin, word.doc), ('shell', doc))
+
+        first.lookup('dup').doc = 'Local help'
+        first.word_groups['output'] = ('dup',)
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            first.feed_line('help dup words-in output')
+        self.assertEqual(out.getvalue(), 'dup: Local help\ndup\n')
+        core = Forth()
+        for vm in (second, core):
+            self.assertEqual(vm.lookup('dup').doc, pyforth.DOCS['dup'])
+            self.assertNotIn('dup', vm.word_groups['output'])
+        self.assertNotIn('shell', core.word_groups)
+
+    def test_extension_program_name(self):
+        class Example(Forth):
+            program = 'example'
+
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            pyforth.main(Example, arguments=['--version'])
+            pyforth.main(Example, arguments=['--help'])
+        self.assertTrue(out.getvalue().startswith(
+            f'example {pyforth.VERSION}\nUsage: example.py '))
+
+    def test_launcher_help_and_version(self):
+        for program in (pyforth.__file__, pfsh.__file__):
+            with self.subTest(program=program):
+                version = self.cli('--version', program=program)
+                self.assertEqual(version.returncode, 0, version.stderr)
+                self.assertEqual(version.stdout.strip(),
+                                 f'{Path(program).stem} {pyforth.VERSION}')
+                help_text = self.cli('--help', program=program)
+                self.assertEqual(help_text.returncode, 0, help_text.stderr)
+                self.assertTrue(help_text.stdout.startswith(
+                    f'Usage: {Path(program).name} '))
+                self.assertEqual('shell.fs' in help_text.stdout,
+                                 program == pfsh.__file__)
+
+    def test_adjacent_shell_library_protection(self):
+        for name in ('pyforth.py', 'pfsh.py', 'pyforth.fs', 'stdlib.fs', 'shell.fs'):
+            shutil.copyfile(ROOT / name, self.home / name)
+        library = self.home / 'shell.fs'
+        original = library.read_bytes()
+        # Run the protected case first so both start with the original file.
+        for name in ('pfsh.py', 'pyforth.py'):
+            with self.subTest(program=name):
+                result = self.cli(program=self.home / name, source=(
+                    '"./shell.fs" to save-file checkpoint\n'
+                    ': sample 1 ; save-words\n'))
+                data = library.read_bytes()
+                if name == 'pfsh.py':
+                    self.assertIn('Cannot save to startup configuration', result.stderr)
+                    self.assertEqual(data, original)
+                else:
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertTrue(data.startswith(original))
+                    self.assertIn(b': sample 1 ;', data[len(original):])
 
     def test_standalone_interpreter(self):
         path = self.home / 'pyforth.py'
@@ -822,7 +958,11 @@ $? . cr
         for line in ('pwd', 'cd', '42 .', '$FF .', '"ls" type', 'dup',
                      '1.25 .', 'no-such-command-a813', ': foo', 'py:'):
             self.assertFalse(f._implicit(line), line)
+        f.feed_line('synonym old-cd cd')
+        self.assertFalse(f._implicit('old-cd /tmp'))
         f.feed_line(': ls 41 ; : cd 12 ;')
+        self.assertEqual(f.lookup('old-cd').origin, 'shell')
+        self.assertEqual(f.lookup('cd').origin, 'user')
         self.assertFalse(f._implicit('ls -l'))
         self.assertFalse(f._implicit('cd /tmp'))
         with unittest.mock.patch('builtins.input', return_value='echo hi'):
@@ -934,6 +1074,9 @@ $ cat <input
             path = str(self.home / 'demo')
             self.assertEqual(len(options('cd ', path)), 1)
             self.assertEqual(len(options('demo-tool > ', path)), 3)
+            self.assertIn('$DEMO_ENV', options('cd ', '$DEMO_'))
+            f.feed_line(': cd 17 ;')
+            self.assertNotIn('$DEMO_ENV', options('cd ', '$DEMO_'))
 
     @unittest.skipIf(pyforth.readline is None, 'requires readline')
     def test_history_limits_and_clear(self):

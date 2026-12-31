@@ -21,7 +21,7 @@ import subprocess
 import sys
 import tempfile
 
-from pyforth import Forth, main as run_cli, readline, termios, term_rows_cols
+from pyforth import Forth, cli_session, main as run_cli, readline, termios
 
 
 # The same descriptions drive HELP, the printed glossary and its index.
@@ -502,7 +502,7 @@ class _Jobs:
         job = self.get(number)
         if foreground and job.children:
             fd = _terminal_fd()
-            with self.vm._lend_display(fd):
+            with self.vm.lend_display(fd is not None):
                 self.foreground(job, fd)
         else:
             job.update(block=True)
@@ -541,9 +541,15 @@ class _Jobs:
 class Shell(Forth):
     """PyForth with optional shell words and terminal job control."""
 
+    program = 'pfsh'
+    protected_libraries = Forth.protected_libraries + (
+        Path(__file__).resolve().with_name('shell.fs'),)
     default_prompt = ("{green}{user}@{host}{reset} {cyan}{shortcwd}{reset} "
                       "{yellow}[{depth}]{reset} {failure}{bright-white}pfsh> {reset}")
-    cli_notes = f"""pfsh.py [--strict] [--trace] -c COMMAND
+    cli_notes = f"""PFSH additionally loads shell.fs beside pfsh.py (required)
+and ~/.config/pyforth/shell.fs (optional).
+
+{program}.py [--strict] [--trace] -c COMMAND
   -c COMMAND  Run a command with stdin available and exit with its status
   --strict    Reject automatic /bin/sh fallback (explicit $$ still works)
   --trace     Show command routing on stderr
@@ -562,7 +568,7 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
         self.trace = trace
         self._worker = False
         self._capturing = False
-        self._shell_words = {}
+        self._shell_ready = False
         self.jobs = _Jobs(self)
         self._dirs = []
         self.aliases = {}
@@ -570,7 +576,12 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
         self._install_words()
         library = Path(__file__).resolve().with_name('shell.fs')
         self.load_file(library)
-        self._shell_words = {name: self.words[name] for name in SHELL_DOCS}
+        for name, doc in SHELL_DOCS.items():
+            word = self.words[name]
+            word.doc = doc
+            word.origin = 'shell'
+        self.word_groups['shell'] = tuple(sorted(SHELL_DOCS))
+        self._shell_ready = True
         if startup:
             if os.name == 'posix':
                 atexit.register(self.jobs.close)
@@ -604,18 +615,9 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
         for name, action in actions.items():
             self._define(name, action, kind='builtin')
 
-    def _words_in(self, category):
-        if category == 'shell':
-            self._print_columns(sorted(SHELL_DOCS))
-        else:
-            super()._words_in(category)
-
-    def _show_help(self, name):
-        word = self.words.get(name)
-        if word and self._shell_words.get(word.name) is word:
-            self._out(f"{word.name}: {SHELL_DOCS[word.name]}\n")
-        else:
-            super()._show_help(name)
+    def _original_cd(self):
+        word = self.words.get('cd')
+        return word is not None and word.origin == 'shell' and word.name == 'cd'
 
     @staticmethod
     def _cd(path, *, expand=True):
@@ -705,8 +707,7 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
         explicit = top and line.startswith(('$ ', '$\t', '$$ ', '$$\t'))
         native = top and os.name == 'posix' and not line.startswith('$$')
         shell = explicit or (native and (
-            self._implicit(line) or (line.startswith('cd ')
-                                     and self.words['cd'] is self._shell_words['cd'])))
+            self._implicit(line) or (line.startswith('cd ') and self._original_cd())))
         prefix = re.sub(r'^\$\$?\s+', '', line) if explicit else line
         quoted = re.search(r"""(?:^|\s)(["'])([^"']*)$""", before)
         if quoted:
@@ -769,7 +770,7 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
             # Bare cd still consumes a Forth path. Only the original cd
             # with a path argument has command shorthand.
             return (first == 'cd' and len(fields) == 2
-                    and self.words.get(first) is self._shell_words.get(first)
+                    and self._original_cd()
                     and not self._word_defined(fields[1].split()[0]))
         try:
             self.parse_literal(first)
@@ -791,7 +792,7 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
 
     def feed_line(self, line):
         # Leave $?, $!, hex literals, definitions and Python blocks alone.
-        if self._shell_words and self._mode() == "INTERP":
+        if self._shell_ready and self._mode() == "INTERP":
             match = re.match(r'^[ \t]*(\$\$?)[ \t]+', line)
             if match:
                 command = line[match.end():].rstrip('\r\n')
@@ -926,18 +927,14 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
 
     def _forth_expression(self, source):
         """Use the live dictionary, with private data and return stacks."""
-        saved = self.stack, self.rstack, self.loops, self.locals, self.new_name
-        self.stack, self.rstack, self.loops, self.locals = [], [], [], {}
-        try:
-            self.run_tokens(self.tokenize(source))
-            if self._mode() != "INTERP" or len(self.stack) != 1 or self.rstack:
-                raise ValueError('expected one result and a balanced return stack')
-            return str(self.pop())
-        except Exception as err:
-            raise ValueError(f'Forth expression: {err}') from err
-        finally:
-            self._cancel_input()
-            self.stack, self.rstack, self.loops, self.locals, self.new_name = saved
+        with self.private_stacks():
+            try:
+                self.run_tokens(self.tokenize(source))
+                if self._mode() != "INTERP" or len(self.stack) != 1 or self.rstack:
+                    raise ValueError('expected one result and a balanced return stack')
+                return str(self.pop())
+            except Exception as err:
+                raise ValueError(f'Forth expression: {err}') from err
 
     def _execute_stages(self, stages, background):
         commands, redirects, environments = [], [], []
@@ -1168,25 +1165,6 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
             return subprocess.CompletedProcess(command, code)
         return super()._shell(command, **options)
 
-    @contextlib.contextmanager
-    def _lend_display(self, fd):
-        """Give foreground programs all rows, then restore the scroll region."""
-        if fd is None or self._bar_row is None or not sys.stdout.isatty():
-            yield
-            return
-        self._clear_status()
-        try:
-            yield
-        finally:
-            rows, _ = term_rows_cols()
-            if self.status_enabled and rows > 1:
-                # Editors can reset margins or resize the terminal. Index down
-                # and move back up to scroll only if on the last row. Save
-                # the resulting cursor because setting margins homes it.
-                sys.stdout.write(f"\033D\033[A\0337\033[1;{rows - 1}r\0338")
-                sys.stdout.flush()
-                self._bar_row = rows
-
     def _pipeline(self, stages, capture, background=False, redirects=None,
                   environments=None):
         """Run argv lists concurrently and return the final stage's status."""
@@ -1212,7 +1190,7 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
                 return code
         target = subprocess.PIPE if capture else None
         # Release the row before spawning, even for fast terminal writers.
-        with self._lend_display(None if background else fd):
+        with self.lend_display(not background and fd is not None):
             return self._run_stages(stages, fd, background, target, redirects,
                                     environments)
 
@@ -1312,6 +1290,11 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
         self.push(self.pop().rstrip('\n'))
 
 
+def _exit_status(status):
+    """Convert a negative subprocess signal number to a shell exit status."""
+    return status if status >= 0 else 128 - status
+
+
 def _run_child(command):
     """Internal entry point. Do not rerun the user's initialization files."""
     state = json.loads(os.environ.pop('_PFSH_CHILD'))
@@ -1321,7 +1304,7 @@ def _run_child(command):
     shell.status = state['status']
     shell.jobs.latest = state['latest']
     shell._command(command)
-    sys.exit(shell.status if shell.status >= 0 else 128 - shell.status)
+    sys.exit(_exit_status(shell.status))
 
 
 def main():
@@ -1335,8 +1318,8 @@ def main():
         return run_cli(Shell, arguments=args, **options)
     if len(args) != 2:
         sys.exit('Usage: pfsh.py [--strict] [--trace] -c COMMAND')
-    try:
-        shell = Shell(startup=True, args=[sys.argv[0]], **options)
+    with cli_session(Shell, [sys.argv[0]], error_prefix=Shell.program,
+                     quiet_pipe=False, **options) as shell:
         if os.name == 'posix':
             if re.match(r'^[ \t]*\$\$?[ \t]+', args[1]):
                 shell.feed_line(args[1])
@@ -1345,11 +1328,7 @@ def main():
         else:
             shell._route('shell', args[1])
             shell._shell(args[1])
-        sys.exit(shell.status if shell.status >= 0 else 128 - shell.status)
-    except KeyboardInterrupt:
-        sys.exit(130)
-    except Exception as err:
-        sys.exit(f'pfsh: {err}')
+        sys.exit(_exit_status(shell.status))
 
 
 if __name__ == '__main__':

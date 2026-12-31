@@ -1,5 +1,27 @@
 # Changelog
 
+## 2.5.0
+
+- PyForth now provides word documentation and categories for extensions.
+  PFSH uses this interface for both Python and Forth definitions. See the
+  [extension guide](docs/extensions.md).
+- Extensions can use `private_stacks()` to evaluate expressions and
+  `lend_display()` to release the status row for foreground programs.
+  Override `prompt_template()` to customize the prompt.
+- Execution tokens now have the Python class name `Word`. For example,
+  `' dup typeof` prints `Word` instead of `_Word`.
+- Python code that reads the built-in table must migrate from `WORD_INFO`
+  to `CORE_VOCABULARY` and its immutable `WordSpec` entries. See the
+  [migration notes](docs/migration.md). The saved library format is unchanged.
+- The terminal regression test now waits for command output before accepting
+  a redrawn prompt during libedit completion and history recall.
+- Plain PyForth help now lists only its own startup files. PFSH help
+  still lists both sets of startup files.
+- Plain PyForth can now append definitions to an explicitly selected
+  adjacent `shell.fs` unless another save restriction applies. PFSH still
+  protects that file. Both programs protect the configuration directory
+  and libraries loaded at startup.
+
 ## 2.4.0
 
 - Build a portable folder and ZIP with `tools/make_portable.py`. The

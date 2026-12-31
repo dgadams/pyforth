@@ -1628,10 +1628,11 @@ class TestRegressions(unittest.TestCase):
         self.assertEqual(self.f.loops, [])
 
     def test_registry_matches_interpreter(self):
-        self.assertEqual(set(pyforth.WORD_INFO), set(self.f._all_word_names()))
+        vocabulary = pyforth.CORE_VOCABULARY
+        self.assertEqual(set(vocabulary), set(self.f._all_word_names()))
         self.assertEqual(set(self.f.words),
-                         {name for name, (_, _, factory) in pyforth.WORD_INFO.items()
-                          if factory is not None})
+                         {name for name, spec in vocabulary.items()
+                          if spec.bind is not None})
 
     def test_default_file_and_clock_words(self):
         self.f.load_file(os.path.join(os.path.dirname(pyforth.__file__), 'pyforth.fs'))
@@ -1765,6 +1766,11 @@ class TestDictionaryAndStorage(unittest.TestCase):
         self.assertEqual(self.f.stack, [8, 12])
         self.assertEqual(self.f.vars['other'], 8)
 
+    def test_execution_token_type_name(self):
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            self.f.feed_line("' dup typeof : twice dup + ; ' twice typeof")
+        self.assertEqual(out.getvalue().split(), ['Word', 'Word'])
+
     def test_alias_help_tracks_the_bound_definition(self):
         self.f.load_file(ROOT / 'pyforth.fs')
         out = io.StringIO()
@@ -1864,15 +1870,19 @@ class TestReference(unittest.TestCase):
         # Check the source dictionary before Python overwrites repeated keys.
         registry = next(n.value for n in ast.parse(source).body
                         if isinstance(n, ast.Assign)
-                        and getattr(n.targets[0], 'id', '') == 'WORD_INFO')
+                        and getattr(n.targets[0], 'id', '') == 'CORE_VOCABULARY')
         names, factories = set(), {}
         for key, entry in zip(registry.keys, registry.values):
             name = key.value
             self.assertNotIn(name, names)
             names.add(name)
-            if pyforth.WORD_INFO[name][2] is None:
+            self.assertIsInstance(entry, ast.Call)
+            self.assertEqual(entry.func.id, 'WordSpec')
+            self.assertEqual(len(entry.args), 1, name)
+            fields = {kw.arg: kw.value for kw in entry.keywords}
+            if 'bind' not in fields:
                 continue  # Parser syntax has no implementation factory.
-            factory = ast.dump(entry.elts[-1])
+            factory = ast.dump(fields['bind'])
             other = factories.setdefault(factory, name)
             self.assertEqual(name, other, f'Use an alias for {other}')
 

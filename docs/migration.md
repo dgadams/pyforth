@@ -1,5 +1,32 @@
 # Upgrading PyForth
 
+## Moving from 2.4.x to 2.5.0
+
+Existing saved libraries and startup files need no conversion. If you check
+the printed type of an execution token, update the expected output of
+`' dup typeof` from `_Word` to `Word`.
+
+Plain PyForth now describes only its own startup files in `--help`. It can
+append to the adjacent `shell.fs` if explicitly selected as a save destination
+and no other restriction applies. Keep your definitions in a separate library.
+PFSH still protects its bundled `shell.fs`. Both launchers protect the
+configuration directory and files loaded during startup.
+
+### Python extensions
+
+Replace `from pyforth import WORD_INFO` with
+`from pyforth import CORE_VOCABULARY`. For a built-in name, use
+`spec = CORE_VOCABULARY[name]` and read its frozen `WordSpec` fields.
+
+| Former tuple element | Current field | Meaning |
+| --- | --- | --- |
+| `[0]` | `spec.doc` | Help text |
+| `[1]` | `spec.group` | One group name or `None` in place of a tuple |
+| `[2]` | `spec.bind` | Factory or `None` for parser syntax |
+
+Use `vm.lookup(name)` to get a live dictionary entry. Its class is now
+`pyforth.Word`. For registration and examples, see [Extending PyForth](extensions.md).
+
 ## Moving from 2.3.x to 2.4.0
 
 Existing startup files need no format changes. Check for personal definitions

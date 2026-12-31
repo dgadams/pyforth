@@ -1,4 +1,4 @@
-# PyForth 2.4.0
+# PyForth 2.5.0
 
 PyForth is a Forth-inspired interpreter written in Python. It runs interactively
 or executes `.fs` scripts. It uses Python objects on the data stack and does
@@ -8,6 +8,7 @@ not aim for full ANS Forth or Gforth compatibility.
 [PFSH guide](docs/pyforth-reference.pdf#page=28) ·
 [Word reference](docs/pyforth-reference.pdf#page=41) ·
 [Alphabetical index](docs/pyforth-reference.pdf#page=86) · [Examples](examples/examples.fs) ·
+[Extending PyForth](docs/extensions.md) ·
 [Migration notes](docs/migration.md) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
 
 ## Choose PyForth or PFSH
@@ -61,7 +62,7 @@ python3 pyforth.py -e '7 dup * . cr' --no-repl
 python3 pyforth.py
 ~~~
 
-The version commands should print `pyforth 2.4.0` and `pfsh 2.4.0`.
+The version commands should print `pyforth 2.5.0` and `pfsh 2.5.0`.
 The calculation prints `49`. At the `=>` prompt, type `bye` to exit.
 Use `python3 pfsh.py` for the shell. On Windows use `py` instead of
 `python3`. For full POSIX shell features use WSL.

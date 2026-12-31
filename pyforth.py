@@ -4,7 +4,7 @@
 
 """Interactive Forth interpreter in Python with mixed types & shell hooks.
 
-The built-in vocabulary is in WORD_INFO, grouped like the reference manual.
+CORE_VOCABULARY groups built-ins in reference manual order.
 The Forth class starts with the parser, compiler and execution loop.
 Word implementations follow, then the command-line entry point.
 
@@ -13,7 +13,7 @@ Source lines -> tokenize -> feed_tokens -> run_tokens
   Compiling:    _compile builds a body. At ;, _link_blocks records jumps.
   Calling:      _call runs the saved body with fresh locals.
 
-The dictionary maps names to callable _Word objects. Compiled references
+The dictionary maps names to callable Word objects. Compiled references
 and synonyms keep those objects alive even when a name is reused.
 """
 
@@ -38,6 +38,8 @@ import textwrap
 import time
 import unittest
 from collections.abc import MutableMapping
+from dataclasses import dataclass
+from typing import Callable, Optional
 from weakref import WeakSet
 import unicodedata
 from pathlib import Path
@@ -54,7 +56,7 @@ except ImportError:
     termios = tty = None
     import msvcrt
 
-VERSION = "2.4.0"
+VERSION = "2.5.0"
 
 _COLORS = "black red green yellow blue magenta cyan white".split()
 _STYLES = dict(reset=0, bold=1, dim=2, underline=4, reverse=7)
@@ -143,569 +145,956 @@ def _radix(base):
 # Built-in vocabulary
 # ----------------------------------------------------------------------
 
-# Each entry pairs the help text with WORDS-IN categories and a factory.
+@dataclass(frozen=True)
+class WordSpec:
+    """Shared definition recipe. Parser syntax has no binding factory."""
+
+    doc: str
+    bind: Optional[Callable] = None
+    group: Optional[str] = None
+
+
 # _op takes an argument count and a function. _stack uses zero-based positions.
 # _source pushes a fresh value; _radix selects a numeric base.
-# A None factory marks syntax handled by the parser or control flow.
-WORD_INFO = {
+CORE_VOCABULARY = {
     # Stack and values
-    'dup':        ('( a -- a a ) Duplicate top stack item',
-                   ('stack',),  _stack(1, (0, 0))),
-    'drop':       ('( a -- ) Discard top stack item',
-                   ('stack',),  _stack(1, ())),
-    'swap':       ('( a b -- b a ) Swap top two items',
-                   ('stack',),  _stack(2, (1, 0))),
-    'over':       ('( a b -- a b a ) Copy second item to top',
-                   ('stack',),  _stack(2, (0, 1, 0))),
-    'rot':        ('( a b c -- b c a ) Rotate top three items',
-                   ('stack',),  _stack(3, (1, 2, 0))),
-    'pick':       ('( ... u -- ... x ) Copy item u, zero is the top',
-                   ('stack',),  lambda vm: lambda: vm._pick_roll(False)),
-    'roll':       ('( ... u -- ... ) Move item u to top, zero is the top',
-                   ('stack',),  lambda vm: lambda: vm._pick_roll(True)),
-    '2swap':      ('( a b c d -- c d a b ) Exchange the top two pairs',
-                   ('stack',),  _stack(4, (2, 3, 0, 1))),
-    '?dup':       ('( x -- x x | 0 ) Duplicate only if true',
-                   (),          lambda vm: vm._qdup),
-    'clear':      ('( ... -- ) Empty the data stack',
-                   ('stack',),  lambda vm: vm._clear_stack),
-    'depth':      ('( -- n ) Push current stack item count',
-                   ('stack',),  lambda vm: vm._depth),
-    '.s':         ('( -- ) Non-destructively display stack contents',
-                   ('output',), lambda vm: vm._dot_s),
-    '>r':         ('( a -- ) Move top item onto return stack',
-                   ('stack',),  lambda vm: lambda:
-                                    vm.rstack.append(vm.pop())),
-    'r>':         ('( -- a ) Move top item from return stack to data stack',
-                   ('stack',),  lambda vm: lambda:
-                                    vm.push(vm._rtop(remove=True))),
-    'r@':         ('( -- a ) Copy top of return stack to data stack',
-                   ('stack',),  lambda vm: lambda: vm.push(vm._rtop())),
+    'dup': WordSpec(
+        '( a -- a a ) Duplicate top stack item',
+        bind=_stack(1, (0, 0)), group='stack'),
+
+    'drop': WordSpec(
+        '( a -- ) Discard top stack item',
+        bind=_stack(1, ()), group='stack'),
+
+    'swap': WordSpec(
+        '( a b -- b a ) Swap top two items',
+        bind=_stack(2, (1, 0)), group='stack'),
+
+    'over': WordSpec(
+        '( a b -- a b a ) Copy second item to top',
+        bind=_stack(2, (0, 1, 0)), group='stack'),
+
+    'rot': WordSpec(
+        '( a b c -- b c a ) Rotate top three items',
+        bind=_stack(3, (1, 2, 0)), group='stack'),
+
+    'pick': WordSpec(
+        '( ... u -- ... x ) Copy item u, zero is the top',
+        bind=lambda vm: lambda: vm._pick_roll(False), group='stack'),
+
+    'roll': WordSpec(
+        '( ... u -- ... ) Move item u to top, zero is the top',
+        bind=lambda vm: lambda: vm._pick_roll(True), group='stack'),
+
+    '2swap': WordSpec(
+        '( a b c d -- c d a b ) Exchange the top two pairs',
+        bind=_stack(4, (2, 3, 0, 1)), group='stack'),
+
+    '?dup': WordSpec(
+        '( x -- x x | 0 ) Duplicate only if true',
+        bind=lambda vm: vm._qdup),
+
+    'clear': WordSpec(
+        '( ... -- ) Empty the data stack',
+        bind=lambda vm: vm._clear_stack, group='stack'),
+
+    'depth': WordSpec(
+        '( -- n ) Push current stack item count',
+        bind=lambda vm: vm._depth, group='stack'),
+
+    '.s': WordSpec(
+        '( -- ) Non-destructively display stack contents',
+        bind=lambda vm: vm._dot_s, group='output'),
+
+    '>r': WordSpec(
+        '( a -- ) Move top item onto return stack',
+        bind=lambda vm: lambda: vm.rstack.append(vm.pop()), group='stack'),
+
+    'r>': WordSpec(
+        '( -- a ) Move top item from return stack to data stack',
+        bind=lambda vm: lambda: vm.push(vm._rtop(remove=True)), group='stack'),
+
+    'r@': WordSpec(
+        '( -- a ) Copy top of return stack to data stack',
+        bind=lambda vm: lambda: vm.push(vm._rtop()), group='stack'),
 
     # Numbers and arithmetic
-    '+':          ('( a b -- a+b ) Add or concatenate',
-                   (),          _op(2, operator.add)),
-    '-':          ('( a b -- a-b ) Subtract',
-                   (),          _op(2, operator.sub)),
-    '*':          ('( a b -- a*b ) Multiply or repeat',
-                   (),          _op(2, operator.mul)),
-    '/':          ('( a b -- a/b ) Divide, float result',
-                   (),          _op(2, operator.truediv)),
-    '//':         ('( a b -- q ) Floor division',
-                   (),          _op(2, operator.floordiv)),
-    '/mod':       ('( a b -- rem quot ) Floor division with remainder',
-                   (),          lambda vm: vm._divmod),
-    'mod':        ('( a b -- r ) Remainder',
-                   (),          _op(2, operator.mod)),
-    '*/':         ('( a b c -- a*b//c ) Scale',
-                   (),          lambda vm: vm._star_slash),
-    '*/mod':      ('( a b c -- rem quot ) Scale with remainder',
-                   (),          lambda vm: vm._star_slash_mod),
-    '**':         ('( a b -- a**b ) Power',
-                   (),          _op(2, operator.pow)),
-    'abs':        ('( n -- |n| ) Absolute value',
-                   (),          _op(1, abs)),
-    'negate':     ('( n -- -n ) Change sign',
-                   (),          _op(1, operator.neg)),
-    'min':        ('( a b -- min ) Smaller of two items',
-                   (),          _op(2, min)),
-    'max':        ('( a b -- max ) Larger of two items',
-                   (),          _op(2, max)),
+    '+': WordSpec(
+        '( a b -- a+b ) Add or concatenate',
+        bind=_op(2, operator.add)),
+
+    '-': WordSpec(
+        '( a b -- a-b ) Subtract',
+        bind=_op(2, operator.sub)),
+
+    '*': WordSpec(
+        '( a b -- a*b ) Multiply or repeat',
+        bind=_op(2, operator.mul)),
+
+    '/': WordSpec(
+        '( a b -- a/b ) Divide, float result',
+        bind=_op(2, operator.truediv)),
+
+    '//': WordSpec(
+        '( a b -- q ) Floor division',
+        bind=_op(2, operator.floordiv)),
+
+    '/mod': WordSpec(
+        '( a b -- rem quot ) Floor division with remainder',
+        bind=lambda vm: vm._divmod),
+
+    'mod': WordSpec(
+        '( a b -- r ) Remainder',
+        bind=_op(2, operator.mod)),
+
+    '*/': WordSpec(
+        '( a b c -- a*b//c ) Scale',
+        bind=lambda vm: vm._star_slash),
+
+    '*/mod': WordSpec(
+        '( a b c -- rem quot ) Scale with remainder',
+        bind=lambda vm: vm._star_slash_mod),
+
+    '**': WordSpec(
+        '( a b -- a**b ) Power',
+        bind=_op(2, operator.pow)),
+
+    'abs': WordSpec(
+        '( n -- |n| ) Absolute value',
+        bind=_op(1, abs)),
+
+    'negate': WordSpec(
+        '( n -- -n ) Change sign',
+        bind=_op(1, operator.neg)),
+
+    'min': WordSpec(
+        '( a b -- min ) Smaller of two items',
+        bind=_op(2, min)),
+
+    'max': WordSpec(
+        '( a b -- max ) Larger of two items',
+        bind=_op(2, max)),
 
     # Comparisons and logic
-    '==':         ('( a b -- f ) Equal',
-                   (),          _op(2, operator.eq)),
-    '!=':         ('( a b -- f ) Not equal',
-                   (),          _op(2, operator.ne)),
-    '<':          ('( a b -- f ) Less than',
-                   (),          _op(2, operator.lt)),
-    '<=':         ('( a b -- f ) Less or equal',
-                   (),          _op(2, operator.le)),
-    '>':          ('( a b -- f ) Greater than',
-                   (),          _op(2, operator.gt)),
-    '>=':         ('( a b -- f ) Greater or equal',
-                   (),          _op(2, operator.ge)),
-    'and':        ('( a b -- f ) Logical and',
-                   (),          _op(2, lambda a, b: bool(a and b))),
-    'or':         ('( a b -- f ) Logical or',
-                   (),          _op(2, lambda a, b: bool(a or b))),
-    'xor':        ('( a b -- x ) Bitwise exclusive or',
-                   (),          _op(2, operator.xor)),
-    'invert':     ('( a -- f ) Logical not',
-                   (),          _op(1, operator.not_)),
-    'in?':        ('( seq item -- flag ) Push True if item is in seq',
-                   (),          _op(2, lambda seq, item: item in seq)),
+    '==': WordSpec(
+        '( a b -- f ) Equal',
+        bind=_op(2, operator.eq)),
+
+    '!=': WordSpec(
+        '( a b -- f ) Not equal',
+        bind=_op(2, operator.ne)),
+
+    '<': WordSpec(
+        '( a b -- f ) Less than',
+        bind=_op(2, operator.lt)),
+
+    '<=': WordSpec(
+        '( a b -- f ) Less or equal',
+        bind=_op(2, operator.le)),
+
+    '>': WordSpec(
+        '( a b -- f ) Greater than',
+        bind=_op(2, operator.gt)),
+
+    '>=': WordSpec(
+        '( a b -- f ) Greater or equal',
+        bind=_op(2, operator.ge)),
+
+    'and': WordSpec(
+        '( a b -- f ) Logical and',
+        bind=_op(2, lambda a, b: bool(a and b))),
+
+    'or': WordSpec(
+        '( a b -- f ) Logical or',
+        bind=_op(2, lambda a, b: bool(a or b))),
+
+    'xor': WordSpec(
+        '( a b -- x ) Bitwise exclusive or',
+        bind=_op(2, operator.xor)),
+
+    'invert': WordSpec(
+        '( a -- f ) Logical not',
+        bind=_op(1, operator.not_)),
+
+    'in?': WordSpec(
+        '( seq item -- flag ) Push True if item is in seq',
+        bind=_op(2, lambda seq, item: item in seq)),
 
     # Math and number formats
-    'base':       ('( -- addr ) Address of the numeric base (2 through 36)',
-                   ('number',), _source(lambda: 'base')),
-    'binary':     ('( -- ) Set numeric base to 2',
-                   ('number',), _radix(2)),
-    'octal':      ('( -- ) Set numeric base to 8',
-                   ('number',), _radix(8)),
-    'decimal':    ('( -- ) Set numeric base to 10',
-                   ('number',), _radix(10)),
-    'hex':        ('( -- ) Set numeric base to 16',
-                   ('number',), _radix(16)),
-    'base-to':    ('( s base -- n ) Parse an integer in the given base',
-                   ('number',), lambda vm: vm._base_to),
-    'to-base':    ('( n base -- s ) Format an integer in the given base',
-                   ('number',), lambda vm: vm._to_base),
-    'int':        ('( x -- n ) Convert to integer',
-                   (),          _op(1, int)),
-    'float':      ('( x -- r ) Convert to float',
-                   (),          _op(1, float)),
-    'floor':      ('( x -- n ) Round down',
-                   (),          _op(1, math.floor)),
-    'ceil':       ('( x -- n ) Round up',
-                   (),          _op(1, math.ceil)),
-    'round':      ('( x -- n ) Round, ties to even',
-                   (),          _op(1, round)),
-    'sqrt':       ('( x -- r ) Square root',
-                   (),          _op(1, math.sqrt)),
-    'sin':        ('( rad -- r ) Sine',
-                   (),          _op(1, math.sin)),
-    'cos':        ('( rad -- r ) Cosine',
-                   (),          _op(1, math.cos)),
-    'tan':        ('( rad -- r ) Tangent',
-                   (),          _op(1, math.tan)),
-    'ln':         ('( x -- r ) Natural log',
-                   (),          _op(1, math.log)),
-    'pi':         ('( -- x ) Pi',
-                   (),          _source(lambda: math.pi)),
-    'e':          ("( -- x ) Euler's number",
-                   (),          _source(lambda: math.e)),
-    'lshift':     ('( n u -- n2 ) Shift n left by u bits',
-                   (),          _op(2, operator.lshift)),
-    'rshift':     ('( n u -- n2 ) Shift n right by u bits',
-                   (),          _op(2, operator.rshift)),
+    'base': WordSpec(
+        '( -- addr ) Address of the numeric base (2 through 36)',
+        bind=_source(lambda: 'base'), group='number'),
+
+    'binary': WordSpec(
+        '( -- ) Set numeric base to 2',
+        bind=_radix(2), group='number'),
+
+    'octal': WordSpec(
+        '( -- ) Set numeric base to 8',
+        bind=_radix(8), group='number'),
+
+    'decimal': WordSpec(
+        '( -- ) Set numeric base to 10',
+        bind=_radix(10), group='number'),
+
+    'hex': WordSpec(
+        '( -- ) Set numeric base to 16',
+        bind=_radix(16), group='number'),
+
+    'base-to': WordSpec(
+        '( s base -- n ) Parse an integer in the given base',
+        bind=lambda vm: vm._base_to, group='number'),
+
+    'to-base': WordSpec(
+        '( n base -- s ) Format an integer in the given base',
+        bind=lambda vm: vm._to_base, group='number'),
+
+    'int': WordSpec(
+        '( x -- n ) Convert to integer',
+        bind=_op(1, int)),
+
+    'float': WordSpec(
+        '( x -- r ) Convert to float',
+        bind=_op(1, float)),
+
+    'floor': WordSpec(
+        '( x -- n ) Round down',
+        bind=_op(1, math.floor)),
+
+    'ceil': WordSpec(
+        '( x -- n ) Round up',
+        bind=_op(1, math.ceil)),
+
+    'round': WordSpec(
+        '( x -- n ) Round, ties to even',
+        bind=_op(1, round)),
+
+    'sqrt': WordSpec(
+        '( x -- r ) Square root',
+        bind=_op(1, math.sqrt)),
+
+    'sin': WordSpec(
+        '( rad -- r ) Sine',
+        bind=_op(1, math.sin)),
+
+    'cos': WordSpec(
+        '( rad -- r ) Cosine',
+        bind=_op(1, math.cos)),
+
+    'tan': WordSpec(
+        '( rad -- r ) Tangent',
+        bind=_op(1, math.tan)),
+
+    'ln': WordSpec(
+        '( x -- r ) Natural log',
+        bind=_op(1, math.log)),
+
+    'pi': WordSpec(
+        '( -- x ) Pi',
+        bind=_source(lambda: math.pi)),
+
+    'e': WordSpec(
+        "( -- x ) Euler's number",
+        bind=_source(lambda: math.e)),
+
+    'lshift': WordSpec(
+        '( n u -- n2 ) Shift n left by u bits',
+        bind=_op(2, operator.lshift)),
+
+    'rshift': WordSpec(
+        '( n u -- n2 ) Shift n right by u bits',
+        bind=_op(2, operator.rshift)),
 
     # Definitions and storage
-    ':':          ('( -- ) name ... ; Start a definition',
-                   (),          None),
-    ';':          ('( -- ) End a definition',
-                   (),          None),
-    ':noname':    ('( -- xt ) Start an anonymous definition',
-                   (),          None),
-    'variable':   ('( -- ) Declare variable initialized to 0: variable '
-                   '<name>',
-                   ('memory',), lambda vm: defining(vm._variable)),
-    'value':      ('( x -- ) Define mutable value: <val> value <name>',
-                   (),          lambda vm: defining(vm._value)),
-    'constant':   ('( x -- ) Define constant: <val> constant <name>',
-                   (),          lambda vm: defining(vm._constant)),
-    'to':         ('( x -- ) Update value: <new> to <name>',
-                   (),          lambda vm: takes(1, vm._to)),
-    '+!':         ('( n addr -- ) Increment a variable by n',
-                   ('memory',), lambda vm: vm._add_store),
-    '!':          ('( val addr -- ) Store into a variable',
-                   ('memory',), lambda vm: vm._store),
-    '@':          ('( addr -- val ) Fetch a variable',
-                   ('memory',), lambda vm: vm._fetch),
-    '?':          ('( addr -- ) Fetch and print a variable',
-                   ('memory',), lambda vm: vm._print_var),
-    'save-file':  ('( -- path ) Session path, initially empty. Set with TO',
-                   (),          lambda vm: vm._get_save_file),
-    'save-word':  ('( -- ) Save one named colon definition: save-word name',
-                   (),          lambda vm: takes(1, vm._save)),
-    'save-words': ('( -- ) Save pending definitions to SAVE-FILE in order',
-                   (),          lambda vm: vm._save),
-    'checkpoint': ('( -- ) Set the baseline for CHANGED without writing',
-                   (),          lambda vm: vm._checkpoint),
-    'changed':    ('( -- ) List new and redefined words in definition order',
-                   (),          lambda vm: vm._changed),
-    'marker':     ('( -- ) Create rollback checkpoint: marker <name>',
-                   (),          lambda vm: takes(1, vm._marker)),
-    'defer':      ('( -- ) Declare a forward word; it throws until IS: '
-                   'defer <name>',
-                   (),          lambda vm: defining(vm._defer)),
-    'is':         ('( xt -- ) Bind execution token to deferred word: <xt> '
-                   'is <name>',
-                   (),          lambda vm: takes(1, vm._is)),
-    'synonym':    ('( -- ) Alias an existing word: synonym <new> <old>',
-                   (),          lambda vm: takes(2, vm._synonym)),
-    '{:':         ('( ... -- ) {: a b | c -- :} Name local values in a '
-                   'definition',
-                   (),          None),
-    ':}':         ('( -- ) End a list of locals',
-                   (),          None),
-    'recurse':    ('( -- ) Call the word being defined',
-                   (),          None),
+    ':': WordSpec(
+        '( -- ) name ... ; Start a definition'),
+
+    ';': WordSpec(
+        '( -- ) End a definition'),
+
+    ':noname': WordSpec(
+        '( -- xt ) Start an anonymous definition'),
+
+    'variable': WordSpec(
+        '( -- ) Declare variable initialized to 0: variable <name>',
+        bind=lambda vm: defining(vm._variable), group='memory'),
+
+    'value': WordSpec(
+        '( x -- ) Define mutable value: <val> value <name>',
+        bind=lambda vm: defining(vm._value)),
+
+    'constant': WordSpec(
+        '( x -- ) Define constant: <val> constant <name>',
+        bind=lambda vm: defining(vm._constant)),
+
+    'to': WordSpec(
+        '( x -- ) Update value: <new> to <name>',
+        bind=lambda vm: takes(1, vm._to)),
+
+    '+!': WordSpec(
+        '( n addr -- ) Increment a variable by n',
+        bind=lambda vm: vm._add_store, group='memory'),
+
+    '!': WordSpec(
+        '( val addr -- ) Store into a variable',
+        bind=lambda vm: vm._store, group='memory'),
+
+    '@': WordSpec(
+        '( addr -- val ) Fetch a variable',
+        bind=lambda vm: vm._fetch, group='memory'),
+
+    '?': WordSpec(
+        '( addr -- ) Fetch and print a variable',
+        bind=lambda vm: vm._print_var, group='memory'),
+
+    'save-file': WordSpec(
+        '( -- path ) Session path, initially empty. Set with TO',
+        bind=lambda vm: vm._get_save_file),
+
+    'save-word': WordSpec(
+        '( -- ) Save one named colon definition: save-word name',
+        bind=lambda vm: takes(1, vm._save)),
+
+    'save-words': WordSpec(
+        '( -- ) Save pending definitions to SAVE-FILE in order',
+        bind=lambda vm: vm._save),
+
+    'checkpoint': WordSpec(
+        '( -- ) Set the baseline for CHANGED without writing',
+        bind=lambda vm: vm._checkpoint),
+
+    'changed': WordSpec(
+        '( -- ) List new and redefined words in definition order',
+        bind=lambda vm: vm._changed),
+
+    'marker': WordSpec(
+        '( -- ) Create rollback checkpoint: marker <name>',
+        bind=lambda vm: takes(1, vm._marker)),
+
+    'defer': WordSpec(
+        '( -- ) Declare a forward word; it throws until IS: defer <name>',
+        bind=lambda vm: defining(vm._defer)),
+
+    'is': WordSpec(
+        '( xt -- ) Bind execution token to deferred word: <xt> is <name>',
+        bind=lambda vm: takes(1, vm._is)),
+
+    'synonym': WordSpec(
+        '( -- ) Alias an existing word: synonym <new> <old>',
+        bind=lambda vm: takes(2, vm._synonym)),
+
+    '{:': WordSpec(
+        '( ... -- ) {: a b | c -- :} Name local values in a definition'),
+
+    ':}': WordSpec(
+        '( -- ) End a list of locals'),
+
+    'recurse': WordSpec(
+        '( -- ) Call the word being defined'),
 
     # Control flow
-    'if':         ('( f -- ) if ... else ... then',
-                   (),          None),
-    'else':       ('( -- ) Alternative branch of IF',
-                   (),          None),
-    'then':       ('( -- ) End of IF',
-                   (),          None),
-    'do':         ('( limit start -- ) Loop toward limit, excluding it; '
-                   'equal bounds skip',
-                   (),          None),
-    'loop':       ('( -- ) Add 1 to the index and repeat',
-                   (),          None),
-    '+loop':      ('( step -- ) Step the index and repeat',
-                   (),          None),
-    'for':        ('( iterable -- ) Push each item and run FOR ... ENDFOR',
-                   (),          None),
-    'endfor':     ('( -- ) End a FOR loop',
-                   (),          None),
-    'i':          ('( -- n ) Current loop index (zero based for FOR)',
-                   (),          lambda vm: lambda: vm._loop_index(1)),
-    'j':          ('( -- n ) Outer loop index',
-                   (),          lambda vm: lambda: vm._loop_index(2)),
-    'continue':   ('( -- ) Skip to the next iteration; in +LOOP push the '
-                   'step first',
-                   (),          lambda vm: vm._continue),
-    'leave':      ('( -- ) Exit the current loop',
-                   (),          lambda vm: vm._leave),
-    'begin':      ('( -- ) Start an until, again or while/repeat loop',
-                   (),          None),
-    'until':      ('( f -- ) Repeat until true',
-                   (),          None),
-    'again':      ('( -- ) Repeat forever',
-                   (),          None),
-    'while':      ('( f -- ) Continue the loop while true',
-                   (),          None),
-    'repeat':     ('( -- ) End of BEGIN ... WHILE',
-                   (),          None),
-    'case':       ('( x -- ) case ... of ... endof ... endcase',
-                   (),          None),
-    'of':         ('( x -- ) Run branch if x equals the selector',
-                   (),          None),
-    'endof':      ('( -- ) End an OF branch',
-                   (),          None),
-    'endcase':    ('( -- ) End of CASE',
-                   (),          None),
-    'exit':       ('( -- ) Return from the current word',
-                   (),          lambda vm: vm._exit),
+    'if': WordSpec(
+        '( f -- ) if ... else ... then'),
+
+    'else': WordSpec(
+        '( -- ) Alternative branch of IF'),
+
+    'then': WordSpec(
+        '( -- ) End of IF'),
+
+    'do': WordSpec(
+        '( limit start -- ) Loop toward limit, excluding it; equal bounds '
+        'skip'),
+
+    'loop': WordSpec(
+        '( -- ) Add 1 to the index and repeat'),
+
+    '+loop': WordSpec(
+        '( step -- ) Step the index and repeat'),
+
+    'for': WordSpec(
+        '( iterable -- ) Push each item and run FOR ... ENDFOR'),
+
+    'endfor': WordSpec(
+        '( -- ) End a FOR loop'),
+
+    'i': WordSpec(
+        '( -- n ) Current loop index (zero based for FOR)',
+        bind=lambda vm: lambda: vm._loop_index(1)),
+
+    'j': WordSpec(
+        '( -- n ) Outer loop index',
+        bind=lambda vm: lambda: vm._loop_index(2)),
+
+    'continue': WordSpec(
+        '( -- ) Skip to the next iteration; in +LOOP push the step first',
+        bind=lambda vm: vm._continue),
+
+    'leave': WordSpec(
+        '( -- ) Exit the current loop',
+        bind=lambda vm: vm._leave),
+
+    'begin': WordSpec(
+        '( -- ) Start an until, again or while/repeat loop'),
+
+    'until': WordSpec(
+        '( f -- ) Repeat until true'),
+
+    'again': WordSpec(
+        '( -- ) Repeat forever'),
+
+    'while': WordSpec(
+        '( f -- ) Continue the loop while true'),
+
+    'repeat': WordSpec(
+        '( -- ) End of BEGIN ... WHILE'),
+
+    'case': WordSpec(
+        '( x -- ) case ... of ... endof ... endcase'),
+
+    'of': WordSpec(
+        '( x -- ) Run branch if x equals the selector'),
+
+    'endof': WordSpec(
+        '( -- ) End an OF branch'),
+
+    'endcase': WordSpec(
+        '( -- ) End of CASE'),
+
+    'exit': WordSpec(
+        '( -- ) Return from the current word',
+        bind=lambda vm: vm._exit),
 
     # Execution and errors
-    "'":          ('( -- xt ) Push execution token of <word>',
-                   (),          lambda vm: takes(1, vm._tick)),
-    "[']":        ('( -- xt ) Compile execution token of <word> inside : '
-                   '... ;',
-                   (),          None),
-    'execute':    ('( xt -- ) Invoke execution token on top of stack',
-                   (),          lambda vm: vm._execute),
-    '>string':    ('( xt -- str ) Run xt and capture standard output as text',
-                   ('output',), lambda vm: vm._to_string),
-    'catch':      ('( xt -- 0 | code ) Run xt and trap errors',
-                   (),          lambda vm: vm._catch),
-    'throw':      ('( n -- ) Raise error n unless n is 0',
-                   (),          lambda vm: vm._throw),
-    'abort':      ('( -- ) Throw -1',
-                   (),          lambda vm: vm._abort),
-    'abort"':     ('( flag -- ) If true, throw -2 with a message: abort" '
-                   'msg"',
-                   (),          None),
-    'assert':     ('( flag -- ) Throw -256 if the flag is false',
-                   (),          lambda vm: vm._assert),
-    '(bye)':      ('( n -- ) Exit with status n',
-                   ('system',), lambda vm: lambda: sys.exit(int(vm.pop()))),
+    "'": WordSpec(
+        '( -- xt ) Push execution token of <word>',
+        bind=lambda vm: takes(1, vm._tick)),
+
+    "[']": WordSpec(
+        '( -- xt ) Compile execution token of <word> inside : ... ;'),
+
+    'execute': WordSpec(
+        '( xt -- ) Invoke execution token on top of stack',
+        bind=lambda vm: vm._execute),
+
+    '>string': WordSpec(
+        '( xt -- str ) Run xt and capture standard output as text',
+        bind=lambda vm: vm._to_string, group='output'),
+
+    'catch': WordSpec(
+        '( xt -- 0 | code ) Run xt and trap errors',
+        bind=lambda vm: vm._catch),
+
+    'throw': WordSpec(
+        '( n -- ) Raise error n unless n is 0',
+        bind=lambda vm: vm._throw),
+
+    'abort': WordSpec(
+        '( -- ) Throw -1',
+        bind=lambda vm: vm._abort),
+
+    'abort"': WordSpec(
+        '( flag -- ) If true, throw -2 with a message: abort" msg"'),
+
+    'assert': WordSpec(
+        '( flag -- ) Throw -256 if the flag is false',
+        bind=lambda vm: vm._assert),
+
+    '(bye)': WordSpec(
+        '( n -- ) Exit with status n',
+        bind=lambda vm: lambda: sys.exit(int(vm.pop())), group='system'),
 
     # Strings and text
-    's"':         ('( -- s ) Push a string, same as "text"',
-                   ('string',), None),
-    'str':        ('( x -- s ) Convert to string',
-                   (),          _op(1, str)),
-    'nl':         ('( -- s ) Push a newline string',
-                   (),          _source(lambda: '\n')),
-    'len':        ('( seq -- n ) Length',
-                   (),          _op(1, len)),
-    'get':        ('( seq key -- val ) Fetch key/index from dict, list, '
-                   'or str',
-                   (),          _op(2, operator.getitem)),
-    'slice':      ('( seq i j -- sub ) Slice seq[i:j]',
-                   (),          _op(3, lambda seq, i, j: seq[int(i):int(j)])),
-    'split':      ('( s sep -- list ) Split string s by separator sep',
-                   (),          _op(2, lambda x, sep: str(x).split(sep))),
-    'join':       ('( list sep -- s ) Join list items into string with sep',
-                   (),          _op(2, lambda xs, sep:
-                                    str(sep).join(map(str, xs)))),
-    'strip':      ('( s -- s2 ) Strip leading and trailing whitespace',
-                   (),          _op(1, lambda x: str(x).strip())),
-    'lower':      ('( s -- s2 ) Convert string to lowercase',
-                   (),          _op(1, lambda x: str(x).lower())),
-    'upper':      ('( s -- s2 ) Convert string to uppercase',
-                   (),          _op(1, lambda x: str(x).upper())),
-    'replace':    ('( s old new -- s2 ) Replace occurrences of old with new',
-                   (),          _op(3, lambda x, old, new:
-                                    str(x).replace(str(old), str(new)))),
-    'contains?':  ('( s part -- flag ) Test for a substring, case sensitive',
-                   ('string',), _op(2, str.__contains__)),
-    'starts-with?':('( s prefix -- flag ) Check string prefix',
-                   ('string',), _op(2, lambda s, prefix:
-                                    str(s).startswith(str(prefix)))),
-    'ends-with?': ('( s suffix -- flag ) Check string suffix',
-                   ('string',), _op(2, lambda s, suffix:
-                                    str(s).endswith(str(suffix)))),
-    'format':     ('( args tmpl -- s ) Format tmpl using Python str.format',
-                   (),          _op(2, _format)),
+    's"': WordSpec(
+        '( -- s ) Push a string, same as "text"',
+        group='string'),
+
+    'str': WordSpec(
+        '( x -- s ) Convert to string',
+        bind=_op(1, str)),
+
+    'nl': WordSpec(
+        '( -- s ) Push a newline string',
+        bind=_source(lambda: '\n')),
+
+    'len': WordSpec(
+        '( seq -- n ) Length',
+        bind=_op(1, len)),
+
+    'get': WordSpec(
+        '( seq key -- val ) Fetch key/index from dict, list, or str',
+        bind=_op(2, operator.getitem)),
+
+    'slice': WordSpec(
+        '( seq i j -- sub ) Slice seq[i:j]',
+        bind=_op(3, lambda seq, i, j: seq[int(i):int(j)])),
+
+    'split': WordSpec(
+        '( s sep -- list ) Split string s by separator sep',
+        bind=_op(2, lambda x, sep: str(x).split(sep))),
+
+    'join': WordSpec(
+        '( list sep -- s ) Join list items into string with sep',
+        bind=_op(2, lambda xs, sep: str(sep).join(map(str, xs)))),
+
+    'strip': WordSpec(
+        '( s -- s2 ) Strip leading and trailing whitespace',
+        bind=_op(1, lambda x: str(x).strip())),
+
+    'lower': WordSpec(
+        '( s -- s2 ) Convert string to lowercase',
+        bind=_op(1, lambda x: str(x).lower())),
+
+    'upper': WordSpec(
+        '( s -- s2 ) Convert string to uppercase',
+        bind=_op(1, lambda x: str(x).upper())),
+
+    'replace': WordSpec(
+        '( s old new -- s2 ) Replace occurrences of old with new',
+        bind=_op(3, lambda x, old, new: str(x).replace(str(old), str(new)))),
+
+    'contains?': WordSpec(
+        '( s part -- flag ) Test for a substring, case sensitive',
+        bind=_op(2, str.__contains__), group='string'),
+
+    'starts-with?': WordSpec(
+        '( s prefix -- flag ) Check string prefix',
+        bind=_op(2, lambda s, prefix: str(s).startswith(str(prefix))),
+        group='string'),
+
+    'ends-with?': WordSpec(
+        '( s suffix -- flag ) Check string suffix',
+        bind=_op(2, lambda s, suffix: str(s).endswith(str(suffix))),
+        group='string'),
+
+    'format': WordSpec(
+        '( args tmpl -- s ) Format tmpl using Python str.format',
+        bind=_op(2, _format)),
 
     # Lists and dictionaries
-    '[]':         ('( -- list ) Push a new empty Python list',
-                   (),          _source(list)),
-    '{}':         ('( -- dict ) Push a new empty Python dict',
-                   (),          _source(dict)),
-    '()':         ('( -- tuple ) Push an empty tuple',
-                   (),          _source(tuple)),
-    'append':     ('( list x -- list ) Add x to the end of the list',
-                   (),          _op(2, lambda xs, x:
-                                    _mutate(xs, 'append', x))),
-    'extend':     ('( list iterable -- list ) Extend list in place',
-                   (),          _op(2, lambda xs, ys:
-                                    _mutate(xs, 'extend', ys))),
-    'insert':     ('( list index x -- list ) Insert x at index in place',
-                   (),          _op(3, lambda xs, i, x:
-                                    _mutate(xs, 'insert', i, x))),
-    'remove':     ('( list x -- list ) Remove the first matching item in '
-                   'place',
-                   (),          _op(2, lambda xs, x:
-                                    _mutate(xs, 'remove', x))),
-    'index':      ('( list x -- index ) Find the first matching item',
-                   (),          _op(2, lambda xs, x: xs.index(x))),
-    'count':      ('( list x -- n ) Count matching items',
-                   (),          _op(2, lambda xs, x: xs.count(x))),
-    'pop':        ('( list index -- x ) Remove and return the item at index',
-                   (),          _op(2, lambda xs, i: xs.pop(i))),
-    'copy':       ('( collection -- copy ) Make a shallow copy of a list '
-                   'or dictionary',
-                   (),          _op(1, lambda x: x.copy())),
-    'list':       ('( iterable -- list ) Convert an iterable to a list',
-                   (),          _op(1, list)),
-    'dict':       ('( pairs -- dict ) Convert key/value pairs to a '
-                   'dictionary',
-                   (),          _op(1, dict)),
-    'tuple':      ('( iterable -- tuple ) Convert an iterable to a tuple',
-                   (),          _op(1, tuple)),
-    'set':        ('( seq val key -- seq ) Set key/index on dict or list',
-                   (),          _op(3, _set_item)),
-    'keys':       ('( dict -- list ) Dictionary keys in insertion order',
-                   (),          _op(1, lambda d: list(dict.keys(d)))),
-    'values':     ('( dict -- list ) Dictionary values in insertion order',
-                   (),          _op(1, lambda d: list(d.values()))),
-    'items':      ('( dict -- list ) Dictionary key/value pairs as tuples',
-                   (),          _op(1, lambda d: list(d.items()))),
-    'delete':     ('( collection key -- collection ) Delete a key or list '
-                   'index in place',
-                   (),          _op(2, _delete)),
-    'update':     ('( dict other -- dict ) Update a dictionary in place',
-                   (),          _op(2, lambda d, other:
-                                    _mutate(d, 'update', other))),
-    'get-default':('( dict key default -- value ) Look up a key with a '
-                   'fallback',
-                   (),          _op(3, lambda d, key, default:
-                                    d.get(key, default))),
-    'range':      ('( end start -- list ) Push list(range(start, end))',
-                   (),          _op(2, lambda end, start:
-                                    list(range(int(start), int(end))))),
-    'range-step': ('( start stop step -- list ) Push a range with the '
-                   'given step',
-                   (),          _op(3, lambda start, stop, step:
-                                    list(range(start, stop, step)))),
-    'reverse':    ('( seq -- seq2 ) Reversed copy of a list or string',
-                   (),          _op(1, lambda x: x[::-1])),
-    'sort':       ('( list -- list2 ) Sorted copy',
-                   (),          _op(1, sorted)),
-    'sort-by':    ('( seq xt -- list ) Stable sorted copy using xt '
-                   '( item -- key )',
-                   (),          lambda vm: vm._sort_by),
-    'each':       ('( list xt -- ) Run xt for side effects on each item '
-                   'in list',
-                   (),          lambda vm: vm._each),
-    'map':        ('( list xt -- list2 ) Apply xt to each item in list',
-                   (),          lambda vm: vm._map),
-    'filter':     ('( list xt -- list2 ) Keep items where xt leaves '
-                   'truthy value',
-                   (),          lambda vm: vm._filter),
-    'reduce':     ('( list initial xt -- result ) Fold left using xt',
-                   (),          lambda vm: vm._reduce),
+    '[]': WordSpec(
+        '( -- list ) Push a new empty Python list',
+        bind=_source(list)),
+
+    '{}': WordSpec(
+        '( -- dict ) Push a new empty Python dict',
+        bind=_source(dict)),
+
+    '()': WordSpec(
+        '( -- tuple ) Push an empty tuple',
+        bind=_source(tuple)),
+
+    'append': WordSpec(
+        '( list x -- list ) Add x to the end of the list',
+        bind=_op(2, lambda xs, x: _mutate(xs, 'append', x))),
+
+    'extend': WordSpec(
+        '( list iterable -- list ) Extend list in place',
+        bind=_op(2, lambda xs, ys: _mutate(xs, 'extend', ys))),
+
+    'insert': WordSpec(
+        '( list index x -- list ) Insert x at index in place',
+        bind=_op(3, lambda xs, i, x: _mutate(xs, 'insert', i, x))),
+
+    'remove': WordSpec(
+        '( list x -- list ) Remove the first matching item in place',
+        bind=_op(2, lambda xs, x: _mutate(xs, 'remove', x))),
+
+    'index': WordSpec(
+        '( list x -- index ) Find the first matching item',
+        bind=_op(2, lambda xs, x: xs.index(x))),
+
+    'count': WordSpec(
+        '( list x -- n ) Count matching items',
+        bind=_op(2, lambda xs, x: xs.count(x))),
+
+    'pop': WordSpec(
+        '( list index -- x ) Remove and return the item at index',
+        bind=_op(2, lambda xs, i: xs.pop(i))),
+
+    'copy': WordSpec(
+        '( collection -- copy ) Make a shallow copy of a list or dictionary',
+        bind=_op(1, lambda x: x.copy())),
+
+    'list': WordSpec(
+        '( iterable -- list ) Convert an iterable to a list',
+        bind=_op(1, list)),
+
+    'dict': WordSpec(
+        '( pairs -- dict ) Convert key/value pairs to a dictionary',
+        bind=_op(1, dict)),
+
+    'tuple': WordSpec(
+        '( iterable -- tuple ) Convert an iterable to a tuple',
+        bind=_op(1, tuple)),
+
+    'set': WordSpec(
+        '( seq val key -- seq ) Set key/index on dict or list',
+        bind=_op(3, _set_item)),
+
+    'keys': WordSpec(
+        '( dict -- list ) Dictionary keys in insertion order',
+        bind=_op(1, lambda d: list(dict.keys(d)))),
+
+    'values': WordSpec(
+        '( dict -- list ) Dictionary values in insertion order',
+        bind=_op(1, lambda d: list(d.values()))),
+
+    'items': WordSpec(
+        '( dict -- list ) Dictionary key/value pairs as tuples',
+        bind=_op(1, lambda d: list(d.items()))),
+
+    'delete': WordSpec(
+        '( collection key -- collection ) Delete a key or list index in place',
+        bind=_op(2, _delete)),
+
+    'update': WordSpec(
+        '( dict other -- dict ) Update a dictionary in place',
+        bind=_op(2, lambda d, other: _mutate(d, 'update', other))),
+
+    'get-default': WordSpec(
+        '( dict key default -- value ) Look up a key with a fallback',
+        bind=_op(3, lambda d, key, default: d.get(key, default))),
+
+    'range': WordSpec(
+        '( end start -- list ) Push list(range(start, end))',
+        bind=_op(2, lambda end, start: list(range(int(start), int(end))))),
+
+    'range-step': WordSpec(
+        '( start stop step -- list ) Push a range with the given step',
+        bind=_op(3, lambda start, stop, step: list(range(start, stop, step)))),
+
+    'reverse': WordSpec(
+        '( seq -- seq2 ) Reversed copy of a list or string',
+        bind=_op(1, lambda x: x[::-1])),
+
+    'sort': WordSpec(
+        '( list -- list2 ) Sorted copy',
+        bind=_op(1, sorted)),
+
+    'sort-by': WordSpec(
+        '( seq xt -- list ) Stable sorted copy using xt ( item -- key )',
+        bind=lambda vm: vm._sort_by),
+
+    'each': WordSpec(
+        '( list xt -- ) Run xt for side effects on each item in list',
+        bind=lambda vm: vm._each),
+
+    'map': WordSpec(
+        '( list xt -- list2 ) Apply xt to each item in list',
+        bind=lambda vm: vm._map),
+
+    'filter': WordSpec(
+        '( list xt -- list2 ) Keep items where xt leaves truthy value',
+        bind=lambda vm: vm._filter),
+
+    'reduce': WordSpec(
+        '( list initial xt -- result ) Fold left using xt',
+        bind=lambda vm: vm._reduce),
 
     # Input and output
-    '.':          ('( x -- ) Pop and print item followed by a space',
-                   ('output',), lambda vm: vm._dot),
-    '.r':         ('( x width -- ) Print right-aligned in the current base',
-                   ('output',), lambda vm: vm._dot_r),
-    '."':         ('( -- ) Print the text up to "',
-                   ('output',), None),
-    '.(':         ('( -- ) Print text up to ): .( hi)',
-                   (),          None),
-    'cr':         ('( -- ) Print a newline',
-                   ('output',), lambda vm: lambda: vm._out('\n')),
-    'emit':       ('( n -- ) Print character for Unicode code point n',
-                   ('output',), lambda vm: lambda: vm._out(chr(vm.pop()))),
-    'bl':         ('( -- 32 ) Code of a space',
-                   (),          _source(lambda: 32)),
-    'space':      ('( -- ) Print one space',
-                   ('output',), lambda vm: lambda: vm._out(' ')),
-    'spaces':     ('( n -- ) Print n spaces',
-                   ('output',), lambda vm: lambda: vm._out(' ' * vm.pop())),
-    'type':       ('( s -- ) Print string without trailing space',
-                   ('output',), lambda vm: lambda: vm._out(vm.pop())),
-    'etype':      ('( x -- ) Print to standard error',
-                   ('system',), lambda vm: lambda:
-                                    vm._err(vm._display(vm.pop()))),
-    'ecr':        ('( -- ) Newline on standard error',
-                   ('system',), lambda vm: lambda: vm._err('\n')),
-    'accept':     ('( -- s ) Read a line of input',
-                   ('input',),  lambda vm: vm._accept),
-    'key':        ('( -- n ) Wait for one keypress',
-                   ('input',),  lambda vm: vm._key),
-    'page':       ('( -- ) Clear terminal screen and reset cursor to top',
-                   (),          lambda vm: vm._page),
-    'typeof':     ('( x -- ) Print Python type name of top item',
-                   ('output',), lambda vm: vm._typeof),
+    '.': WordSpec(
+        '( x -- ) Pop and print item followed by a space',
+        bind=lambda vm: vm._dot, group='output'),
+
+    '.r': WordSpec(
+        '( x width -- ) Print right-aligned in the current base',
+        bind=lambda vm: vm._dot_r, group='output'),
+
+    '."': WordSpec(
+        '( -- ) Print the text up to "',
+        group='output'),
+
+    '.(': WordSpec(
+        '( -- ) Print text up to ): .( hi)'),
+
+    'cr': WordSpec(
+        '( -- ) Print a newline',
+        bind=lambda vm: lambda: vm._out('\n'), group='output'),
+
+    'emit': WordSpec(
+        '( n -- ) Print character for Unicode code point n',
+        bind=lambda vm: lambda: vm._out(chr(vm.pop())), group='output'),
+
+    'bl': WordSpec(
+        '( -- 32 ) Code of a space',
+        bind=_source(lambda: 32)),
+
+    'space': WordSpec(
+        '( -- ) Print one space',
+        bind=lambda vm: lambda: vm._out(' '), group='output'),
+
+    'spaces': WordSpec(
+        '( n -- ) Print n spaces',
+        bind=lambda vm: lambda: vm._out(' ' * vm.pop()), group='output'),
+
+    'type': WordSpec(
+        '( s -- ) Print string without trailing space',
+        bind=lambda vm: lambda: vm._out(vm.pop()), group='output'),
+
+    'etype': WordSpec(
+        '( x -- ) Print to standard error',
+        bind=lambda vm: lambda: vm._err(vm._display(vm.pop())), group='system'),
+
+    'ecr': WordSpec(
+        '( -- ) Newline on standard error',
+        bind=lambda vm: lambda: vm._err('\n'), group='system'),
+
+    'accept': WordSpec(
+        '( -- s ) Read a line of input',
+        bind=lambda vm: vm._accept, group='input'),
+
+    'key': WordSpec(
+        '( -- n ) Wait for one keypress',
+        bind=lambda vm: vm._key, group='input'),
+
+    'page': WordSpec(
+        '( -- ) Clear terminal screen and reset cursor to top',
+        bind=lambda vm: vm._page),
+
+    'typeof': WordSpec(
+        '( x -- ) Print Python type name of top item',
+        bind=lambda vm: vm._typeof, group='output'),
 
     # Files and paths
-    'read-file':  ('( path -- text ) Read a whole file',
-                   ('system',), lambda vm: vm._read_file),
-    'write-file': ('( text path -- ) Replace a file',
-                   ('system',), lambda vm: vm._write_file),
-    'append-file':('( text path -- ) Append text to a UTF-8 file',
-                   ('system',), lambda vm: vm._append_file),
-    'open-file':  ('( path fam -- file ior ) Open an existing UTF-8 text '
-                   'file',
-                   ('input',),  lambda vm: lambda: vm._open_file(False)),
-    'create-file':('( path fam -- file ior ) Create or truncate a UTF-8 '
-                   'text file',
-                   ('input',),  lambda vm: lambda: vm._open_file(True)),
-    'close-file': ('( file -- ior ) Close a file',
-                   ('input',),  lambda vm: vm._close_file),
-    'read-line':  ('( file -- s flag ior ) Read a line without its '
-                   'terminator; flag is false at EOF',
-                   ('input',),  lambda vm: vm._read_line),
-    'write-line': ('( s file -- ior ) Write a line and newline',
-                   ('output',), lambda vm: vm._write_line),
-    'r/o':        ('( -- fam ) Read-only file access mode',
-                   ('input',),  _source(lambda: 'r/o')),
-    'r/w':        ('( -- fam ) Read/write file access mode',
-                   ('input',),  _source(lambda: 'r/w')),
-    'w/o':        ('( -- fam ) Write-only file access mode',
-                   ('input',),  _source(lambda: 'w/o')),
-    'path-join':  ('( dir name -- path ) Join filesystem path components',
-                   ('system',), _op(2, os.path.join)),
-    'cwd':        ('( -- path ) Current working directory',
-                   ('system',), _source(os.getcwd)),
-    'file-size':  ('( path -- n ) File size in bytes',
-                   ('system',), _op(1, lambda p:
-                                    Path(str(p)).expanduser().stat().st_size)),
-    'file-exists?':('( path -- flag ) True if path is a regular file',
-                   ('system',), lambda vm: lambda:
-                                    vm.push(os.path.isfile(vm.pop()))),
-    'dir-exists?':('( path -- flag ) True if path is a directory',
-                   ('system',), lambda vm: lambda:
-                                    vm.push(os.path.isdir(vm.pop()))),
-    'include':    ('( path -- ) Load and execute a Forth file',
-                   ('input',),  lambda vm: vm._include),
-    'require':    ('( path -- ) Include a file only once',
-                   ('input',),  lambda vm: vm._require),
+    'read-file': WordSpec(
+        '( path -- text ) Read a whole file',
+        bind=lambda vm: vm._read_file, group='system'),
+
+    'write-file': WordSpec(
+        '( text path -- ) Replace a file',
+        bind=lambda vm: vm._write_file, group='system'),
+
+    'append-file': WordSpec(
+        '( text path -- ) Append text to a UTF-8 file',
+        bind=lambda vm: vm._append_file, group='system'),
+
+    'open-file': WordSpec(
+        '( path fam -- file ior ) Open an existing UTF-8 text file',
+        bind=lambda vm: lambda: vm._open_file(False), group='input'),
+
+    'create-file': WordSpec(
+        '( path fam -- file ior ) Create or truncate a UTF-8 text file',
+        bind=lambda vm: lambda: vm._open_file(True), group='input'),
+
+    'close-file': WordSpec(
+        '( file -- ior ) Close a file',
+        bind=lambda vm: vm._close_file, group='input'),
+
+    'read-line': WordSpec(
+        '( file -- s flag ior ) Read a line without its terminator; flag '
+        'is false at EOF',
+        bind=lambda vm: vm._read_line, group='input'),
+
+    'write-line': WordSpec(
+        '( s file -- ior ) Write a line and newline',
+        bind=lambda vm: vm._write_line, group='output'),
+
+    'r/o': WordSpec(
+        '( -- fam ) Read-only file access mode',
+        bind=_source(lambda: 'r/o'), group='input'),
+
+    'r/w': WordSpec(
+        '( -- fam ) Read/write file access mode',
+        bind=_source(lambda: 'r/w'), group='input'),
+
+    'w/o': WordSpec(
+        '( -- fam ) Write-only file access mode',
+        bind=_source(lambda: 'w/o'), group='input'),
+
+    'path-join': WordSpec(
+        '( dir name -- path ) Join filesystem path components',
+        bind=_op(2, os.path.join), group='system'),
+
+    'cwd': WordSpec(
+        '( -- path ) Current working directory',
+        bind=_source(os.getcwd), group='system'),
+
+    'file-size': WordSpec(
+        '( path -- n ) File size in bytes',
+        bind=_op(1, lambda p: Path(str(p)).expanduser().stat().st_size),
+        group='system'),
+
+    'file-exists?': WordSpec(
+        '( path -- flag ) True if path is a regular file',
+        bind=lambda vm: lambda: vm.push(os.path.isfile(vm.pop())),
+        group='system'),
+
+    'dir-exists?': WordSpec(
+        '( path -- flag ) True if path is a directory',
+        bind=lambda vm: lambda: vm.push(os.path.isdir(vm.pop())),
+        group='system'),
+
+    'include': WordSpec(
+        '( path -- ) Load and execute a Forth file',
+        bind=lambda vm: vm._include, group='input'),
+
+    'require': WordSpec(
+        '( path -- ) Include a file only once',
+        bind=lambda vm: vm._require, group='input'),
 
     # Date, time and timing
-    'time&date':  ('( -- sec min hour day month year ) Current local time '
-                   'and date',
-                   ('system',), lambda vm: vm._time_date),
-    'epoch':      ('( -- ms ) Current Unix time in integer milliseconds',
-                   ('system',), _source(lambda: time.time_ns() // 1_000_000)),
-    'ms':         ('( n -- ) Wait n milliseconds',
-                   (),          lambda vm: lambda:
-                                    time.sleep(vm.pop() / 1000)),
-    'mono-ms':    ('( -- ms ) Monotonic milliseconds for elapsed timing',
-                   ('system',), _source(
-                       lambda: time.monotonic_ns() // 1_000_000)),
+    'time&date': WordSpec(
+        '( -- sec min hour day month year ) Current local time and date',
+        bind=lambda vm: vm._time_date, group='system'),
+
+    'epoch': WordSpec(
+        '( -- ms ) Current Unix time in integer milliseconds',
+        bind=_source(lambda: time.time_ns() // 1000000), group='system'),
+
+    'ms': WordSpec(
+        '( n -- ) Wait n milliseconds',
+        bind=lambda vm: lambda: time.sleep(vm.pop() / 1000)),
+
+    'mono-ms': WordSpec(
+        '( -- ms ) Monotonic milliseconds for elapsed timing',
+        bind=_source(lambda: time.monotonic_ns() // 1000000), group='system'),
 
     # Arguments, environment and commands
-    'arg':        ('( n -- s ) Argument n, or an empty string; 0 is the '
-                   'program',
-                   ('system',), lambda vm: vm._arg),
-    'argc':       ('( -- n ) Argument count, including the program name',
-                   ('system',), lambda vm: lambda: vm.push(len(vm.args))),
-    'next-arg':   ('( -- s ) Remove and return argument 1, or an empty '
-                   'string',
-                   ('system',), lambda vm: vm._next_arg),
-    'getenv':     ('( name -- s ) Environment variable, or an empty string',
-                   ('system',), lambda vm: lambda:
-                                    vm.push(os.environ.get(str(vm.pop()), ''))),
-    'setenv':     ('( value name -- ) Set an environment variable',
-                   ('system',), lambda vm: vm._setenv),
-    'unsetenv':   ('( name -- ) Remove an environment variable',
-                   ('system',), lambda vm: lambda:
-                                    os.environ.pop(str(vm.pop()), None)),
-    'system':     ('( cmd -- code ) Run shell command and push exit code',
-                   ('system',), lambda vm: lambda:
-                                    vm.push(vm._shell(vm.pop()).returncode)),
-    'style':      ('( name -- ) Apply a terminal style. Use "reset" to finish',
-                   ('system',), lambda vm: vm._apply_style),
-    'state':      ('( -- flag ) True while compiling, false when interpreting',
-                   ('compiler',), lambda vm: lambda: vm.push(vm.compiling)),
-    'immediate':  ('( -- ) Run the last named definition at compile time',
-                   ('compiler',), lambda vm: vm._immediate),
-    'literal':    ('( x -- ) Compile a value for later use (run time -- x)',
-                   ('compiler',), lambda vm: vm._compile_top),
-    '[':          ('( -- ) Pause compilation to interpret source',
-                   ('compiler',), lambda vm: vm._pause_compilation),
-    ']':          ('( -- ) Resume the current definition after [',
-                   ('compiler',), lambda vm: vm._resume_compilation),
-    'prompt':     ('( -- text ) Read the prompt template. Set with TO PROMPT',
-                   (),          lambda vm: lambda: vm.push(vm._prompt.value)),
-    'sh>':        ('( command -- text ) Run a shell command and capture '
-                   'its output',
-                   ('system',), lambda vm: vm._capture),
-    '$?':         ('( -- n ) Exit status of the last shell command',
-                   ('system',), lambda vm: lambda: vm.push(vm.status)),
-    'bye':        ('( -- ) Restore terminal and exit pyforth',
-                   ('system',), lambda vm: lambda: sys.exit(0)),
-    'status-on':  ('( -- ) Enable inverted bottom stack status bar',
-                   (),          lambda vm: vm._status_on),
-    'status-off': ('( -- ) Disable bottom stack status bar',
-                   (),          lambda vm: vm._status_off),
+    'arg': WordSpec(
+        '( n -- s ) Argument n, or an empty string; 0 is the program',
+        bind=lambda vm: vm._arg, group='system'),
+
+    'argc': WordSpec(
+        '( -- n ) Argument count, including the program name',
+        bind=lambda vm: lambda: vm.push(len(vm.args)), group='system'),
+
+    'next-arg': WordSpec(
+        '( -- s ) Remove and return argument 1, or an empty string',
+        bind=lambda vm: vm._next_arg, group='system'),
+
+    'getenv': WordSpec(
+        '( name -- s ) Environment variable, or an empty string',
+        bind=lambda vm: lambda: vm.push(os.environ.get(str(vm.pop()), '')),
+        group='system'),
+
+    'setenv': WordSpec(
+        '( value name -- ) Set an environment variable',
+        bind=lambda vm: vm._setenv, group='system'),
+
+    'unsetenv': WordSpec(
+        '( name -- ) Remove an environment variable',
+        bind=lambda vm: lambda: os.environ.pop(str(vm.pop()), None),
+        group='system'),
+
+    'system': WordSpec(
+        '( cmd -- code ) Run shell command and push exit code',
+        bind=lambda vm: lambda: vm.push(vm._shell(vm.pop()).returncode),
+        group='system'),
+
+    'style': WordSpec(
+        '( name -- ) Apply a terminal style. Use "reset" to finish',
+        bind=lambda vm: vm._apply_style, group='system'),
+
+    'state': WordSpec(
+        '( -- flag ) True while compiling, false when interpreting',
+        bind=lambda vm: lambda: vm.push(vm.compiling), group='compiler'),
+
+    'immediate': WordSpec(
+        '( -- ) Run the last named definition at compile time',
+        bind=lambda vm: vm._immediate, group='compiler'),
+
+    'literal': WordSpec(
+        '( x -- ) Compile a value for later use (run time -- x)',
+        bind=lambda vm: vm._compile_top, group='compiler'),
+
+    '[': WordSpec(
+        '( -- ) Pause compilation to interpret source',
+        bind=lambda vm: vm._pause_compilation, group='compiler'),
+
+    ']': WordSpec(
+        '( -- ) Resume the current definition after [',
+        bind=lambda vm: vm._resume_compilation, group='compiler'),
+
+    'prompt': WordSpec(
+        '( -- text ) Read the prompt template. Set with TO PROMPT',
+        bind=lambda vm: lambda: vm.push(vm._prompt.value)),
+
+    'sh>': WordSpec(
+        '( command -- text ) Run a shell command and capture its output',
+        bind=lambda vm: vm._capture, group='system'),
+
+    '$?': WordSpec(
+        '( -- n ) Exit status of the last shell command',
+        bind=lambda vm: lambda: vm.push(vm.status), group='system'),
+
+    'bye': WordSpec(
+        '( -- ) Restore terminal and exit pyforth',
+        bind=lambda vm: lambda: sys.exit(0), group='system'),
+
+    'status-on': WordSpec(
+        '( -- ) Enable inverted bottom stack status bar',
+        bind=lambda vm: vm._status_on),
+
+    'status-off': WordSpec(
+        '( -- ) Disable bottom stack status bar',
+        bind=lambda vm: vm._status_off),
 
     # Source syntax and discovery
-    '(':          ('( -- ) Comment up to )',
-                   (),          None),
-    '\\':         ('( -- ) Comment to end of line',
-                   (),          None),
-    'char':       ('( -- n ) Code of the next character',
-                   (),          None),
-    '[defined]':  ('( "name" -- flag ) Test whether a word is defined at '
-                   'compile time or interpretation',
-                   (),          None),
-    '[undefined]':('( "name" -- flag ) Inverse of [DEFINED]',
-                   (),          None),
-    'help':       ('( -- ) Show stack effect & docs: help <word>',
-                   (),          lambda vm: takes(1, vm._show_help)),
-    'see':        ('( -- ) Decompile word definition: see <word>',
-                   (),          lambda vm: takes(1, vm._show_see)),
-    'words':      ('( -- ) List all dictionary words in columns',
-                   (),          lambda vm: vm._list_words),
-    'words-in':   ('( -- ) List words in a category: words-in <category>',
-                   (),          lambda vm: takes(1, vm._words_in)),
-    'words-like': ('( -- ) Print words matching substring: words-like <pat>',
-                   (),          lambda vm: takes(1, vm._words_like)),
-    'evaluate':   ('( s -- ) Run a string as Forth',
-                   ('input',),  lambda vm: vm._evaluate),
-    'py:':        ('( -- ) Start a Python block; end it with ;py on its '
-                   'own line',
-                   (),          None),
-    ';py':        ('( -- ) End and run a py: block (has stack, push, pop, '
-                   'vars)',
-                   (),          None),
-    'py-call':    ('( a1..an n fn -- [res] ) Call Python function with n '
-                   'args',
-                   (),          lambda vm: vm._py_call),
-    'py-eval':    ('( expr -- val ) Evaluate Python expression string',
-                   (),          lambda vm: vm._py_eval),
+    '(': WordSpec(
+        '( -- ) Comment up to )'),
+
+    '\\': WordSpec(
+        '( -- ) Comment to end of line'),
+
+    'char': WordSpec(
+        '( -- n ) Code of the next character'),
+
+    '[defined]': WordSpec(
+        '( "name" -- flag ) Test whether a word is defined at compile '
+        'time or interpretation'),
+
+    '[undefined]': WordSpec(
+        '( "name" -- flag ) Inverse of [DEFINED]'),
+
+    'help': WordSpec(
+        '( -- ) Show stack effect & docs: help <word>',
+        bind=lambda vm: takes(1, vm._show_help)),
+
+    'see': WordSpec(
+        '( -- ) Decompile word definition: see <word>',
+        bind=lambda vm: takes(1, vm._show_see)),
+
+    'words': WordSpec(
+        '( -- ) List all dictionary words in columns',
+        bind=lambda vm: vm._list_words),
+
+    'words-in': WordSpec(
+        '( -- ) List words in a category: words-in <category>',
+        bind=lambda vm: takes(1, vm._words_in)),
+
+    'words-like': WordSpec(
+        '( -- ) Print words matching substring: words-like <pat>',
+        bind=lambda vm: takes(1, vm._words_like)),
+
+    'evaluate': WordSpec(
+        '( s -- ) Run a string as Forth',
+        bind=lambda vm: vm._evaluate, group='input'),
+
+    'py:': WordSpec(
+        '( -- ) Start a Python block; end it with ;py on its own line'),
+
+    ';py': WordSpec(
+        '( -- ) End and run a py: block (has stack, push, pop, vars)'),
+
+    'py-call': WordSpec(
+        '( a1..an n fn -- [res] ) Call Python function with n args',
+        bind=lambda vm: vm._py_call),
+
+    'py-eval': WordSpec(
+        '( expr -- val ) Evaluate Python expression string',
+        bind=lambda vm: vm._py_eval),
 }
 
-DOCS = {name: info[0] for name, info in WORD_INFO.items()}
+DOCS = {name: spec.doc for name, spec in CORE_VOCABULARY.items()}
 
 
 def _word_groups():
-    """Index each word under all its categories for WORDS-IN."""
+    """Collect named groups for WORDS-IN."""
     groups = {}
-    for name, (_, categories, _) in WORD_INFO.items():
-        for category in categories:
-            groups.setdefault(category, []).append(name)
+    for name, spec in CORE_VOCABULARY.items():
+        if spec.group is not None:
+            groups.setdefault(spec.group, []).append(name)
     return {key: tuple(sorted(groups[key])) for key in sorted(groups)}
 
 
@@ -739,8 +1128,8 @@ BLOCK_OPENERS = {
 BLOCK_CLOSERS = {c for closers in BLOCK_OPENERS.values() for c in closers}
 
 SYNTAX = tuple(
-    name for name, (_, _, bind) in WORD_INFO.items()
-    if bind is None and name not in BLOCK_OPENERS
+    name for name, spec in CORE_VOCABULARY.items()
+    if spec.bind is None and name not in BLOCK_OPENERS
 )
 
 
@@ -850,6 +1239,25 @@ class Terminal:
         sys.stdout.flush()
         self._bar_row = None
 
+    @contextlib.contextmanager
+    def lend_display(self, foreground=True):
+        """Give foreground programs all rows, then restore the scroll region."""
+        if not foreground or self._bar_row is None or not sys.stdout.isatty():
+            yield
+            return
+        self._clear_status()
+        try:
+            yield
+        finally:
+            rows, _ = term_rows_cols()
+            if self.status_enabled and rows > 1:
+                # Editors can reset margins or resize the terminal. Index down
+                # and move back up to scroll only if on the last row. Save
+                # the resulting cursor because setting margins homes it.
+                sys.stdout.write(f"\033D\033[A\0337\033[1;{rows - 1}r\0338")
+                sys.stdout.flush()
+                self._bar_row = rows
+
     def _status_off(self):
         self.status_enabled = False
         self._clear_status()
@@ -944,11 +1352,7 @@ class Terminal:
 
     def _prompt_str(self):
         continuing = self._mode() != "INTERP"
-        template = self.default_prompt
-        if self._kind('prompt') == 'value':
-            value = self.words['prompt'].cell.value
-            if isinstance(value, str):
-                template = value
+        template = self.prompt_template()
         if continuing and '{mode}' not in template:
             return ".. "
         try:
@@ -1114,10 +1518,13 @@ class _Delimiter(str):
         return ''.join(rows)
 
 
-class _Word:
+class Word:
     """One definition. Its original name and source travel with every alias."""
 
-    def __init__(self, name, action, source=None, kind='user', cell=None):
+    def __init__(self, name, action, source=None, kind='user', cell=None,
+                 *, doc=None, origin='user'):
+        self.doc = doc
+        self.origin = origin
         self.name = name
         self.action = action
         self.immediate = False
@@ -1416,6 +1823,9 @@ class Forth(Terminal):
     # Setup
     # ------------------------------------------------------------------
 
+    program = 'pyforth'
+    cli_notes = ''
+    protected_libraries = (Path(__file__).resolve().with_name('pyforth.fs'),)
     default_prompt = "=> "
 
     def __init__(self, *, args=None, startup=False, interactive=False):
@@ -1453,7 +1863,7 @@ class Forth(Terminal):
         self.source_dirs = []
         self.required = {}
 
-        # Most aliases share a _Word. Parser aliases such as ENDIF
+        # Most aliases share a Word. Parser aliases such as ENDIF
         # translate to control tokens before block matching.
         self.syntax_aliases = {}
         self._bindings = {}
@@ -1478,10 +1888,12 @@ class Forth(Terminal):
         self._startup_aliases = {}
         self._prompt = _Cell('prompt', self.default_prompt)
         self._cells.add(self._prompt)
+        self.word_groups = WORD_GROUPS.copy()
         self.words = {
-            name: _Word(name, bind(self), kind='builtin')
-            for name, (_, _, bind) in WORD_INFO.items()
-            if bind is not None
+            name: Word(name, spec.bind(self), kind='builtin',
+                       doc=spec.doc, origin='core')
+            for name, spec in CORE_VOCABULARY.items()
+            if spec.bind is not None
         }
         self.words['save-file'].kind = 'value'
         self.words['save-file'].cell = self._save_file
@@ -1499,6 +1911,14 @@ class Forth(Terminal):
             for path in config_files():
                 self.load_file(path)
         self._finish_startup()
+
+    def prompt_template(self):
+        """Return the current PROMPT string or the interpreter default."""
+        if self._kind('prompt') == 'value':
+            value = self.words['prompt'].cell.value
+            if isinstance(value, str):
+                return value
+        return self.default_prompt
 
     def _finish_startup(self):
         self._startup = self.words.copy()
@@ -1978,7 +2398,7 @@ class Forth(Terminal):
         defines = self._link_blocks(body)
         self._end_definition()
         if name is False:
-            self.push(_Word('anonymous', lambda: self._call(body), body))
+            self.push(Word('anonymous', lambda: self._call(body), body))
             return
         if defines:
             word = self._defining_word(body)
@@ -2098,6 +2518,21 @@ class Forth(Terminal):
             pass
         finally:
             self.locals = outer_locals
+
+    @contextlib.contextmanager
+    def private_stacks(self):
+        """Run from interpreter mode with fresh stacks and a shared dictionary.
+
+        Discard unfinished input on exit. Definitions and cell writes persist.
+        """
+        saved = self.stack, self.rstack, self.loops, self.locals, self.new_name
+        self.stack, self.rstack, self.loops, self.locals = [], [], [], {}
+        try:
+            yield
+        finally:
+            self._cancel_input()
+            (self.stack, self.rstack, self.loops,
+             self.locals, self.new_name) = saved
 
     def _cancel_input(self):
         """Drop an unfinished definition or block; keep the stacks."""
@@ -2403,9 +2838,9 @@ class Forth(Terminal):
 
     def _words_in(self, category):
         """List common words in a named category."""
-        if category not in WORD_GROUPS:
+        if category not in self.word_groups:
             raise NameError(f"Unknown category: {category}")
-        self._print_columns(WORD_GROUPS[category])
+        self._print_columns(self.word_groups[category])
 
     @staticmethod
     def _definition_text(name, word):
@@ -2419,8 +2854,9 @@ class Forth(Terminal):
         """Display stack effect and description for `name`."""
         word = self.words.get(name)
         target = self._resolve(name)
-        if target in DOCS and (word is None or word.kind == 'builtin'
-                               or word.cell in (self._prompt, self._save_file)):
+        if word and word.doc is not None:
+            self._out(f"{word.name}: {word.doc}\n")
+        elif word is None and target in DOCS:
             self._out(f"{target}: {DOCS[target]}\n")
         elif word and word.source is not None:
             self._out(self._definition_text(name, word) + "\n")
@@ -2600,8 +3036,7 @@ class Forth(Terminal):
         config = Path.home() / '.config' / 'pyforth'
         if (real.is_relative_to(config.resolve())
                 or str(real) in self._startup_paths
-                or real in (Path(__file__).resolve().with_name('pyforth.fs'),
-                            Path(__file__).resolve().with_name('shell.fs'))):
+                or real in self.protected_libraries):
             raise ValueError(f"Cannot save to startup configuration: {path}")
         names = [name] if name is not None else self._changed_names()
         original = _read_library(path)
@@ -2668,7 +3103,7 @@ class Forth(Terminal):
             self.vars.bindings[name] = word.cell
 
     def _define(self, name, action, source=None, kind='user', cell=None):
-        word = _Word(name, action, source, kind, cell)
+        word = Word(name, action, source, kind, cell)
         self._bind(name, word)
         if cell is not None:
             self._cells.add(cell)
@@ -3065,7 +3500,7 @@ class Forth(Terminal):
 # Command line
 # ----------------------------------------------------------------------
 
-def cli_help(program):
+def cli_help(program, notes=''):
     """Describe command-line options and input handling."""
     print(f"""Usage: {program}.py [options] [file | -] ... [-- arg ...]
 
@@ -3087,9 +3522,7 @@ all take Python escapes, such as \\n \\t \\" \\\\ \\x41 \\u00e9.
 Startup files, both optional, loaded in this order:
   pyforth.fs beside pyforth.py
   ~/.config/pyforth/pyforth.fs
-PFSH additionally loads shell.fs beside pfsh.py (required)
-and ~/.config/pyforth/shell.fs (optional).
-""")
+{notes}""")
 
 
 def config_files():
@@ -3107,28 +3540,52 @@ def config_files():
 
 
 def _run_tests(options):
-    """Discover both suites, retaining the 1.0 TestClass.method syntax."""
+    """Discover regression tests, retaining the 1.0 TestClass.method syntax."""
     tests = Path(__file__).resolve().parent / 'regression'
     if not (tests / 'test_pyforth.py').is_file():
         sys.exit("Error: --test needs regression/test_pyforth.py")
     sys.path.insert(0, str(tests))
     argv = [sys.argv[0]]
     if options and options[0].startswith('Test'):
+        from importlib import import_module
+
+        modules = {}
+        for path in sorted(tests.glob('test_*.py')):
+            module = import_module(path.stem)
+            for name, cls in vars(module).items():
+                if (isinstance(cls, type) and issubclass(cls, unittest.TestCase)
+                        and cls.__module__ == module.__name__):
+                    modules[name] = module.__name__
         for arg in options:
-            if arg.startswith('Test'):
-                module = ('test_pfsh' if arg.startswith('TestShellMode')
-                          else 'test_pyforth')
-                arg = f'{module}.{arg}'
+            name = arg.partition('.')[0]
+            if name in modules:
+                arg = f'{modules[name]}.{arg}'
             argv.append(arg)
     else:
         argv.extend(['discover', '-s', str(tests), *options])
     unittest.main(module=None, argv=argv)
 
 
+@contextlib.contextmanager
+def cli_session(interpreter, argv, *, error_prefix='Error', quiet_pipe=True,
+                **settings):
+    """Load startup files and handle errors while the caller runs input."""
+    try:
+        yield interpreter(args=argv, startup=True, **settings)
+    except KeyboardInterrupt:
+        sys.exit(130)
+    except Exception as err:
+        if quiet_pipe and isinstance(err, BrokenPipeError):
+            # The reader went away: discard further output and exit quietly.
+            os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+            sys.exit(141)
+        sys.exit(f"{error_prefix}: {err}")
+
+
 def main(interpreter=Forth, *, arguments=None, **settings):
     """Run scripts, expressions or stdin, and enter the REPL on a terminal."""
     _use_utf8()
-    program = "pyforth" if interpreter is Forth else "pfsh"
+    program = interpreter.program
     actions = []
     no_repl = False
     script = None
@@ -3139,9 +3596,7 @@ def main(interpreter=Forth, *, arguments=None, **settings):
             _run_tests(list(args))
             return
         if arg in ('-h', '--help'):
-            cli_help(program)
-            if getattr(interpreter, 'cli_notes', None):
-                print(interpreter.cli_notes)
+            cli_help(program, interpreter.cli_notes)
             return
         if arg == '--version':
             print(f"{program} {VERSION}")
@@ -3169,10 +3624,9 @@ def main(interpreter=Forth, *, arguments=None, **settings):
 
     explicit_stdin = any(arg == '-' for arg, _ in actions)
     interactive = sys.stdin.isatty() and not explicit_stdin and not no_repl
-    try:
-        argv = [script or sys.argv[0], *script_args]
-        forth = interpreter(args=argv, startup=True, interactive=interactive,
-                            **settings)
+    argv = [script or sys.argv[0], *script_args]
+    with cli_session(interpreter, argv, interactive=interactive,
+                     **settings) as forth:
         for arg, expr in actions:
             if arg == '-':
                 forth.load_stream(sys.stdin)
@@ -3184,14 +3638,6 @@ def main(interpreter=Forth, *, arguments=None, **settings):
         # A script keeps stdin for its own input.
         if not (script or explicit_stdin or sys.stdin.isatty()):
             forth.load_stream(sys.stdin)
-    except KeyboardInterrupt:
-        sys.exit(130)
-    except BrokenPipeError:
-        # The reader went away: discard further output and exit quietly.
-        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
-        sys.exit(141)
-    except Exception as err:
-        sys.exit(f"Error: {err}")
     if interactive:
         if forth._midline:
             forth._out('\n')
