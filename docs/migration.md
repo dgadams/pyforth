@@ -1,5 +1,17 @@
 # Upgrading PyForth
 
+## Moving from 2.5.x to 2.6.0
+
+Keep your existing startup files and saved libraries. The file format,
+save commands and documented embedding methods are unchanged. Older
+unchained records can still be read and extended.
+
+Python extensions can now call `pyforth.tokenize(line)` directly. The
+interpreter still supports `vm.tokenize(line)`. Library indexing uses the
+module function, so subclass overrides of the interpreter method apply
+to interpreter input only. Private save helpers and tracking fields have
+moved into `Library` and `SaveTracker`.
+
 ## Moving from 2.4.x to 2.5.0
 
 Existing saved libraries and startup files need no conversion. If you check

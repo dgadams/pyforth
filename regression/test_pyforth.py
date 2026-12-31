@@ -5,6 +5,7 @@
 
 import ast
 import gc
+import hashlib
 import json
 from pathlib import Path
 import contextlib
@@ -33,6 +34,73 @@ class TestSaving(unittest.TestCase):
         output.__enter__()
         self.addCleanup(output.__exit__, None, None, None)
 
+    def test_cancelled_and_failed_definitions_discard_tracking(self):
+        for source, error in [(': unfinished missing', SyntaxError),
+                              (': broken missing if ;', RuntimeError)]:
+            with self.subTest(source=source):
+                with self.assertRaises(error):
+                    self.vm.load_stream(io.StringIO(source))
+                self.assertIsNone(self.vm._tracker)
+        self.vm.feed_line(': good 42 ; save-words')
+        self.assertEqual(self.vm.lookup('good').dependencies, {})
+        self.assertNotIn(b'missing', self.path.read_bytes())
+
+    def test_paused_definition_keeps_its_own_tracker(self):
+        self.vm.feed_line(': six 6 ; : answer [')
+        tracker = self.vm._tracker
+        self.assertIsNotNone(tracker)
+        other = Forth()
+        other.feed_line(': unrelated [undefined] absent-name')
+        self.assertIsNot(other._tracker, tracker)
+        self.vm.feed_line('six 7 * ] literal ; save-words')
+        self.assertIsNone(self.vm._tracker)
+        other.feed_line(';')
+        self.assertEqual(other.lookup('unrelated').absent, {'absent-name'})
+        self.assertEqual(self.vm.lookup('answer').absent, set())
+        self.assertIs(self.vm.lookup('answer').dependencies['six'],
+                      self.vm.lookup('six'))
+        fresh = Forth()
+        fresh.load_file(self.path)
+        fresh.feed_line('answer')
+        self.assertEqual(fresh.pop(), 42)
+
+    def test_anonymous_definition_does_not_taint_next_word(self):
+        self.vm.feed_line('7 :noname literal ; execute')
+        self.assertEqual(self.vm.pop(), 7)
+        self.assertIsNone(self.vm._tracker)
+        self.vm.feed_line(': next-word 8 ; save-words')
+        self.assertEqual(self.vm.lookup('next-word').source_text, ': next-word 8 ;')
+        self.assertNotIn(b'noname', self.path.read_bytes())
+
+    def test_dependency_fingerprint_preserves_first_use_order(self):
+        self.vm.feed_line(': a 1 ; : b 2 ; : both b a b ;')
+        both = self.vm.lookup('both')
+        self.assertEqual(list(both.dependencies), ['b', 'a'])
+        refs = self.vm.lookup('b').fingerprint() + self.vm.lookup('a').fingerprint()
+        self.assertEqual(both.context, hashlib.sha256(refs.encode()).hexdigest())
+        self.vm.feed_line(': another 4 ; save-words')
+        self.assertEqual(list(both.dependencies), ['b', 'a'])
+
+    def test_session_syntax_alias_blocks_save(self):
+        self.vm.feed_line('synonym done then : example if 1 DONE ;')
+        with self.assertRaisesRegex(ValueError, 'dependency done'):
+            self.vm.feed_line('save-word example')
+        self.assertFalse(self.path.exists())
+
+    def test_compile_time_stack_boundaries(self):
+        self.vm.feed_line('9 8 >r : safe [ 3 4 + 5 >r r> + ] literal ;')
+        self.vm.feed_line('save-words')
+        self.vm.feed_line(': reads [ 0 pick ] literal ;')
+        self.vm.feed_line(': clears [ clear ] ;')
+        self.vm.feed_line(': returns [ r> ] literal ;')
+        for name, issue in [('reads', 'uses the session stack'),
+                            ('clears', 'clears the session stack'),
+                            ('returns', 'uses the return stack')]:
+            with self.subTest(name=name), self.assertRaisesRegex(ValueError, issue):
+                self.vm.feed_line('save-word ' + name)
+        self.vm.feed_line(': clean 10 ; save-word clean')
+        self.assertIsNone(self.vm.lookup('clean').save_issue)
+
     def test_invalid_batch_leaves_everything_pending(self):
         for source, error in [
                 (': n 1 ; : old n ; : n 2 ;', 'rebound dependency n'),
@@ -47,6 +115,52 @@ class TestSaving(unittest.TestCase):
                     self.vm.feed_line('save-words')
                 self.assertFalse(self.path.exists())
                 self.assertEqual(self.vm._changed_names(), pending)
+
+    def test_append_to_unchained_library_without_final_newline(self):
+        # Build an old-format record independently of the current writer.
+        context = hashlib.sha256(b'').hexdigest()
+        source = ': six 6 ;'
+        digest = hashlib.sha256((context + source).encode()).hexdigest()
+        original = (f': manual 8 ;\r\n\\ pyforth-save 1 {context} {digest}\n'
+                    f'{source}').encode()
+        self.path.write_bytes(original)
+        self.vm.load_file(self.path)
+        self.vm.feed_line('checkpoint : answer six 7 * ; save-words')
+        data = self.path.read_bytes()
+        self.assertTrue(data.startswith(original + b'\n\\ pyforth-save '))
+        header = data[len(original) + 1:].splitlines()[0]
+        self.assertEqual(header.split()[-1].decode(),
+                         hashlib.sha256(digest.encode()).hexdigest())
+        fresh = Forth()
+        fresh.load_file(self.path)
+        fresh.feed_line('manual answer')
+        self.assertEqual(fresh.stack, [8, 42])
+        fresh.feed_line(f'"{self.path.as_posix()}" to save-file save-word answer')
+        self.assertEqual(self.path.read_bytes(), data)
+
+    def test_duplicate_save_remembers_destination_across_switches(self):
+        self.vm.feed_line(': six 6 ; save-words')
+        other = Forth()
+        other.feed_line(f'"{self.path.as_posix()}" to save-file : six 6 ;')
+        with unittest.mock.patch('os.replace') as replace:
+            other.feed_line('save-words')
+            replace.assert_not_called()
+        second = self.path.with_name('second.fs')
+        other.feed_line(f'"{second.as_posix()}" to save-file save-word six')
+        self.vm.feed_line(': seven 7 ; save-words')
+        updated = self.path.read_bytes()
+        other.feed_line(f'"{self.path.as_posix()}" to save-file : eight 8 ;')
+        with self.assertRaisesRegex(ValueError, 'changed on disk'):
+            other.feed_line('save-words')
+        self.assertEqual(self.path.read_bytes(), updated)
+        self.assertEqual(other._changed_names(), ['eight'])
+
+    def test_empty_save_does_not_claim_destination(self):
+        self.vm.feed_line('checkpoint save-words')
+        self.assertFalse(self.path.exists())
+        self.path.write_bytes(b': manual 8 ;')
+        self.vm.feed_line(': nine 9 ; save-words')
+        self.assertTrue(self.path.read_bytes().startswith(b': manual 8 ;\n'))
 
     def test_missing_or_reordered_saved_records(self):
         self.vm.feed_line(': a 1 ; : b a ; save-words')

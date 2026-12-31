@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.6.0
+
+- Existing saved libraries and startup files need no conversion. PyForth and
+  PFSH continue to use the same save commands and record format.
+- Each interpreter now has a `Library` that reads saved records, detects
+  conflicting edits and writes complete batches atomically.
+- A temporary `SaveTracker` collects dependencies and stack usage during
+  compilation. Finishing or cancelling a definition discards its tracker.
+- Python callers can use `pyforth.tokenize(line)` without creating an
+  interpreter. The existing `Forth.tokenize(line)` method remains available.
+- Added nine regression tests for legacy records, destination changes,
+  compilation recovery, dependency order and stack boundaries.
+
 ## 2.5.0
 
 - PyForth now provides word documentation and categories for extensions.

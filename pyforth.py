@@ -56,7 +56,7 @@ except ImportError:
     termios = tty = None
     import msvcrt
 
-VERSION = "2.5.0"
+VERSION = "2.6.0"
 
 _COLORS = "black red green yellow blue magenta cyan white".split()
 _STYLES = dict(reset=0, bold=1, dim=2, underline=4, reverse=7)
@@ -1575,63 +1575,9 @@ class _SaveFile:
         if not isinstance(path, str) or not path.strip():
             raise ValueError("SAVE-FILE needs a nonempty path")
         # Resolve the directory now. Keep the final component intact so
-        # _read_library can refuse symlink targets at save time.
+        # Library can refuse symlink targets at save time.
         selected = Path(path).expanduser()
         self.value = str(selected.parent.resolve() / selected.name)
-
-
-def _read_library(path):
-    """Distinguish a missing file from a file with no contents."""
-    try:
-        info = path.lstat()
-    except FileNotFoundError:
-        return None
-    mode = info.st_mode
-    if info.st_nlink > 1:
-        raise ValueError(f"Cannot replace a hard-linked library: {path}")
-    if (not stat.S_ISREG(mode) or not mode & 0o222
-            or not os.access(path, os.W_OK)):
-        raise PermissionError(f"Not a writable regular file: {path}")
-    return path.read_bytes()
-
-
-@contextlib.contextmanager
-def _library_lock(directory):
-    """Serialize cooperating POSIX writers across changes of target inode."""
-    if os.name != 'posix':
-        yield
-        return
-    import fcntl
-    fd = os.open(directory, os.O_RDONLY)
-    try:
-        fcntl.flock(fd, fcntl.LOCK_EX)
-        yield
-    finally:
-        os.close(fd)
-
-
-def _replace_library(path, original, data):
-    """Write beside the target, checking again before atomic replacement."""
-    temp = tempfile.NamedTemporaryFile(dir=path.parent, delete=False)
-    try:
-        with temp:
-            temp.write(data)
-            temp.flush()
-            os.fsync(temp.fileno())
-        with _library_lock(path.parent):
-            if _read_library(path) != original:
-                raise ValueError(f"Save conflict: {path} changed during save")
-            if original is None and os.name == 'posix':
-                # Publish without clobbering a concurrent creator.
-                os.link(temp.name, path)
-                os.unlink(temp.name)
-            else:
-                if original is not None:
-                    os.chmod(temp.name, path.stat().st_mode & 0o777)
-                os.replace(temp.name, path)
-    except BaseException:
-        Path(temp.name).unlink(missing_ok=True)
-        raise
 
 
 class _Variables(MutableMapping):
@@ -1812,6 +1758,218 @@ def string_value(token):
     return decode_escapes(token[start:-1].removeprefix(' '))
 
 
+def tokenize(line):
+    """Parsing words like CHAR and HELP take the next word literally."""
+    tokens = _InputTokens(line)
+    pos = 0
+    pattern = TOKEN
+    while (match := pattern.search(line, pos)) is not None:
+        token, pos = match.group(), match.end()
+        lower = token.lower()
+        if pattern is WORD:
+            pattern = TOKEN
+        elif token.startswith('\\') or re.match(r'\(\s', token):
+            continue
+        elif token == '(':
+            raise SyntaxError("Unclosed '(' comment")
+        elif token.startswith('.(') and not token.endswith(')'):
+            raise SyntaxError("Unclosed '.(' comment")
+        elif lower.startswith(('"', 's"', '."', 'abort"')):
+            if not STRING.fullmatch(token):
+                raise SyntaxError('Unclosed string literal')
+            string_value(token)  # Validate escapes even while compiling.
+        elif lower in NAME_WORDS:
+            pattern = WORD
+        if lower in (':', ';', 'immediate'):
+            tokens.spans[len(tokens)] = match.span()
+        tokens.append(token)
+    return tokens
+
+
+# ----------------------------------------------------------------------
+# Saved source libraries
+# ----------------------------------------------------------------------
+
+class SaveTracker:
+    """Collect reload requirements for one definition, including [ ... ]."""
+
+    __slots__ = ('stack_floor', 'return_floor', 'dependencies',
+                 'absent', 'reason')
+
+    def __init__(self, stack_depth, return_depth):
+        self.stack_floor = stack_depth
+        self.return_floor = return_depth
+        self.dependencies = {}
+        self.absent = set()
+        self.reason = None
+
+    def uses(self, name, word):
+        """Keep first-use order for fingerprints. None means unresolved."""
+        self.dependencies[name] = word
+
+    def expects_absent(self, name):
+        self.absent.add(name)
+
+    def issue(self, reason):
+        self.reason = reason
+
+    def check_stack(self, index, *, clearing=False):
+        """Check the lowest data stack position touched during compilation."""
+        if index < self.stack_floor:
+            if clearing:
+                self.issue("clears the session stack at compile time")
+            else:
+                self.issue("uses the session stack at compile time")
+
+    def check_return_stack(self, index):
+        if index < self.return_floor:
+            self.issue("uses the return stack at compile time")
+
+    def finish(self, word):
+        """Hand the completed definition its save metadata."""
+        word.dependencies = self.dependencies
+        word.absent = self.absent
+        word.save_issue = self.reason
+        refs = [target.fingerprint() for target in self.dependencies.values()
+                if target is not None]
+        word.context = hashlib.sha256(''.join(refs).encode()).hexdigest()
+
+
+class Library:
+    """Read and append source records, remembering each destination per VM."""
+
+    def __init__(self):
+        self._saved_files = {}
+
+    def save(self, path, names, candidate):
+        """Validate names in order and publish the complete batch once."""
+        original = self._read(path)
+        if self._saved_files.get(path, original) != original:
+            raise ValueError(f"Save conflict: {path} changed on disk")
+        data = original or b''
+        saved, manual, history = self._index(data)
+        additions = []
+        for name in names:
+            word = candidate(name, saved, manual)
+            digest = word.fingerprint()
+            if saved.get(name) == digest:
+                continue
+            additions.append(self._record(word, digest, history))
+            # Later words may depend on earlier words in this batch.
+            saved[name] = digest
+            history.update(digest.encode())
+        if additions:
+            if data and not data.endswith(b'\n'):
+                data += b'\n'
+            data += ''.join(additions).encode()
+            self._replace(path, original, data)
+        if names:
+            self._saved_files[path] = data
+        return len(additions)
+
+    @staticmethod
+    def _record(word, digest, history):
+        text = word.source_text
+        size = text.count('\n') + 1
+        header = f"\\ pyforth-save {size} {word.context} {digest}"
+        return f"{header} {history.hexdigest()}\n{text}\n"
+
+    @staticmethod
+    def _index(data):
+        """Read saved records without executing any destination code."""
+        lines = iter(data.decode('utf-8').split('\n'))
+        saved, manual = {}, set()
+        # Chain record digests so deleting or moving an earlier binding
+        # cannot silently change what a later compiled call will use.
+        history = hashlib.sha256()
+        previous = ''
+        for line in lines:
+            if not line.startswith('\\ pyforth-save '):
+                for token in tokenize(line):
+                    if previous in (':', 'constant', 'variable', 'value',
+                                    'marker', 'synonym', 'defer'):
+                        manual.add(token.lower())
+                    previous = token.lower()
+                continue
+            previous = ''
+            try:
+                _, _, count, context, digest, *prior = line.split()
+                # Original development files used unchained records.
+                if prior and prior != [history.hexdigest()]:
+                    raise ValueError
+                size = int(count)
+                if not 0 < size <= len(data):
+                    raise ValueError
+                rows = [next(lines) for _ in range(size)]
+                text = '\n'.join(rows)
+                payload = (context + text).encode()
+                if hashlib.sha256(payload).hexdigest() != digest:
+                    raise ValueError
+                tokens = [t for row in rows for t in tokenize(row)]
+                if tokens[0] != ':':
+                    raise ValueError
+                name = tokens[1].lower()
+            except (ValueError, StopIteration, IndexError):
+                raise ValueError("Save conflict: edited saved source") from None
+            saved[name] = digest
+            history.update(digest.encode())
+        return saved, manual, history
+
+    @staticmethod
+    def _read(path):
+        """Distinguish a missing file from a file with no contents."""
+        try:
+            info = path.lstat()
+        except FileNotFoundError:
+            return None
+        mode = info.st_mode
+        if info.st_nlink > 1:
+            raise ValueError(f"Cannot replace a hard-linked library: {path}")
+        if (not stat.S_ISREG(mode) or not mode & 0o222
+                or not os.access(path, os.W_OK)):
+            raise PermissionError(f"Not a writable regular file: {path}")
+        return path.read_bytes()
+
+    @staticmethod
+    @contextlib.contextmanager
+    def _lock(directory):
+        """Lock the directory so POSIX writers can replace the target inode."""
+        if os.name != 'posix':
+            yield
+            return
+        import fcntl
+        fd = os.open(directory, os.O_RDONLY)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX)
+            yield
+        finally:
+            os.close(fd)
+
+    def _replace(self, path, original, data):
+        """Write beside the target, checking again before atomic replacement."""
+        temp = tempfile.NamedTemporaryFile(dir=path.parent, delete=False)
+        try:
+            with temp:
+                temp.write(data)
+                temp.flush()
+                os.fsync(temp.fileno())
+            with self._lock(path.parent):
+                if self._read(path) != original:
+                    raise ValueError(
+                        f"Save conflict: {path} changed during save")
+                if original is None and os.name == 'posix':
+                    # Publish without clobbering a concurrent creator.
+                    os.link(temp.name, path)
+                    os.unlink(temp.name)
+                else:
+                    if original is not None:
+                        os.chmod(temp.name, path.stat().st_mode & 0o777)
+                    os.replace(temp.name, path)
+        except BaseException:
+            Path(temp.name).unlink(missing_ok=True)
+            raise
+
+
 # ----------------------------------------------------------------------
 # The interpreter
 # ----------------------------------------------------------------------
@@ -1882,7 +2040,7 @@ class Forth(Terminal):
         # Each name points to a definition, not a slot that changes when
         # the name is reused. Synonyms simply share the same definition.
         self._save_file = _SaveFile()
-        self._saved_files = {}
+        self._library = Library()
         self._startup = {}
         self._startup_paths = set()
         self._startup_aliases = {}
@@ -1931,31 +2089,8 @@ class Forth(Terminal):
     # ------------------------------------------------------------------
 
     def tokenize(self, line):
-        """Parsing words like CHAR and HELP take the next word literally."""
-        tokens = _InputTokens(line)
-        pos = 0
-        pattern = TOKEN
-        while (match := pattern.search(line, pos)) is not None:
-            token, pos = match.group(), match.end()
-            lower = token.lower()
-            if pattern is WORD:
-                pattern = TOKEN
-            elif token.startswith('\\') or re.match(r'\(\s', token):
-                continue
-            elif token == '(':
-                raise SyntaxError("Unclosed '(' comment")
-            elif token.startswith('.(') and not token.endswith(')'):
-                raise SyntaxError("Unclosed '.(' comment")
-            elif lower.startswith(('"', 's"', '."', 'abort"')):
-                if not STRING.fullmatch(token):
-                    raise SyntaxError('Unclosed string literal')
-                string_value(token)  # Validate escapes even while compiling.
-            elif lower in NAME_WORDS:
-                pattern = WORD
-            if lower in (':', ';', 'immediate'):
-                tokens.spans[len(tokens)] = match.span()
-            tokens.append(token)
-        return tokens
+        """Tokenize one source line using the shared parser."""
+        return tokenize(line)
 
     def parse_literal(self, tok):
         """Convert a literal using BASE or an explicit numeric prefix."""
@@ -1978,9 +2113,8 @@ class Forth(Terminal):
             if sign and number[:1] in ('+', '-'):
                 raise ValueError
             value = int(sign + number, base)
-            if (prefix is None and base != 10
-                    and (self.compiling or self._paused)):
-                self._save_issue = "use an explicit numeric base prefix"
+            if prefix is None and base != 10 and self._tracker:
+                self._tracker.issue("use an explicit numeric base prefix")
             return value
         except ValueError:
             pass
@@ -2112,15 +2246,15 @@ class Forth(Terminal):
 
     def _defined_token(self, tok, tokens, i):
         name = self._next_token(tokens, i, tok)
-        if self.compiling or self._paused:
+        if self._tracker:
             name = name.lower()
             if name in self.words:
-                self._dependencies[name] = self.words[name]
+                self._tracker.uses(name, self.words[name])
             elif not self._word_defined(name):
-                self._absent.add(name)
+                self._tracker.expects_absent(name)
             elif (name in self.syntax_aliases
                   and name not in self._startup_aliases):
-                self._save_issue = f"unsaved syntax alias {name}"
+                self._tracker.issue(f"unsaved syntax alias {name}")
         return self._word_defined(name) == (tok == '[defined]')
 
     def _start_definition(self, name=None):
@@ -2128,17 +2262,13 @@ class Forth(Terminal):
         if self._paused or self.compiling:
             raise SyntaxError("Nested definition")
         self._latest = None
-        self._stack_floor = len(self.stack)
-        self._return_floor = len(self.rstack)
+        self._tracker = SaveTracker(len(self.stack), len(self.rstack))
         self.compiling = True
         self.current_word = name
 
     def _end_definition(self):
         """Reset compiler state without mutating a finished word's body."""
-        self._save_issue = None
-        self._absent = set()
-        self._stack_floor = self._return_floor = 0
-        self._dependencies = {}
+        self._tracker = None
         self._definition_start = None
         self.compiling = self._paused = False
         self.current_word = None
@@ -2188,7 +2318,7 @@ class Forth(Terminal):
         word = self.lookup(name)
         if word.names:
             raise SyntaxError("Cannot emit a parsing word without operands")
-        self._dependencies[name.lower()] = word
+        self._tracker.uses(name.lower(), word)
         self.current_def.append(_Ref(name, word))
 
     def _compile_top(self):
@@ -2256,7 +2386,7 @@ class Forth(Terminal):
         elif tok == "[']":
             name = self._next_token(tokens, i, tok)
             word = self._lookup(name.lower())
-            self._dependencies[name.lower()] = word
+            self._tracker.uses(name.lower(), word)
             self.current_def.append(self._literal(f"{raw} {name}", word))
             i += 1
         else:
@@ -2265,14 +2395,15 @@ class Forth(Terminal):
 
     def _compile_call_or_literal(self, raw, tok, tokens, i):
         """Bind known words and numbers now, leaving forward calls for later."""
-        if (raw.lower() in self.syntax_aliases
-                and raw.lower() not in self._startup_aliases):
-            self._dependencies[raw.lower()] = None
         if tok in self.control or tok in SYNTAX:
-            self.current_def.append(self.syntax_aliases.get(raw.lower(), raw))
+            name = raw.lower()
+            if (name in self.syntax_aliases
+                    and name not in self._startup_aliases):
+                self._tracker.uses(name, None)
+            self.current_def.append(self.syntax_aliases.get(name, raw))
         elif tok in self.words:
             word = self.words[tok]
-            self._dependencies[tok] = word
+            self._tracker.uses(tok, word)
             if word.immediate:
                 outer = self._compiler_input
                 self._compiler_input = tokens, i
@@ -2286,7 +2417,7 @@ class Forth(Terminal):
             count = self._operand_count(tok, word)
             if word.name == "'" and word.kind == "builtin" and i < len(tokens):
                 name = tokens[i].lower()
-                self._dependencies[name] = self.words.get(name)
+                self._tracker.uses(name, self.words.get(name))
             if count and i + count <= len(tokens):
                 self.current_def.extend(tokens[i:i + count])
                 return i + count
@@ -2294,7 +2425,7 @@ class Forth(Terminal):
             try:
                 value = self.parse_literal(raw)
             except NameError:
-                self._dependencies[tok] = None
+                self._tracker.uses(tok, None)
                 self.current_def.append(raw)
             else:
                 self.current_def.append(self._literal(raw, value))
@@ -2323,7 +2454,7 @@ class Forth(Terminal):
         if not builtin or self._kind(name) != kind:
             return None
         target = self.words[name]
-        self._dependencies[name] = target
+        self._tracker.uses(name, target)
         read = self.pop if tok == 'to' else self._pop_xt
 
         def update():
@@ -2393,8 +2524,7 @@ class Forth(Terminal):
     def _finish_definition(self, last):
         start = self._definition_start
         name, body = self.current_word, self.current_def
-        dependencies = self._dependencies
-        absent, issue = self._absent, self._save_issue
+        tracker = self._tracker
         defines = self._link_blocks(body)
         self._end_definition()
         if name is False:
@@ -2407,11 +2537,7 @@ class Forth(Terminal):
         word = self._define(name, word, body)
         if start is not None:
             word.source_text = start.through(last)
-            word.dependencies = dependencies
-            word.absent, word.save_issue = absent, issue
-            refs = [target.fingerprint() for target in dependencies.values()
-                    if target is not None]
-            word.context = hashlib.sha256(''.join(refs).encode()).hexdigest()
+            tracker.finish(word)
         self._latest = word
         for item in body:
             if isinstance(item, _Ref) and item.word is None:
@@ -2481,7 +2607,7 @@ class Forth(Terminal):
                     self.push(self.parse_literal(raw))
                 else:
                     if source and self._paused:
-                        self._dependencies[tok] = word
+                        self._tracker.uses(tok, word)
                     i = self._invoke(word, tok, tokens, i)
 
     def _invoke(self, word, tok, tokens, i):
@@ -2663,13 +2789,13 @@ class Forth(Terminal):
     # ------------------------------------------------------------------
 
     def _clear_stack(self):
-        if self._stack_floor:
-            self._save_issue = "clears the session stack at compile time"
+        if self._tracker:
+            self._tracker.check_stack(0, clearing=True)
         self.stack.clear()
 
     def _depth(self):
-        if self._stack_floor:
-            self._save_issue = "uses the session stack at compile time"
+        if self._tracker:
+            self._tracker.check_stack(0)
         self.push(len(self.stack))
 
     def push(self, val):
@@ -2678,8 +2804,8 @@ class Forth(Terminal):
     def pop(self):
         if not self.stack:
             raise IndexError("Stack underflow")
-        if len(self.stack) <= self._stack_floor:
-            self._save_issue = "uses the session stack at compile time"
+        if self._tracker:
+            self._tracker.check_stack(len(self.stack) - 1)
         return self.stack.pop()
 
     def _take(self, count):
@@ -2689,8 +2815,8 @@ class Forth(Terminal):
         if len(self.stack) < count:
             raise IndexError("Stack underflow")
         start = len(self.stack) - count  # also correct when count is 0
-        if start < self._stack_floor:
-            self._save_issue = "uses the session stack at compile time"
+        if self._tracker:
+            self._tracker.check_stack(start)
         items = self.stack[start:]
         del self.stack[start:]
         return items
@@ -2710,8 +2836,8 @@ class Forth(Terminal):
             raise IndexError("Stack underflow")
         self.stack.pop()
         index = -1 - depth
-        if len(self.stack) + index < self._stack_floor:
-            self._save_issue = "uses the session stack at compile time"
+        if self._tracker:
+            self._tracker.check_stack(len(self.stack) + index)
         self.push(self.stack.pop(index) if move else self.stack[index])
 
     def _qdup(self):
@@ -2723,8 +2849,8 @@ class Forth(Terminal):
     def _rtop(self, remove=False):
         if not self.rstack:
             raise IndexError("Return stack underflow")
-        if len(self.rstack) <= self._return_floor:
-            self._save_issue = "uses the return stack at compile time"
+        if self._tracker:
+            self._tracker.check_return_stack(len(self.rstack) - 1)
         return self.rstack.pop() if remove else self.rstack[-1]
 
     # ------------------------------------------------------------------
@@ -2961,46 +3087,6 @@ class Forth(Terminal):
     def _get_save_file(self):
         self.push(self._save_file.value)
 
-    def _library_index(self, data):
-        """Read saved records without executing any destination code."""
-        lines = iter(data.decode('utf-8').split('\n'))
-        saved, manual = {}, set()
-        # Chain record digests so deleting or moving an earlier binding
-        # cannot silently change what a later compiled call will use.
-        history = hashlib.sha256()
-        previous = ''
-        for line in lines:
-            if not line.startswith('\\ pyforth-save '):
-                for token in self.tokenize(line):
-                    if previous in (':', 'constant', 'variable', 'value',
-                                    'marker', 'synonym', 'defer'):
-                        manual.add(token.lower())
-                    previous = token.lower()
-                continue
-            previous = ''
-            try:
-                _, _, count, context, digest, *prior = line.split()
-                # Original development files used unchained records.
-                if prior and prior != [history.hexdigest()]:
-                    raise ValueError
-                size = int(count)
-                if not 0 < size <= len(data):
-                    raise ValueError
-                rows = [next(lines) for _ in range(size)]
-                text = '\n'.join(rows)
-                payload = (context + text).encode()
-                if hashlib.sha256(payload).hexdigest() != digest:
-                    raise ValueError
-                tokens = [t for row in rows for t in self.tokenize(row)]
-                if tokens[0] != ':':
-                    raise ValueError
-                name = tokens[1].lower()
-            except (ValueError, StopIteration, IndexError):
-                raise ValueError("Save conflict: edited saved source") from None
-            saved[name] = digest
-            history.update(digest.encode())
-        return saved, manual, history
-
     def _save_candidate(self, name, saved, manual):
         word = self.words.get(name)
         if (not word or word.name != name or word.defines
@@ -3039,33 +3125,9 @@ class Forth(Terminal):
                 or real in self.protected_libraries):
             raise ValueError(f"Cannot save to startup configuration: {path}")
         names = [name] if name is not None else self._changed_names()
-        original = _read_library(path)
-        if self._saved_files.get(path, original) != original:
-            raise ValueError(f"Save conflict: {path} changed on disk")
-        data = original or b''
-        saved, manual, history = self._library_index(data)
-        additions = []
-        for key in names:
-            word = self._save_candidate(key, saved, manual)
-            digest = word.fingerprint()
-            if saved.get(key) == digest:
-                continue
-            text = word.source_text
-            size = text.count('\n') + 1
-            header = f"\\ pyforth-save {size} {word.context} {digest}"
-            additions.append(f"{header} {history.hexdigest()}\n{text}\n")
-            history.update(digest.encode())
-            saved[key] = digest
-        if additions:
-            if data and not data.endswith(b'\n'):
-                data += b'\n'
-            data += ''.join(additions).encode()
-            _replace_library(path, original, data)
-        if names:
-            self._saved_files[path] = data
+        count = self._library.save(path, names, self._save_candidate)
         for key in names:
             self._baseline[key] = self._bindings[key]
-        count = len(additions)
         unit = 'word' if count == 1 else 'words'
         self._out(f"Saved {count} {unit} to {path}\n")
 
@@ -3232,7 +3294,7 @@ class Forth(Terminal):
     def _tick(self, name):
         word = self._lookup(name)
         if self._paused:
-            self._dependencies[name] = word
+            self._tracker.uses(name, word)
         self.push(word)
 
     def _pop_xt(self):
