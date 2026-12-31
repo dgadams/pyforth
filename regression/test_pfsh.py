@@ -26,6 +26,73 @@ ROOT = Path(pyforth.__file__).resolve().parent
 CONTENT = ROOT / 'docs' / 'content'
 
 
+@unittest.skipUnless(os.name == 'posix', 'POSIX job signals')
+class TestJobCleanup(unittest.TestCase):
+    def setUp(self):
+        self.jobs = pfsh._Jobs(print, contextlib.nullcontext)
+        self.job = unittest.mock.Mock(children={42: object()})
+        self.jobs.remember(self.job)
+        platform = unittest.mock.patch.object(sys, 'platform', 'darwin')
+        platform.start()
+        self.addCleanup(platform.stop)
+        sleep = unittest.mock.patch('time.sleep')
+        self.sleep = sleep.start()
+        self.addCleanup(sleep.stop)
+
+    def exit_on_update(self, count):
+        def update():
+            if self.job.update.call_count == count:
+                self.job.children.clear()
+        return update
+
+    def test_close_recovers_and_continues(self):
+        self.job.send.side_effect = [None, PermissionError]
+        # Initial refresh sees a live child. The first recheck reaps it.
+        self.job.update.side_effect = self.exit_on_update(2)
+        other = unittest.mock.Mock(children={43: object()})
+        self.jobs.remember(other)
+        self.jobs.close()
+        expected = [unittest.mock.call(signal.SIGHUP),
+                    unittest.mock.call(signal.SIGCONT)]
+        self.assertEqual(self.job.send.call_args_list, expected)
+        self.assertEqual(other.send.call_args_list, expected)
+        self.sleep.assert_not_called()
+
+    def test_close_waits_for_delayed_exit(self):
+        self.job.send.side_effect = [None, PermissionError]
+        self.job.update.side_effect = self.exit_on_update(3)
+        self.jobs.close()
+        self.assertFalse(self.job.children)
+        self.sleep.assert_called_once()
+
+    def test_close_keeps_permission_error_for_live_child(self):
+        self.job.send.side_effect = [None, PermissionError]
+        with self.assertRaises(PermissionError):
+            self.jobs.close()
+        self.assertTrue(self.job.children)
+        self.assertLessEqual(sum(c.args[0] for c in self.sleep.call_args_list),
+                             .032)
+
+    def test_close_propagates_hangup_denial(self):
+        self.job.send.side_effect = PermissionError
+        with self.assertRaises(PermissionError):
+            self.jobs.close()
+        self.job.send.assert_called_once_with(signal.SIGHUP)
+        self.sleep.assert_not_called()
+
+    def test_close_ignores_missing_group(self):
+        self.job.send.side_effect = ProcessLookupError
+        self.jobs.close()
+        self.sleep.assert_not_called()
+
+    @unittest.mock.patch.object(sys, 'platform', 'linux')
+    def test_close_preserves_other_platform_errors(self):
+        self.job.send.side_effect = [None, PermissionError]
+        with self.assertRaises(PermissionError):
+            self.jobs.close()
+        self.sleep.assert_not_called()
+
+
 class TestJobs(unittest.TestCase):
     def test_listing_refreshes_in_number_order(self):
         lines = []

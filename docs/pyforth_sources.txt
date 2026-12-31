@@ -3748,6 +3748,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import time
 
 from pyforth import Forth, cli_session, main as run_cli, readline, termios
 
@@ -4247,14 +4248,36 @@ class _Jobs:
             return 128 + next(iter(job.stopped.values()))
         return job.last.returncode
 
+    @staticmethod
+    def _finished_after_hangup(job):
+        # On macOS, SIGCONT can fail with EPERM while the group exits.
+        # Allow a bounded interval for waitpid to report every exit.
+        for delay in (0, .001, .002, .004, .008, .016):
+            if delay:
+                time.sleep(delay)
+            job.update()
+            if not job.children:
+                return True
+        return False
+
     def close(self):
         # Wake stopped jobs so they can handle the hangup before exit.
         self.refresh()
         for job in self.table.values():
-            if job.children:
-                with contextlib.suppress(ProcessLookupError):
-                    job.send(signal.SIGHUP)
-                    job.send(signal.SIGCONT)
+            if not job.children:
+                continue
+            try:
+                job.send(signal.SIGHUP)
+            except ProcessLookupError:
+                continue
+            try:
+                job.send(signal.SIGCONT)
+            except ProcessLookupError:
+                continue
+            except PermissionError:
+                if (sys.platform != 'darwin'
+                        or not self._finished_after_hangup(job)):
+                    raise
 
 
 class Shell(Forth):
