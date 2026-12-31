@@ -59,7 +59,7 @@ except ImportError:
     termios = tty = None
     import msvcrt
 
-VERSION = "2.7.0"
+VERSION = "2.7.1"
 
 _COLORS = "black red green yellow blue magenta cyan white".split()
 _STYLES = dict(reset=0, bold=1, dim=2, underline=4, reverse=7)
@@ -1891,6 +1891,9 @@ class _SeparateScopes(ast.NodeTransformer):
         return ast.GeneratorExp(pair, node.generators)
 
 
+_ORIGINAL_BUILTINS = vars(builtins).copy()
+
+
 def _check_python(word, env):
     """Check a named block against the namespace at the time of saving.
 
@@ -1918,11 +1921,43 @@ def _check_python(word, env):
     }
     tree = ast.parse(body)
 
+    def aliases(names):
+        """Follow simple assignments across helper bodies and outer code.
+
+        Keep all possible aliases after reassignment. Losing track of one
+        would allow a delayed helper to inspect a session-only binding.
+        """
+        stmts = [n for n in ast.walk(tree)
+                       if isinstance(n, (ast.Assign, ast.AnnAssign))
+                       and isinstance(n.value, ast.Name)]
+        while True:
+            size = len(names)
+            for stmt in stmts:
+                if stmt.value.id in names:
+                    targets = (stmt.targets if isinstance(stmt, ast.Assign)
+                               else [stmt.target])
+                    names.update(t.id for t in targets
+                                 if isinstance(t, ast.Name))
+            if len(names) == size:
+                return names
+
+    vm_names = aliases({'vm'})
+    builtin_modules = aliases({item.asname or item.name
+                               for node in ast.walk(tree)
+                               if isinstance(node, ast.Import)
+                               for item in node.names
+                               if item.name == 'builtins'})
+
     def reject(name, node):
         """Report the offending reference relative to the saved header."""
         raise ValueError(f"Cannot save {word.name}: {name} at line "
                          f"{getattr(node, 'lineno', 1) + 1}. Use an import "
                          "or a Forth wrapper")
+
+    def original_builtin(name):
+        """Compare identities without invoking user-defined equality."""
+        return (name in _ORIGINAL_BUILTINS and name in vars(builtins)
+                and vars(builtins)[name] is _ORIGINAL_BUILTINS[name])
 
     def check(table, statement, *, module=False, recursive=None):
         """Check global reads in this scope and its nested functions.
@@ -1937,9 +1972,19 @@ def _check_python(word, env):
                 continue
             if not module and not symbol.is_global():
                 continue
-            if name in known or name == recursive:
+            # Python 3.14 synthesizes a module read for annotations.
+            # Never exempt an explicit reference in the submitted source.
+            if (module and name == '__conditional_annotations__'
+                    and isinstance(statement, ast.AnnAssign)
+                    and not any(isinstance(n, ast.Name) and n.id == name
+                                for n in ast.walk(statement))):
                 continue
-            if (standard and name in vars(builtins) and name not in env
+            if name in dynamic:
+                reject(name, statement)
+            if (name in known or name == recursive
+                    or recursive and name in later):
+                continue
+            if (standard and name not in env and original_builtin(name)
                     and not symbol.is_assigned()):
                 continue
             node = next((n for n in ast.walk(statement)
@@ -1957,29 +2002,105 @@ def _check_python(word, env):
                 delayed = statement.name
             check(child, statement, recursive=delayed)
 
-    for stmt in _SeparateScopes().visit(tree).body:
+    def future_bindings(index):
+        """Look ahead only through declarations that cannot call a helper.
+
+        Defaults, annotations, decorators and arbitrary expressions stop the
+        scan. Only the function body gets these names, never its header.
+        """
+        names = set()
+        for item in statements[index + 1:]:
+            if isinstance(item, ast.FunctionDef) and not (
+                    item.decorator_list or item.returns or item.args.defaults
+                    or any(item.args.kw_defaults)
+                    or getattr(item, 'type_params', ())
+                    or any(a.annotation for a in ast.walk(item.args)
+                           if isinstance(a, ast.arg))):
+                names.add(item.name)
+            elif (isinstance(item, ast.Assign)
+                  and isinstance(item.value, ast.Constant)
+                  and all(isinstance(t, ast.Name) for t in item.targets)):
+                names.update(t.id for t in item.targets)
+            elif isinstance(item, ast.Import) and all(
+                    a.name == 'math' for a in item.names):
+                names.update(a.asname or a.name for a in item.names)
+            else:
+                break
+        return names
+
+    # Only simple name assignments preserve our ability to track the VM.
+    # Attribute reads are checked below. Passing the VM to a helper or
+    # packing it into a container could hide a session-dependent lookup.
+    tracked = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Attribute):
+            tracked.add(node.value)
+        elif isinstance(node, ast.Assign) and all(
+                isinstance(t, ast.Name) for t in node.targets):
+            tracked.add(node.value)
+        elif isinstance(node, ast.AnnAssign) and isinstance(node.target,
+                                                          ast.Name):
+            tracked.add(node.value)
+    for node in ast.walk(tree):
+        if (isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load)
+                and node.id in vm_names and node not in tracked):
+            reject(node.id, node)
+
+    statements = _SeparateScopes().visit(tree).body
+    modules = {}
+    safe_methods = {('re', 'compile'), ('codecs', 'lookup')}
+    for index, stmt in enumerate(statements):
+        later = (future_bindings(index)
+                 if isinstance(stmt, ast.FunctionDef) else set())
+        for node in ast.walk(stmt):
+            if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store):
+                modules.pop(node.id, None)
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                modules.pop(node.name, None)
+            if isinstance(node, ast.alias):
+                modules.pop(node.asname or node.name.split('.')[0], None)
+        if isinstance(stmt, ast.Import):
+            for item in stmt.names:
+                modules[item.asname or item.name] = item.name
         for node in ast.walk(stmt):
             if isinstance(node, ast.NamedExpr):
                 reject(node.target.id, node)
-            if isinstance(node, ast.Name) and node.id in dynamic:
+            if (isinstance(node, ast.Name) and node.id in dynamic
+                    and isinstance(node.ctx, ast.Store)):
                 reject(node.id, node)
             if isinstance(node, ast.Attribute):
                 # A method can be captured from an alias before it is
                 # called. Check attribute reads, including bound methods.
                 direct = (isinstance(node.value, ast.Name)
-                          and node.value.id == 'vm')
+                          and node.value.id in vm_names)
+                if (isinstance(node.value, ast.Name)
+                        and node.value.id in builtin_modules
+                        and (node.attr == 'vars'
+                             or not original_builtin(node.attr))):
+                    reject(node.attr, node)
+                if isinstance(node.value, ast.Name) and not direct:
+                    module = modules.get(node.value.id)
+                    if (isinstance(stmt, ast.Expr) and
+                            (module, node.attr) in safe_methods):
+                        continue
                 if (node.attr in dynamic or node.attr.startswith('__')
+                        or node.attr == 'vars' and not direct
                         or node.attr in untracked
                         or direct and node.attr not in known_vm):
                     reject(node.attr, node)
             if isinstance(node, (ast.Global, ast.Delete, ast.ClassDef)):
                 reject(type(node).__name__, node)
+            if isinstance(node, ast.ImportFrom) and node.module == 'builtins':
+                for item in node.names:
+                    if item.name == 'vars' or not original_builtin(item.name):
+                        reject(item.name, node)
             if isinstance(node, ast.alias) and node.name in dynamic | {'*'}:
                 reject(node.name, node)
         table = symtable.symtable(ast.unparse(stmt), '<save>', 'exec')
         check(table, stmt, module=True)
-        if isinstance(stmt, (ast.Assign, ast.Import, ast.ImportFrom,
-                             ast.FunctionDef, ast.AsyncFunctionDef)):
+        if (isinstance(stmt, (ast.Assign, ast.Import, ast.ImportFrom,
+                              ast.FunctionDef, ast.AsyncFunctionDef))
+                or isinstance(stmt, ast.AnnAssign) and stmt.value is not None):
             for sym in table.get_symbols():
                 if sym.is_imported() or sym.is_assigned():
                     known.add(sym.get_name())
@@ -2135,6 +2256,68 @@ def _record_name(rows, saved=(), manual=()):
     return name
 
 
+_GENERATED = object()
+
+
+def _index_manual(tokens, manual, aliases, saved):
+    """Reserve handwritten names without running destination code.
+
+    Consume parsing operands once. SYNONYM captures its target at declaration
+    time. A colon word containing a definer may consume input when invoked,
+    so refuse to guess which names that invocation creates.
+    """
+    definers = {':', 'constant', 'variable', 'value',
+                'marker', 'synonym', 'defer'}
+    uncertain = "Save conflict: uncertain names. Use a separate managed file"
+    current = None
+    interpreting = False
+    stream = iter(tokens)
+    for token in stream:
+        shadowed = token in manual or token in saved
+        action = aliases.get(token, None if shadowed else token)
+        if action in ('[', ']'):
+            interpreting = action == '['
+            continue
+        if action in ('evaluate', 'include', 'require', 'execute', _GENERATED):
+            if current is None or interpreting:
+                raise ValueError(uncertain)
+            aliases[current] = _GENERATED
+            continue
+        if action in definers:
+            if current is not None:
+                if interpreting:
+                    raise ValueError(uncertain)
+                aliases[current] = _GENERATED
+                continue
+            name = next(stream, None)
+            if name is None:
+                raise ValueError(uncertain)
+            target = None
+            if action == 'synonym':
+                original = next(stream, None)
+                if original is None:
+                    raise ValueError(uncertain)
+                target = aliases.get(original, original)
+            elif action == 'marker':
+                # Invoking the marker can restore an earlier parser binding.
+                # Propagate uncertainty through synonyms and colon wrappers.
+                target = _GENERATED
+            elif action == ':':
+                current = name
+            manual.add(name)
+            aliases[name] = target
+        elif token == ';':
+            current = None
+        else:
+            spec = CORE_VOCABULARY.get(action)
+            for _ in range(PARSE_SKIP.get(action, spec.names if spec else 0)):
+                if next(stream, None) is None:
+                    raise ValueError(uncertain)
+    if current is not None or interpreting:
+        raise ValueError(uncertain)
+    tokens.clear()
+
+
 class Library:
     """Read and append source records, remembering each destination per VM."""
 
@@ -2206,31 +2389,28 @@ class Library:
         # Chain record digests so deleting or moving an earlier binding
         # cannot silently change what a later compiled call will use.
         history = hashlib.sha256()
-        previous = ''
+        tokens, aliases = [], {}
         for line in lines:
             if line.rstrip() == '\\ pyforth-save':
                 raise ValueError("Save conflict: truncated record header")
             if not line.startswith('\\ pyforth-save '):
                 header = line.lower().split()
                 if header[:1] == ['py:']:
+                    _index_manual(tokens, manual, aliases, saved)
                     if len(header) > 2:
                         raise ValueError("Save conflict: invalid PY: header")
                     if len(header) == 2:
                         manual.add(header[1])
+                        aliases[header[1]] = None
                     for row in lines:
                         if row.strip().lower() == ';py':
                             break
                     else:
                         raise ValueError("Save conflict: unclosed PY: block")
-                    previous = ''
                     continue
-                for token in tokenize(line):
-                    if previous in (':', 'constant', 'variable', 'value',
-                                    'marker', 'synonym', 'defer'):
-                        manual.add(token.lower())
-                    previous = token.lower()
+                tokens.extend(token.lower() for token in tokenize(line))
                 continue
-            previous = ''
+            _index_manual(tokens, manual, aliases, saved)
             try:
                 _, _, count, context, digest, *prior = line.split()
                 # Original development files used unchained records.
@@ -2251,7 +2431,9 @@ class Library:
                     NameError):
                 raise ValueError("Save conflict: edited saved source") from None
             saved[name] = digest
+            aliases.pop(name, None)
             history.update(digest.encode())
+        _index_manual(tokens, manual, aliases, saved)
         return saved, manual, history
 
     @staticmethod
@@ -3561,15 +3743,21 @@ class Forth(Terminal):
                 raise ValueError(f"Cannot save {name}: use a direct literal "
                                  "declaration with a base prefix if needed")
             raise ValueError(f"Cannot save {name}: need source text")
+        # An identical record adds no replay step. Ignore only the name
+        # introduced by that constant, never a different destination binding.
+        repeat = (word.kind == 'constant'
+                  and saved.get(name) == word.fingerprint())
         if word.kind == 'constant' and (
-                'constant' in manual or 'constant' in saved):
+                'constant' in manual or
+                ('constant' in saved and not (repeat and name == 'constant'))):
             raise ValueError(f"Cannot save {name}: CONSTANT was rebound")
         if word.kind == 'python':
             _check_python(word, self.py_env)
         if word.save_issue:
             raise ValueError(f"Cannot save {name}: {word.save_issue}")
         for missing in word.absent:
-            if (missing in saved or missing in manual
+            if ((missing in saved and not (repeat and missing == name))
+                    or missing in manual
                     or missing in self._startup):
                 raise ValueError(f"{name}: expected {missing} to be undefined")
         if name in manual:

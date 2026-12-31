@@ -1,4 +1,4 @@
-# PyForth 2.7.0
+# PyForth 2.7.1
 
 PyForth is a Forth-inspired interpreter written in Python. It runs interactively
 or executes `.fs` scripts. It uses Python objects on the data stack and does
@@ -62,7 +62,7 @@ python3 pyforth.py -e '7 dup * . cr' --no-repl
 python3 pyforth.py
 ~~~
 
-The version commands should print `pyforth 2.7.0` and `pfsh 2.7.0`.
+The version commands should print `pyforth 2.7.1` and `pfsh 2.7.1`.
 The calculation prints `49`. At the `=>` prompt, type `bye` to exit.
 Use `python3 pfsh.py` for the shell. On Windows use `py` instead of
 `python3`. For full POSIX shell features use WSL.
@@ -238,9 +238,20 @@ In another session, `"./math.fs" require 6 8 scaled-sum . cr` prints 200.
 Back up shared libraries before extending them. Use 2.7.0 or later for
 managed files containing Python or constant records.
 
+Saving again leaves identical records in place, even for declarations such
+as `42 constant 42`. The saver scans handwritten names and direct synonyms
+without running the file. If a custom defining word makes the destination
+uncertain, select a separate managed file. A failed save leaves the file
+and pending names unchanged.
+
 Bare `py:` executes at `;py`. A named block runs on each call with a fresh
 copy of the Python namespace. Import modules inside the word, including
 `math` and `os`. Session globals and dynamic calls can prevent saving.
+Use the original Python builtins and the supplied stack helpers. The saver
+checks for session dependencies, including indirect VM lookups. A helper
+can read a later literal assignment, plain helper definition or `import math`
+when no intervening statement could call it. For more complex cases, bind
+dependencies before defining the helper. These checks are conservative.
 Python runs with your privileges. Only load trusted source.
 
 For a constant, put one literal and `constant name` on the same line.

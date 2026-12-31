@@ -91,6 +91,124 @@ class TestSaving(unittest.TestCase):
             self.assertEqual(pending, vm._changed_names())
             self.assertFalse(self.path.exists())
 
+    def test_portability_conflicts(self):
+        """Reject hidden bindings without publishing any part of a batch."""
+        import builtins
+        vm = self.vm
+        vm.feed_line(': first-good 1 ;')
+        cases = [
+            ('synonym make constant 99 make 42', '42 constant probe'),
+            (': make constant ; 99 make 42', '42 constant probe'),
+            ('synonym make constant 99 make constant', '42 constant probe'),
+            ('synonym make constant 7 make probe', 'py: probe\npush(42)\n;py'),
+        ]
+        for body in ('from builtins import vars as scope\npush(scope())',
+                     'import builtins as b\npush(b.vars())',
+                     'import builtins as vm\npush(vm.vars())',
+                     'import builtins as b\nc = b\npush(c.abs(-3))',
+                     'push(added_value)', 'push(abs(-3))',
+                     'v = vm\npush(v._kind("first-good"))',
+                     'v = vm\nw = v\npush(w._word_defined("first-good"))'):
+            cases.append(('', 'py: probe\n' + body + '\n;py'))
+        for prefix, source in cases:
+            vm.load_stream(io.StringIO(source))
+            for command in ('save-word probe', 'save-words'):
+                with self.subTest(prefix=prefix, source=source, command=command):
+                    vm._library = pyforth.Library()
+                    self.path.write_text(prefix + '\n')
+                    before = self.path.read_bytes(), vm._changed_names()
+                    with unittest.mock.patch.object(builtins, 'abs', lambda n: 42), \
+                            unittest.mock.patch.object(builtins, 'added_value', 42,
+                                                       create=True):
+                        with self.assertRaises(ValueError):
+                            vm.feed_line(command)
+                    self.assertEqual(before, (self.path.read_bytes(), vm._changed_names()))
+
+    def test_uncertain_replay(self):
+        """Reject rollback and escaped VM references before publishing a batch."""
+        prefix = 'synonym make constant marker restore : make 1 ; '
+        cases = [
+            (prefix + 'restore 99 make 42', '42 constant probe'),
+            (prefix + 'synonym undo restore undo 99 make 42',
+             '42 constant probe'),
+            ('', 'py: probe\ndef check(v): return v._word_defined("first-good")'
+             '\npush(check(vm))\n;py'),
+            ('', 'py: probe\nv, = (vm,)\npush(v._kind("first-good"))\n;py'),
+            ('', 'py: probe\na = vm\ndef check(v): return v._kind("first-good")'
+             '\npush(check(v=a))\n;py'),
+        ]
+        for header, source in cases:
+            for command in ('save-word probe', 'save-words'):
+                with self.subTest(header=header, source=source, command=command):
+                    vm = Forth()
+                    path = self.path.as_posix()
+                    vm.feed_line(f'"{path}" to save-file : first-good 1 ;')
+                    vm.load_stream(io.StringIO(source))
+                    self.path.write_text(header + '\n')
+                    before = self.path.read_bytes(), vm._changed_names()
+                    with self.assertRaises(ValueError):
+                        vm.feed_line(command)
+                    self.assertEqual(self.path.read_bytes(), before[0])
+                    self.assertEqual(vm._changed_names(), before[1])
+
+    def test_unused_marker_and_stack_alias(self):
+        """A marker declaration and direct stack access remain portable."""
+        self.path.write_text('marker restore\n')
+        self.vm.load_stream(io.StringIO('py: probe\na = vm\na.push(42)\n;py'))
+        self.vm.feed_line('save-words')
+        fresh = Forth()
+        fresh.load_file(self.path)
+        fresh.feed_line('probe')
+        self.assertEqual(fresh.stack, [42])
+
+    def test_repeat_constant(self):
+        """A record cannot shadow its own literal or definer before replay."""
+        for name in ('42', 'constant'):
+            path = self.path.with_name(name + '.fs')
+            for command in ('save-word ' + name, 'save-words'):
+                vm = Forth()
+                vm.feed_line(f'"{path}" to save-file')
+                if path.exists():
+                    vm.load_file(path)
+                else:
+                    vm.feed_line(f'42 constant {name}')
+                vm.feed_line(command)
+                before = path.read_bytes()
+                vm.feed_line('save-word ' + name)
+                self.assertEqual(path.read_bytes(), before)
+                self.assertEqual(vm._changed_names(), [])
+
+    def test_portable_bindings(self):
+        """Resolve helper globals at safe call sites and respect imported names."""
+        for body in ('x: int = 42\npush(x)',
+                     'def f(): return g()\ndef g(): return 42\npush(f())',
+                     'def f(): return n\nn = 42\npush(f())',
+                     'def f(): return math.pi\nimport math\npush(f())',
+                     'def f(eval): return eval + 1\npush(f(41))',
+                     'import re as r\npush(r.compile("ab").pattern)',
+                     'import codecs\npush(codecs.lookup("utf8").name)'):
+            with self.subTest(body=body):
+                self.vm.load_stream(io.StringIO('py: probe\n' + body + '\n;py'))
+                self.vm.feed_line('save-word probe')
+        for body in ('x: int\npush(x)', 'def f(): return n\nf()\nn = 42',
+                     'def f(): return n\ndef g(x=f()): pass\nn = 42',
+                     'def f(): return n\n@f\ndef g(): pass\nn = 42'):
+            self.vm.load_stream(io.StringIO('py: probe\n' + body + '\n;py'))
+            with self.assertRaises(ValueError):
+                self.vm.feed_line('save-word probe')
+
+    def test_manual_operands(self):
+        """HELP arguments and synonym targets do not declare new names."""
+        for prefix, number in [(': show help constant 42 ;', 42),
+                               ('synonym make constant 99 make other', 99)]:
+            path = self.path.with_name(str(number))
+            path.write_text(prefix + '\n')
+            self.vm.feed_line(f'"{path}" to save-file {number} constant probe save-word probe')
+            fresh = Forth()
+            fresh.load_file(path)
+            fresh.feed_line('probe')
+            self.assertEqual(fresh.pop(), number)
+
     def test_literal_declarations(self):
         """Check exact types because bool and int compare equal in Python."""
         pairs = [('2', 2), ('-7', -7), ('$ff', 255), ('0', 0),

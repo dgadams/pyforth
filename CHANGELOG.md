@@ -1,5 +1,40 @@
 # Changelog
 
+## 2.7.1
+
+This maintenance release improves the reliability and portability of saved
+definitions in PyForth and PFSH.
+
+### Fixes
+
+- `SAVE-WORD` and `SAVE-WORDS` recognize direct aliases of defining words
+  and distinguish name operands from declarations. They reject appends
+  when handwritten code makes destination bindings uncertain, including
+  when a marker can restore earlier bindings.
+- Named Python word checks catch modified builtins, indirect namespace
+  access and session-dependent references through VM aliases.
+- Saving an identical constant again no longer fails or adds a duplicate
+  record, even when its name matches its literal value or `CONSTANT`.
+- The saver accepts initialized annotated assignments, straightforward
+  helper references to later bindings, and calls such as `re.compile`
+  and `codecs.lookup` on directly imported modules.
+
+### Compatibility and upgrading
+
+Existing managed libraries need no migration. Back up shared libraries
+before extending them. Reload with the same startup vocabulary and decimal
+base. Failed saves preserve file contents and pending definitions.
+
+Python 3.9 remains supported. Ambiguous Python constructs still receive
+conservative checks. Direct literal rules and `s"` handling are unchanged.
+
+### Verification
+
+All 328 regression tests passed on each of Python 3.9, 3.11, 3.12, 3.13
+and 3.14. All 1,600 macOS portability trials passed across both launcher
+directions and both save commands, including fresh reload and repeat-save
+checks.
+
 ## 2.7.0
 
 - Define Python words with `py: name`. They compile at `;py` and run on
