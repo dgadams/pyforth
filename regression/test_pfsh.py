@@ -26,6 +26,52 @@ ROOT = Path(pyforth.__file__).resolve().parent
 CONTENT = ROOT / 'docs' / 'content'
 
 
+class TestJobs(unittest.TestCase):
+    def test_listing_refreshes_in_number_order(self):
+        lines = []
+        jobs = pfsh._Jobs(lines.append, contextlib.nullcontext)
+        for number, name in enumerate(('first', 'second'), 1):
+            job = unittest.mock.Mock(group=100 + number, label=name)
+            job.update.side_effect = lambda job=job: setattr(job, 'state', 'Running')
+            self.assertEqual(jobs.remember(job), number)
+        jobs.show()
+        self.assertEqual(lines, ['[1] Running 101 first\n',
+                                 '[2] Running 102 second\n'])
+
+    def test_wait_retains_stopped_and_collects_terminated(self):
+        jobs = pfsh._Jobs(print, contextlib.nullcontext)
+        job = unittest.mock.Mock(children={42: object()}, stopped={42: 19})
+        number = jobs.remember(job)
+        self.assertEqual(jobs.wait(number), 128 + 19)
+        self.assertIs(jobs.table[number], job)
+        job.stopped.clear()
+        job.children.clear()
+        job.last.returncode = -15
+        self.assertEqual(jobs.wait(number), -15)
+        self.assertFalse(jobs.table)
+        self.assertEqual(jobs.remember(unittest.mock.Mock()), number + 1)
+
+    def test_foreground_error_releases_display(self):
+        events = []
+
+        @contextlib.contextmanager
+        def lend_display(active):
+            events.append(active)
+            try:
+                yield
+            finally:
+                events.append('restored')
+
+        jobs = pfsh._Jobs(print, lend_display)
+        number = jobs.remember(unittest.mock.Mock(children={42: object()}))
+        with unittest.mock.patch.object(pfsh, '_terminal_fd', return_value=0), \
+                unittest.mock.patch.object(jobs, 'foreground', side_effect=OSError):
+            with self.assertRaises(OSError):
+                jobs.wait(number, foreground=True)
+        self.assertEqual(events, [True, 'restored'])
+        self.assertIn(number, jobs.table)
+
+
 class TestShellMode(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
@@ -188,6 +234,32 @@ class TestShellMode(unittest.TestCase):
         self.assertFalse(f.jobs.table)
         self.assertFalse(job.children)
 
+    def test_managed_pipeline_status(self):
+        shell = Shell()
+        shell.status = 42
+        children = [unittest.mock.Mock(pid=1, returncode=3),
+                    unittest.mock.Mock(pid=2, returncode=7)]
+        with unittest.mock.patch.object(subprocess, 'Popen', side_effect=children), \
+                unittest.mock.patch.object(shell.jobs, 'foreground'):
+            code = shell._run_stages([['first'], ['last']], 0, False, None)
+        self.assertEqual((code, shell.status), (7, 7))
+
+    @unittest.skipUnless(os.name == 'posix', 'POSIX process groups')
+    def test_background_status_and_redirected_jobs(self):
+        shell = Shell()
+        shell.status = 42
+        target = self.home / 'jobs.txt'
+        with contextlib.redirect_stdout(io.StringIO()):
+            shell.feed_line('$ exit 6 &')
+            shell.feed_line('$! $?')
+            self.assertEqual(shell.stack, [1, 0])
+            shell.jobs.table[1].update(block=True)
+            shell.feed_line(f'$ jobs > "{target}"')
+        self.assertIn('[1] Done (6)', target.read_text())
+        shell.feed_line('$ wait %1')
+        self.assertEqual(shell.status, 6)
+        self.assertFalse(shell.jobs.table)
+
     def test_child_refresh_before_input(self):
         shell = Shell()
         shell._reading = True
@@ -271,8 +343,8 @@ class TestShellMode(unittest.TestCase):
         self.assertIn('[1] Done (4)', out.getvalue())
         with self.assertRaises(ValueError):
             f.jobs.send(1, 'TERM')
-        f.feed_line('fg')
-        self.assertEqual(f.stack, [4])
+        f.feed_line('fg $?')
+        self.assertEqual(f.stack, [4, 4])
         with unittest.mock.patch.object(os, 'killpg') as send:
             for bad in (0, -1, 1, True, '1', os.getpid()):
                 with self.assertRaises(ValueError):
@@ -405,7 +477,7 @@ class TestShellMode(unittest.TestCase):
 
     @unittest.skipUnless(os.name == 'posix', 'POSIX signals')
     def test_foreground_resumes_only_stopped_jobs(self):
-        jobs = Shell().jobs
+        jobs = pfsh._Jobs(print, contextlib.nullcontext)
         job = unittest.mock.Mock()
         job.stopped = {}
         with unittest.mock.patch.object(pfsh, '_foreground',

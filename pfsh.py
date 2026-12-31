@@ -450,8 +450,9 @@ def _foreground(job, fd):
 class _Jobs:
     """Translate session-local job numbers to owned process groups."""
 
-    def __init__(self, vm):
-        self.vm = vm
+    def __init__(self, out, lend_display):
+        self._out = out
+        self._lend_display = lend_display
         self.table = {}
         self.latest = 0
 
@@ -467,7 +468,7 @@ class _Jobs:
     def show(self):
         self.refresh()
         for number, job in self.table.items():
-            self.vm._out(f'[{number}] {job.state} {job.group} {job.label}\n')
+            self._out(f'[{number}] {job.state} {job.group} {job.label}\n')
 
     def get(self, number):
         if type(number) is not int or number not in self.table:
@@ -493,7 +494,7 @@ class _Jobs:
         job = self.get(number)
         if foreground and job.children:
             fd = _terminal_fd()
-            with self.vm.lend_display(fd is not None):
+            with self._lend_display(fd is not None):
                 self.foreground(job, fd)
         else:
             job.update(block=True)
@@ -512,12 +513,11 @@ class _Jobs:
                     job.send(signal.SIGCONT)
             job.update(block=True)
 
-    def result(self, job):
+    @staticmethod
+    def result(job):
         if job.stopped:
-            self.vm.status = 128 + next(iter(job.stopped.values()))
-        else:
-            self.vm.status = job.last.returncode
-        return self.vm.status
+            return 128 + next(iter(job.stopped.values()))
+        return job.last.returncode
 
     def close(self):
         # Wake stopped jobs so they can handle the hangup before exit.
@@ -560,7 +560,7 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
         self._worker = False
         self._capturing = False
         self._shell_ready = False
-        self.jobs = _Jobs(self)
+        self.jobs = _Jobs(self._out, self.lend_display)
         self._dirs = []
         self.aliases = {}
         super().__init__(args=args, startup=startup, interactive=interactive)
@@ -581,6 +581,10 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
                 self.load_file(personal)
         self._finish_startup()
 
+    def _wait_word(self, foreground=False):
+        self.status = self.jobs.wait(self.pop(), foreground)
+        self.push(self.status)
+
     def _install_words(self):
         """Bind OS operations to this interpreter. shell.fs composes them."""
         actions = {
@@ -598,8 +602,8 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
             'pipe&': lambda: self.push(self._pipeline(self.pop(), False, True)),
             'jobs': self.jobs.show,
             '$!': lambda: self.push(self.jobs.latest),
-            'wait': lambda: self.push(self.jobs.wait(self.pop())),
-            'fg': lambda: self.push(self.jobs.wait(self.pop(), True)),
+            'wait': self._wait_word,
+            'fg': lambda: self._wait_word(foreground=True),
             'signal': lambda: self.jobs.send(*self._take(2)),
             'pid': lambda: self.push(os.getpid()),
         }
@@ -1260,7 +1264,8 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
                 if job.stopped:
                     number = self.jobs.remember(job)
                     self._out(f'[{number}] Stopped {job.label}\n')
-                return self.jobs.result(job)
+                self.status = self.jobs.result(job)
+                return self.status
             # Drain stdout before waiting, even if it exceeds a pipe buffer.
             output, _ = children[-1].communicate()
             for child in children[:-1]:

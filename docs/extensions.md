@@ -76,8 +76,16 @@ the continuation prompt when a template omits the mode field.
 ## Private PyForth dependencies used by PFSH
 
 These are subclass hooks and internal dependencies. Ordinary word extensions
-can use the public methods above. The list includes calls through super and
-the job controller.
+can use the public methods above. The list includes calls through `super()`.
+
+`Shell` passes two callbacks to `_Jobs`. Job listings use `_out(text)` so
+redirection still applies. Foreground waits use `lend_display(foreground)`
+to restore the display even when a wait fails.
+
+`_Jobs` returns an exit code, a negative signal number or 128 plus the stop
+signal. `Shell` sets `$?` for foreground pipelines and native commands.
+The Forth words `wait` and `fg` also push that status. A background launch
+sets `$?` to zero and makes the job number available through `$!`.
 
 | Member | Contract |
 |---|---|
