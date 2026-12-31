@@ -1,5 +1,15 @@
 # Upgrading PyForth
 
+## Moving from 2.6.0 to 2.6.1
+
+Keep your startup files and saved libraries. Both launchers use the same
+record format as 2.6.0. The documented Python extension methods are unchanged.
+
+Extensions using the internal helpers `takes` or `defining` need review.
+Those helpers were removed. Parsing metadata now lives on `WordSpec` and
+`Word` as `names` and `defines`. For a zero-argument action, continue to
+use `vm.define(name, action)`.
+
 ## Moving from 2.5.x to 2.6.0
 
 Keep your existing startup files and saved libraries. The file format,

@@ -2243,13 +2243,43 @@ class TestReference(unittest.TestCase):
                             self.assertEqual(Path.cwd(), demo)
                             self.assertFalse(vm.stack)
 
+    def test_saving_walkthrough(self):
+        from pfsh import Shell
+
+        pages = json.loads((CONTENT / 'guides.json').read_text(encoding='utf-8'))
+        lesson = next(p for p in pages if p.get('walkthrough') == 'saving')
+        create, extend = [b['code'] for b in lesson['sections'] if 'code' in b]
+        for writer, reader in ((Forth, Shell), (Shell, Forth)):
+            with tempfile.TemporaryDirectory() as home, contextlib.ExitStack() as ctx:
+                ctx.callback(os.chdir, os.getcwd())
+                os.chdir(home)
+                ctx.enter_context(unittest.mock.patch.dict(os.environ, HOME=home,
+                                                           USERPROFILE=home))
+                with contextlib.redirect_stdout(io.StringIO()):
+                    vm = writer(startup=True)
+                    for line in create:
+                        vm.feed_line(line)
+                path = Path('mywords.fs')
+                original = path.read_bytes()
+                with contextlib.redirect_stdout(io.StringIO()) as out:
+                    vm = reader(startup=True)
+                    for line in extend:
+                        vm.feed_line(line)
+                self.assertEqual(out.getvalue().split()[:5],
+                                 ['81', 'cube', 'Saved', '1', 'word'])
+                self.assertTrue(path.read_bytes().startswith(original))
+                self.assertEqual(vm._changed_names(), [])
+                fresh = writer(startup=True)
+                fresh.feed_line('"./mywords.fs" require 3 fourth 3 cube')
+                self.assertEqual(fresh.stack, [81, 27])
+
     def test_topic_and_guide_examples(self):
         for file in ('sections', 'primer', 'guides'):
             pages = json.loads((CONTENT / (file + '.json')).read_text(
                 encoding='utf-8'))
             for page in pages:
-                if page.get('walkthrough') == 'loading':
-                    continue  # Run in order in test_source_loading_walkthrough.
+                if page.get('walkthrough') in ('loading', 'saving'):
+                    continue  # Dedicated walkthrough tests share files across steps.
                 if page['title'] in ('Direct execution and native pipelines',
                                      'PFSH command routing',
                                      'Native command lines',

@@ -196,10 +196,11 @@
   },
   {
     "title": "Saving interactive definitions",
+    "walkthrough": "saving",
     "sections": [
       {
         "heading": "Choose a library for this session",
-        "description": "Each session starts with an empty SAVE-FILE. TO consumes the path and selects an absolute destination, expanding ~ if necessary. You can change directories later without redirecting your work. Enter the following lines one at a time.",
+        "description": "Each session starts with an empty SAVE-FILE. TO consumes the path and selects an absolute destination, expanding ~ if necessary. You can change directories later without redirecting your work. CHANGED lists square and fourth. SAVE-WORD saves square, leaving fourth for SAVE-WORDS.",
         "code": [
           "\"./mywords.fs\" to save-file",
           "checkpoint",
@@ -211,15 +212,21 @@
         ]
       },
       {
-        "heading": "Reload in a fresh session",
-        "description": "CHANGED lists square and fourth in that order. SAVE-WORD reads square directly from the input. Try CHANGED again before SAVE-WORDS and you will see only fourth. The batch save reports one word and the path. A second batch save reports zero. These commands leave the data stack alone. Start a fresh session in the same directory and enter this line.",
-        "steps": [
-          "\"./mywords.fs\" require 3 fourth ."
+        "heading": "Extend the library in a fresh session",
+        "description": "Start in the same directory. REQUIRE loads trusted source. TO SAVE-FILE selects the destination. Run CHECKPOINT before editing because it marks every current definition as clean, including the ones just loaded.",
+        "code": [
+          "\"./mywords.fs\" require",
+          "\"./mywords.fs\" to save-file",
+          "checkpoint",
+          "3 fourth . cr",
+          ": cube dup square * ;",
+          "changed",
+          "save-words"
         ]
       },
       {
         "heading": "Recover from a failed save",
-        "description": "This loads your trusted source and prints 81. The first call to SQUARE turns 3 into 9 and the second turns 9 into 81. No startup file has changed. If a save fails, keep the original session open while you investigate.",
+        "description": "The calculation prints 81. CHANGED lists only cube and SAVE-WORDS appends one definition. If a save fails, keep the session open while you investigate.",
         "steps": [
           "Run CHANGED to see what is still pending.",
           "Check the path, permissions and any edits made outside PyForth.",

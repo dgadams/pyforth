@@ -1,4 +1,4 @@
-# PyForth 2.6.0
+# PyForth 2.6.1
 
 PyForth is a Forth-inspired interpreter written in Python. It runs interactively
 or executes `.fs` scripts. It uses Python objects on the data stack and does
@@ -62,7 +62,7 @@ python3 pyforth.py -e '7 dup * . cr' --no-repl
 python3 pyforth.py
 ~~~
 
-The version commands should print `pyforth 2.6.0` and `pfsh 2.6.0`.
+The version commands should print `pyforth 2.6.1` and `pfsh 2.6.1`.
 The calculation prints `49`. At the `=>` prompt, type `bye` to exit.
 Use `python3 pfsh.py` for the shell. On Windows use `py` instead of
 `python3`. For full POSIX shell features use WSL.
@@ -189,8 +189,23 @@ save-word square
 save-words
 ~~~
 
-In a fresh session from the same directory, `"./mywords.fs" require 3 fourth .`
-prints 81. Only load trusted files. Saving never enables automatic loading.
+To extend the library, start a fresh session in the same directory.
+Load only trusted files. `require` loads the definitions, and `to save-file`
+selects where to write. Run `checkpoint` before making new edits because it
+marks **all** current definitions as clean, including those just loaded.
+
+~~~forth
+"./mywords.fs" require
+"./mywords.fs" to save-file
+checkpoint
+3 fourth . cr
+: cube dup square * ;
+changed
+save-words
+~~~
+
+The calculation prints 81. Only `cube` appears in `changed`, and the save
+appends one definition. Saving never enables automatic loading.
 
 `checkpoint` marks the current dictionary as clean. `changed` lists new and
 redefined names in definition order. Saving clears only the saved names.

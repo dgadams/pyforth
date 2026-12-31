@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.6.1
+
+- Retry an interrupted save after the library has been written without
+  duplicating definitions. PyForth still rejects conflicting external edits.
+- Fixed an intermittent macOS error when a stopped job exited during PFSH
+  shutdown. Permission errors still surface if children remain alive.
+- Made word registration metadata explicit and separated PFSH job tracking
+  from terminal input and exit status handling.
+- Added a walkthrough for extending a saved library with REQUIRE and
+  CHECKPOINT. Existing libraries and startup files need no conversion.
+- Expanded regression coverage from 279 to 302 tests and upgraded the
+  GitHub Actions checkout and Python setup steps to v7.
+
 ## 2.6.0
 
 - Existing saved libraries and startup files need no conversion. PyForth and
