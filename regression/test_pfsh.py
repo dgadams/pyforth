@@ -233,8 +233,11 @@ class TestShellMode(unittest.TestCase):
 
     @unittest.skipUnless(os.name == 'posix', 'POSIX controlling terminal')
     def test_terminal_job_control(self):
+        import fcntl
         import pty
         import select
+        import struct
+        import termios
         import time
 
         # Establish a separate controlling terminal in a fresh interpreter.
@@ -248,6 +251,10 @@ class TestShellMode(unittest.TestCase):
         master, slave = pty.openpty()
         self.addCleanup(os.close, master)
         try:
+            # A fresh Linux PTY can report 0x0 on Python 3.9. Start with
+            # a real display size before the editor resizes it to 32 rows.
+            fcntl.ioctl(slave, termios.TIOCSWINSZ,
+                        struct.pack("HHHH", 24, 80, 0, 0))
             proc = subprocess.Popen(
                 [sys.executable, '-c', setup, pfsh.__file__],
                 stdin=slave, stdout=slave, stderr=slave, env=self.env,

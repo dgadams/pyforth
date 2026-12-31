@@ -844,8 +844,9 @@ class TestForth(unittest.TestCase):
 
     def test_files_shell_and_require(self):
         with tempfile.TemporaryDirectory() as root:
-            data = os.path.join(root, 'data.txt')
-            lib = os.path.join(root, 'lib.fs')
+            # Backslashes in quoted Forth strings introduce escapes.
+            data = (Path(root) / 'data.txt').as_posix()
+            lib = (Path(root) / 'lib.fs').as_posix()
             self.eval_line(f'"1" "{lib}" write-file')
             self.eval_line(f'"{lib}" require "{lib}" require')
             self.eval_line(f'"hi" "{data}" write-file "{data}" read-file')
