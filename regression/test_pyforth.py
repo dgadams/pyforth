@@ -1748,6 +1748,35 @@ class TestRegressions(unittest.TestCase):
                          {name for name, spec in vocabulary.items()
                           if spec.bind is not None})
 
+    def test_registration_metadata(self):
+        definers = {'variable', 'value', 'constant', 'defer'}
+        readers = {"'", 'to', 'save-word', 'marker', 'is', 'help', 'see',
+                   'words-in', 'words-like'}
+        for name, word in self.f.words.items():
+            with self.subTest(name=name):
+                spec = pyforth.CORE_VOCABULARY[name]
+                count = 2 if name == 'synonym' else int(name in readers | definers)
+                expected = (count, name in definers)
+                self.assertEqual((spec.names, spec.defines), expected)
+                self.assertEqual((word.names, word.defines), expected)
+
+    def test_registration_binds_each_vm(self):
+        other = Forth()
+        self.f.push(7)
+        other.push(8)
+        self.f.words['dup']()
+        self.assertEqual(self.f.stack, [7, 7])
+        self.assertEqual(other.stack, [8])
+
+    def test_registration_nested_definers(self):
+        self.run_source(': make constant ; : wrap make ; 42 wrap answer answer')
+        self.assertEqual(self.f.stack, [42])
+        for name in ('make', 'wrap'):
+            word = self.f.words[name]
+            self.assertEqual((word.names, word.defines), (1, True))
+        answer = self.f.words['answer']
+        self.assertEqual((answer.names, answer.defines), (0, False))
+
     def test_default_file_and_clock_words(self):
         self.f.load_file(os.path.join(os.path.dirname(pyforth.__file__), 'pyforth.fs'))
         for name in ('phi', 'date', 'time', 'read-lines', 'read-file'):
@@ -1996,7 +2025,10 @@ class TestReference(unittest.TestCase):
             fields = {kw.arg: kw.value for kw in entry.keywords}
             if 'bind' not in fields:
                 continue  # Parser syntax has no implementation factory.
-            factory = ast.dump(fields['bind'])
+            # SAVE-WORD and SAVE-WORDS share an action but parse
+            # different numbers of names.
+            spec = pyforth.CORE_VOCABULARY[name]
+            factory = (ast.dump(fields['bind']), spec.names, spec.defines)
             other = factories.setdefault(factory, name)
             self.assertEqual(name, other, f'Use an alias for {other}')
 
