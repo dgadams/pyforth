@@ -1129,11 +1129,14 @@ $? . cr
 $ exit 7 &
 $ fg
 $? . cr
-$ true &
+$ exit 8 &
+$ exit 9 &
 $ wait
 $? . cr
+$ jobs
 """)
         self.assertIn('Stopped', result.stdout, result.stderr)
+        self.assertTrue(result.stdout.endswith('0 \n'), result.stdout)
         self.assertEqual([s for s in result.stdout.splitlines() if not s.startswith('[')],
                          ['-15 ', '7 ', '0 '], result.stderr)
 

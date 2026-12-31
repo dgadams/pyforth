@@ -1,86 +1,166 @@
-# PyForth restart after 2.6.0
+# PyForth after 2.6.0
 
-Prepared December 30 for December 31, 2026. Work in `~/work/pyforth`.
-This replaces the planning advice in the local 2.4.0 handoff. Keep that file
-for historical detail. The owner handles pushes unless explicitly delegated.
-No new version, release or implementation has been authorized.
+Updated December 31, 2026. Work in `~/work/pyforth`. At review, local
+`main` and `origin/main` both pointed to `134b720`. The owner handles pushes
+unless explicitly delegated. The 2.7.0 design below is a proposal.
 
-## Start here tomorrow
+## Start here
 
-**Recommendation — proceed with two small job-control changes if approved.
-Defer the completion class.** The first task is to capture current behavior
-with focused tests. No product defect requires a rushed change.
-
-At review, HEAD, local origin/main and the annotated v2.6.0 tag resolved to
-`12be10a0668e03e76cb0a262ff7389dc49342edc`. Both launchers reported 2.6.0.
-The full suite passed all 279 tests on macOS, and the generated index and
-whitespace checks passed. The [main run](https://github.com/dgadams/pyforth/actions/runs/52906945340)
-and [tag run](https://github.com/dgadams/pyforth/actions/runs/52907200032)
-each passed all nine jobs, including Windows.
-
-**Preserve the working tree.** The tracked roadmap was already deleted
-locally when this review began. The review used the released copy. Leave
-the deletion alone until its intent is known. This new handoff is untracked.
-Only the old `docs/next-steps.md` is ignored by name. Stage files explicitly.
+**Phase 7A and 7B are complete.** First review the uncommitted change to
+`TestShellMode.test_session_jobs` in `regression/test_pfsh.py`. The old
+case waited for one successful job, so returning the last job’s exit code
+would also have passed. The new case starts jobs that exit with 8 and 9,
+checks that bare `wait` returns zero and verifies that `jobs` prints nothing.
 
 ~~~sh
 cd ~/work/pyforth
 git status -sb
-git log -1 --oneline --decorate
-git rev-parse HEAD origin/main 'v2.6.0^{}'
-git show 'v2.6.0:docs/PyForth roadmap PFSH as a clean add-on.md' | sed -n '/^## Phase 7/,$p'
-python3 pyforth.py --version
-python3 pfsh.py --version
-python3 pyforth.py --test
+git diff -- regression/test_pfsh.py
+python3 pyforth.py --test TestShellMode.test_session_jobs TestShellMode.test_terminal_job_control
 ~~~
 
-Read `pfsh.py`, `shell.fs`, the Terminal REPL in `pyforth.py`,
-`docs/extensions.md` and `regression/test_pfsh.py`. Keep the first change
-confined to PFSH and tests where possible. Preserve Windows support and
-the pre-3.11 process-group fallback. Review each step before continuing.
+## Recommended priorities
 
-## Phase 7 decision
+Keep 2.6.x focused on reliability. Start the 2.7.0 design and behavior
+tests now. Finish the library checks before extending the save format.
 
-### 7A — Move the child notification handler to Shell first
+| Priority | Work | Next decision or action |
+| --- | --- | --- |
+| 1 | [Named Python words](#named-python-words-for-270) | Make this the proposed headline feature for 2.7.0. Start with the example and failure cases below. |
+| 2 | [Saved-library reliability](#saved-library-reliability) | Exercise existing libraries across launchers before adding Python records. |
+| 3 | CI maintenance | Check a current run for the Node.js 20 warning. If it persists, update the affected actions separately and verify all nine jobs, including Ubuntu 24.04 with Python 3.9. |
+| 4 | Saving immutable constants | Revisit after named words are stable. Preserve declarations and dependencies. Exclude mutable snapshots and arbitrary Python objects. |
+| 5 | Startup diagnostics | If troubleshooting warrants it, show the working directory, resolved paths, symlinks and files run, even with broken personal startup code. |
+| 6 | ShellCompleter (7C) | Revisit when completion grows enough to justify a separate class. |
+| 7 | Phase 8 | Defer until a concrete use case emerges. |
 
-`_Jobs.child_changed` currently reads and writes `vm._reading`. Shell already
-installs SIGCHLD in `repl` and calls the handler before reading a line.
-Moving those two call sites together removes the job manager's dependency
-on REPL state. Shell still needs the inherited flag. Update the private
-dependency inventory in `docs/extensions.md` accordingly.
+## Named Python words for 2.7.0
 
-- Keep handler installation POSIX-only and restore the previous handler in
-  `finally`. Preserve the pre-read refresh and the guard against reentry.
-- Refresh only while waiting for input. Temporarily clear `_reading` and
-  restore it even if refresh raises. During command execution the foreground
-  wait owns child collection. An unguarded refresh could consume its event.
-- Before changing code, test idle versus executing, nested notification,
-  refresh failure and handler restoration on REPL exit. Use mocks for
-  deterministic cases, then repeat the controlling-terminal test.
-- Stop after 7A if the guard or terminal ownership becomes harder to follow.
+### Proposed behavior
 
-### 7B — Remove the interpreter reference from _Jobs
+~~~forth
+py: square
+    n = pop()
+    push(n * n)
+;py
+: sum-squares square swap square + ;
+3 4 sum-squares . cr
+~~~
 
-`_Jobs` has real state worth isolating. Keep the job table, latest number,
-process groups, refresh, wait, signalling and cleanup there. Pass only the
-output function and display context manager needed by `show` and `wait`.
-Have `result(job)` return a number. Shell must set the visible status.
-Exercise the manager with fake jobs and callbacks without constructing Forth.
+Defining or loading these words leaves the stack unchanged. The last line
+prints `25`. Bare `py:` still runs at `;py` in the shared Python namespace.
 
-**Trace each caller before removing the current status assignment.**
+1. In `Forth.feed_line`, accept a standalone `py:` or `py: name` header at
+   top level. Apply the usual Forth name normalization. Reject extra tokens
+   and headers inside unfinished Forth definitions. Keep the standalone
+   `;py` delimiter. Both launchers must route the entire block to Forth.
+2. Keep the header, body and terminator as source, including comments,
+   blank lines and indentation. Compile a dedented copy once at `;py` with
+   the file and word name for diagnostics. Bind only after compilation
+   succeeds. Syntax errors, interruption and unexpected EOF must clear
+   collection state and leave any previous binding and pending list intact.
+3. Register a zero-argument action through the existing word binding path.
+   On each call, execute the compiled body with one fresh dictionary for
+   globals and locals. Seed it from the current VM’s Python namespace,
+   including `vm`, `stack`, `vars`, `push` and `pop`. Assignments and imports
+   stay local to the call. Mutations of shared objects remain visible.
+   Use `push` for results. Report runtime failures through the normal word
+   error path. Python blocks require trusted source.
+4. Give the word a distinct kind. Show the original block in `SEE` and
+   `HELP`. Follow colon-word semantics for execution tokens, compiled
+   callers, redefinition, `CHECKPOINT` and `CHANGED`. An existing compiled
+   caller keeps its original target after redefinition.
 
-| Path | Behavior to preserve |
-| --- | --- |
-| Forth `wait` and `fg` in `_install_words` | Push the result and set `$?`. Test both after a nonzero exit. |
-| Native commands in `_job_command` | Preserve numbered and default jobs, % notation and bare `wait` returning zero. The built-in dispatcher assigns status. |
-| Foreground pipeline in `_run_stages` | Assign status before returning. `_launch` does not assign the returned foreground result. This is the easiest regression to miss. |
-| Background launch | Return the job number, set status to zero and maintain `$!`. Never treat the job number as an exit code. |
-| Signals and stopped jobs | Keep negative signal results internally, stopped status as 128 plus signal, and CLI conversion in `_exit_status`. Keep stopped jobs available and remove completed jobs after collection. |
+### Saving and reloading
 
-Preserve output order, redirection, display restoration, foreground handoff,
-SIGCONT only for stopped jobs and SIGHUP cleanup. Avoid adding a broad
-adapter just to hide the interpreter. Leave remaining table access alone
-unless a specific operation needs encapsulation.
+- Save source only. Extend `_save_candidate` to accept named Python words
+  with source. Keep anonymous blocks and arbitrary registered callables
+  ineligible. A colon caller must still pass dependency identity and order
+  checks. Save `square` before `sum-squares` or save both in definition order.
+- Keep the existing record envelope and include the complete block in the
+  fingerprint. Teach `Library._index` to recognize named headers, validate
+  the closing delimiter and skip Python bodies when scanning both managed
+  and handwritten source. A Python string containing `: fake ;` must never
+  create a Forth name conflict. Detect manual definitions of the same name.
+  Keep reading 2.6.x libraries. Files containing named blocks require 2.7.0.
+- For the first release, allow portable references to the five VM bindings,
+  unshadowed Python builtins, local names and imports inside the block.
+  Require imported packages on the receiving system. Never copy session
+  objects or execute imports during save. Use Python scope analysis to flag
+  session-only globals, including references inside nested functions.
+  Allow interactive use but reject saving unresolved names, dynamic namespace
+  lookups and untracked calls through `vm.execute_word`. Explain the offending
+  reference and suggest an in-block import or a Forth wrapper. Treat these
+  checks as conservative diagnostics, with no guarantee for arbitrary Python.
+- Validate the entire batch before writing. On rejection, preserve the file
+  and pending definitions. Retain duplicate detection, edit detection,
+  interrupted-save recovery and startup-file protections.
+
+### Implementation and acceptance tests
+
+1. Start with parser and execution tests in `regression/test_pyforth.py`.
+   Cover the example, bare blocks, mixed-case names, repeated calls, failed
+   redefinition, missing terminators and recovery after runtime exceptions.
+   Check that a body with a side effect runs once per call and never on load.
+2. Test source display, execution tokens and old versus recompiled callers.
+   Exercise single and batch saves, rejected session dependencies, local
+   imports, edited records, duplicate saves and existing 2.6.x fixtures.
+3. In `regression/test_pfsh.py`, save both example definitions, start the
+   other launcher in a fresh process and use relative `REQUIRE`. Check
+   `SEE square` and the result `25`. Reverse the launcher order. Include
+   Python lines that resemble shell commands to catch routing errors.
+4. Update vocabulary help and the Python and persistence lessons. Rebuild
+   the reference and run the full verification below before release.
+
+## Saved-library reliability
+
+**Exercise saved libraries across both launchers for a week.** The recent
+interruption fix covers retries within a session. Check that everyday edits
+also preserve source and behavior when a different launcher reloads the file.
+
+1. In a disposable directory, use PyForth to save a word and a dependent
+   definition. Redefine the first word, save again and check `CHANGED` after
+   each operation. Record the expected results and file contents.
+2. Start PFSH in a fresh session, load the file with relative `REQUIRE` and
+   run both words. Repeat in the opposite direction with a second file.
+3. Try an external edit between saves and a destination change with pending
+   definitions. Verify that rejected saves preserve the file and pending
+   definitions. Use the interruption tests in `regression/test_pyforth.py`
+   to simulate failures before and after publication.
+
+Prioritize lost source, changed results after reload and stale pending
+definitions. Capture each reproducible failure in a regression test before
+changing the implementation. Keep these 2.6.x checks separate from the proposed 2.7.0 changes.
+
+## Completed work
+
+- **7A · `05a0e00`** — `Shell._child_changed` owns POSIX child notifications
+  and the pre-read refresh. It clears `_reading` during refresh to prevent
+  reentry and restores it on failure. The REPL restores the previous handler
+  on exit. Foreground waits own child collection during command execution.
+- **7B · `94dcda8`** — `_Jobs` receives output and display callbacks and
+  returns numeric results. `Shell` sets visible status for Forth words,
+  native built-ins and foreground pipelines. Background launches set status
+  to zero and retain the job number in `$!`. See `docs/extensions.md` for
+  the updated dependencies.
+- **Save recovery · `6f90a65`** — An interrupted save can be retried after
+  publication. External edits still cause rejection.
+- **macOS cleanup · `edbd1ea`** — If `SIGCONT` fails with a permission error
+  after hangup, cleanup briefly polls for exit and propagates the error if
+  children remain.
+
+## Latest local verification
+
+On macOS with Python 3.13.2, all 301 tests passed with the updated bare
+`wait` case. The session and controlling-terminal tests also passed on
+repeat. The PTY test exercised completion, history, resize, pipelines,
+suspend, background and foreground resume, interrupt and prompt recovery.
+
+Both compiler examples, the traced pipeline, index and source bundle checks,
+whitespace checks and a fresh portable build passed. This run did not include
+Windows or hosted CI. The Windows notes below describe earlier releases.
+
+## Deferred work
 
 ### 7C — Defer ShellCompleter
 
@@ -198,38 +278,7 @@ Next, start each launcher from that parent directory and enter
 Expect 81. This checks how interactive REQUIRE resolves the working directory.
 Native Windows has limited shell support. Use WSL for POSIX job control.
 
-## Deferred to the next version — named Python words
-
-Consider `py: name` through `;py` for a reusable Forth word written in Python.
-Keep bare `py:` blocks executing immediately. A named block would compile
-when defined and run only when the word is called.
-
-Design `SAVE-WORD` and `SAVE-WORDS` to preserve the complete named block in
-an `.fs` file. Decide how to handle imports and references to session-only
-Python names. Verify `SEE`, redefinition, `CHANGED`, and fresh-session reload
-in both PyForth and PFSH. Keep this feature out of the current fixes.
-
-## Carryovers from the earlier handoff
-
-Keep these separate from Phase 7. The Node warning was observed during
-2.4.0 work. Confirm it on a current run before scheduling changes.
-
-1. Schedule a separate CI maintenance change for the Node.js 20 warning
-   from `actions/checkout@v4` and `actions/setup-python@v5`. Review supported
-   versions and verify all nine jobs, including Ubuntu 24.04 with Python 3.9.
-2. Use a disposable library for a week of edits. Try repeated saves, manual
-   edits, switching destinations and interrupted writes. Prioritize lost
-   source, changed behavior after reload and stale pending lists. Add a
-   failing regression for each reproducible issue before fixing it.
-3. Consider a read-only startup diagnostic if configuration questions persist.
-   Show the working directory, resolved startup paths, symlinks and which
-   files ran. It should remain usable with a broken personal startup file.
-4. If users need to save more than named colon definitions, start with
-   immutable constants. Decide what to do with dependencies and distinguish
-   declarations from mutable snapshots before expanding the format.
-   Avoid serializing arbitrary Python objects.
-
-### Historical portability notes
+## Historical portability notes
 
 - **Ubuntu 3.9** — GitHub had no Python 3.9 build for Ubuntu 26.04.
   `.github/workflows/tests.yml` pins just that job to Ubuntu 24.04.
