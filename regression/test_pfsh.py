@@ -10,6 +10,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -186,6 +187,64 @@ class TestShellMode(unittest.TestCase):
         self.assertEqual(f.stack, [9, 9])
         self.assertFalse(f.jobs.table)
         self.assertFalse(job.children)
+
+    def test_child_refresh_before_input(self):
+        shell = Shell()
+        shell._reading = True
+        with unittest.mock.patch.object(shell.jobs, 'refresh') as refresh:
+            def read():
+                refresh.assert_called_once_with()
+                return ''
+
+            with unittest.mock.patch.object(Forth, '_read_line_input',
+                                            side_effect=read) as read_line:
+                shell._read_line_input()
+            read_line.assert_called_once_with()
+        self.assertTrue(shell._reading)
+
+    def test_child_notification_guard(self):
+        shell = Shell()
+        notify = shell._child_changed
+
+        def refresh():
+            self.assertFalse(shell._reading)
+            notify()
+
+        with unittest.mock.patch.object(shell.jobs, 'refresh',
+                                        side_effect=refresh) as update:
+            notify()
+            update.assert_not_called()
+            shell._reading = True
+            notify()
+            update.assert_called_once_with()
+            self.assertTrue(shell._reading)
+
+    def test_child_refresh_failure_restores_reading(self):
+        shell = Shell()
+        shell._reading = True
+        with unittest.mock.patch.object(shell.jobs, 'refresh',
+                                        side_effect=OSError('refresh failed')):
+            with self.assertRaisesRegex(OSError, 'refresh failed'):
+                shell._child_changed()
+        self.assertTrue(shell._reading)
+
+    @unittest.skipUnless(os.name == 'posix', 'POSIX child notifications')
+    def test_child_handler_restored_on_repl_exit(self):
+        shell = Shell()
+        previous = object()
+        for error in (None, KeyboardInterrupt):
+            with self.subTest(error=error), unittest.mock.patch.object(
+                    signal, 'signal', return_value=previous) as install:
+                with unittest.mock.patch.object(Forth, 'repl', side_effect=error):
+                    if error:
+                        with self.assertRaises(error):
+                            shell.repl()
+                    else:
+                        shell.repl()
+                self.assertEqual(install.call_args_list, [
+                    unittest.mock.call(signal.SIGCHLD, shell._child_changed),
+                    unittest.mock.call(signal.SIGCHLD, previous),
+                ])
 
     @unittest.skipUnless(os.name == 'posix', 'POSIX process groups')
     def test_job_controls(self):

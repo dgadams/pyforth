@@ -94,6 +94,6 @@ the job controller.
 | `_read_line_input()` | Read a line using the current prompt before interactive routing. |
 | `_shell(command, **options)` | Delegate child-shell execution and update status. |
 | `_capture()` | Fall back to the core stack operation for captured command output. |
-| `_reading` | The job controller temporarily clears this input-wait flag during SIGCHLD refresh to prevent reentry. This coupling remains for Phase 7. |
+| `_reading` | `Shell._child_changed` refreshes jobs only while waiting for input. It clears this flag during refresh to prevent reentry and restores it in `finally`. During execution the foreground wait owns child collection. |
 
 The public `repl` and `feed_line` overrides also delegate to the base class.

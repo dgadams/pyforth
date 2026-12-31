@@ -464,15 +464,6 @@ class _Jobs:
         for job in self.table.values():
             job.update()
 
-    def child_changed(self, *_):
-        # The foreground wait owns waitpid while a command is executing.
-        if self.vm._reading:
-            self.vm._reading = False
-            try:
-                self.refresh()
-            finally:
-                self.vm._reading = True
-
     def show(self):
         self.refresh()
         for number, job in self.table.items():
@@ -654,10 +645,19 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
             signal.signal(signal.SIGINT, signal.default_int_handler)
         super()._prepare_terminal()
 
+    def _child_changed(self, *_):
+        # The foreground wait owns waitpid while a command is executing.
+        if self._reading:
+            self._reading = False
+            try:
+                self.jobs.refresh()
+            finally:
+                self._reading = True
+
     def repl(self):
         if os.name != 'posix':
             return super().repl()
-        old = signal.signal(signal.SIGCHLD, self.jobs.child_changed)
+        old = signal.signal(signal.SIGCHLD, self._child_changed)
         try:
             super().repl()
         finally:
@@ -750,7 +750,7 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
         return super()._completion_options(text)
 
     def _read_line_input(self):
-        self.jobs.child_changed()
+        self._child_changed()
         line = super()._read_line_input()
         self._remember_line(line)
         if os.name == 'posix' and self._mode() == 'INTERP' and self._implicit(line):
