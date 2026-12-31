@@ -198,6 +198,17 @@ Next, start each launcher from that parent directory and enter
 Expect 81. This checks how interactive REQUIRE resolves the working directory.
 Native Windows has limited shell support. Use WSL for POSIX job control.
 
+## Deferred to the next version — named Python words
+
+Consider `py: name` through `;py` for a reusable Forth word written in Python.
+Keep bare `py:` blocks executing immediately. A named block would compile
+when defined and run only when the word is called.
+
+Design `SAVE-WORD` and `SAVE-WORDS` to preserve the complete named block in
+an `.fs` file. Decide how to handle imports and references to session-only
+Python names. Verify `SEE`, redefinition, `CHANGED`, and fresh-session reload
+in both PyForth and PFSH. Keep this feature out of the current fixes.
+
 ## Carryovers from the earlier handoff
 
 Keep these separate from Phase 7. The Node warning was observed during
