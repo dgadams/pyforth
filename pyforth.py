@@ -1407,17 +1407,12 @@ class Terminal:
             return "PYTHON"
         return "INTERP"
 
-    def _prompt_str(self):
-        """Render the current prompt without losing the continuation cue.
+    def _prompt_fields(self, template):
+        """Collect display values, fetching account and host data on demand.
 
-        A template lacking a mode field falls back to the continuation prompt
-        during multiline input. Read optional host and user details only on
-        demand and tolerate missing directories or accounts.
+        Missing directories and inaccessible user details have printable
+        fallbacks so they cannot prevent the next input prompt.
         """
-        continuing = self._mode() != "INTERP"
-        template = self.prompt_template()
-        if continuing and '{mode}' not in template:
-            return ".. "
         try:
             cwd = os.getcwd()
         except OSError:
@@ -1450,6 +1445,19 @@ class Terminal:
             except OSError:
                 host = '?'
             fields.update(hostname=host, host=host.split('.')[0])
+        return fields
+
+    def _prompt_str(self):
+        """Render the current prompt without losing the continuation cue.
+
+        A template lacking a mode field falls back to the continuation prompt
+        during multiline input, before any fields are collected.
+        """
+        continuing = self._mode() != "INTERP"
+        template = self.prompt_template()
+        if continuing and '{mode}' not in template:
+            return ".. "
+        fields = self._prompt_fields(template)
 
         def expand(match):
             """Expand a prompt field, preserving unrecognized placeholders."""
@@ -2679,41 +2687,49 @@ class Forth(Terminal):
             if len(parts) == 1:
                 exec(compile(source, '<py:>', 'exec'), self._py_namespace())
                 return
-            name = parts[1]
-            filename, number = self._location
-            # Align tracebacks with the original file, including its header.
-            start = max(1, number - len(lines))
-            label = f'{filename} (py: {name})'
-            code = compile('\n' * start + source, label, 'exec')
+            self._compile_python(parts[1], source, lines, line)
 
-            def call():
-                """Execute the body in a fresh copy of the VM namespace.
+    def _compile_python(self, name, source, lines, terminator):
+        """Compile a named block before publishing its dictionary entry.
 
-                Using one mapping for globals and locals lets nested functions
-                see assignments made during this call. Referenced objects remain
-                shared. Preserve exception types while recording the source line
-                for CLI diagnostics.
-                """
-                try:
-                    exec(code, self._py_namespace().copy())
-                except Exception as err:
-                    # Prefer the innermost line in this block, even when
-                    # the failing expression belongs to a nested helper.
-                    number = start + 1
-                    trace = err.__traceback__
-                    while trace:
-                        if trace.tb_frame.f_code.co_filename == label:
-                            number = trace.tb_lineno
-                        trace = trace.tb_next
-                    if not hasattr(err, 'pyforth_location'):
-                        with contextlib.suppress(AttributeError, TypeError):
-                            err.pyforth_location = f"{label}:{number}"
-                    raise
+        Compile dedented source at its original line offset for diagnostics.
+        Keep the unmodified lines, including both delimiters, for SEE and
+        library saves. Each invocation receives its own namespace copy.
+        """
+        filename, number = self._location
+        # Align tracebacks with the original file, including its header.
+        start = max(1, number - len(lines))
+        label = f'{filename} (py: {name})'
+        code = compile('\n' * start + source, label, 'exec')
 
-            text = '\n'.join(lines + [line])
-            word = self._define(name, call, [text], kind='python')
-            word.source_text = text
-            SaveTracker(0, 0).finish(word)
+        def call():
+            """Execute the body in a fresh copy of the VM namespace.
+
+            Using one mapping for globals and locals lets nested functions
+            see assignments made during this call. Referenced objects remain
+            shared. Preserve exception types while recording the source line
+            for CLI diagnostics.
+            """
+            try:
+                exec(code, self._py_namespace().copy())
+            except Exception as err:
+                # Prefer the innermost line in this block, even when
+                # the failing expression belongs to a nested helper.
+                number = start + 1
+                trace = err.__traceback__
+                while trace:
+                    if trace.tb_frame.f_code.co_filename == label:
+                        number = trace.tb_lineno
+                    trace = trace.tb_next
+                if not hasattr(err, 'pyforth_location'):
+                    with contextlib.suppress(AttributeError, TypeError):
+                        err.pyforth_location = f"{label}:{number}"
+                raise
+
+        text = '\n'.join(lines + [terminator])
+        word = self._define(name, call, [text], kind='python')
+        word.source_text = text
+        SaveTracker(0, 0).finish(word)
 
     def _token_name(self, raw):
         """Normalize a token and resolve parser aliases before dispatch."""
@@ -2950,14 +2966,8 @@ class Forth(Terminal):
             if tok == ';':
                 raise SyntaxError("Missing name after :")
             self.current_word = raw.lower()
-        elif tok in ('[defined]', '[undefined]'):
-            flag = self._defined_token(tok, tokens, i)
-            self.current_def.append(self._literal(f"{raw} {tokens[i]}", flag))
-            i += 1
-        elif tok == 'char':
-            text = self._next_token(tokens, i, tok, "character")
-            self.current_def.append(
-                self._literal(f"{raw} {text}", ord(text[0])))
+        elif tok in ('[defined]', '[undefined]', 'char'):
+            self._compile_operand(raw, tok, tokens, i)
             i += 1
         elif tok == '{:':
             i = self._compile_locals(tokens, i)
@@ -2977,18 +2987,38 @@ class Forth(Terminal):
         elif tok == ']':
             raise SyntaxError('Unexpected ]')
         elif tok == 'recurse':
-            if self.current_word is False:
-                raise SyntaxError("RECURSE needs a named definition")
-            self.current_def.append(_Ref(self.current_word))
+            self._compile_recurse()
         elif tok == "[']":
-            name = self._next_token(tokens, i, tok)
-            word = self._lookup(name.lower())
-            self._tracker.uses(name.lower(), word)
-            self.current_def.append(self._literal(f"{raw} {name}", word))
+            self._compile_operand(raw, tok, tokens, i)
             i += 1
         else:
             return self._compile_call_or_literal(raw, tok, tokens, i)
         return i
+
+    def _compile_operand(self, raw, tok, tokens, i):
+        """Bind a literal with one parsed operand, retaining its spelling.
+
+        Definition queries and ticks record the binding needed at reload.
+        Keep tick dispatch after local-name resolution in the caller.
+        """
+        if tok == 'char':
+            text = self._next_token(tokens, i, tok, "character")
+            value = ord(text[0])
+        elif tok == "[']":
+            text = self._next_token(tokens, i, tok)
+            name = text.lower()
+            value = self._lookup(name)
+            self._tracker.uses(name, value)
+        else:
+            value = self._defined_token(tok, tokens, i)
+            text = tokens[i]
+        self.current_def.append(self._literal(f"{raw} {text}", value))
+
+    def _compile_recurse(self):
+        """Leave a reference to the current named definition for linking."""
+        if self.current_word is False:
+            raise SyntaxError("RECURSE needs a named definition")
+        self.current_def.append(_Ref(self.current_word))
 
     def _compile_call_or_literal(self, raw, tok, tokens, i):
         """Bind known words and numbers now, leaving forward calls for later."""
@@ -3188,40 +3218,56 @@ class Forth(Terminal):
                 if isinstance(raw, _Delimiter):
                     self._definition_start = raw
             elif tok.startswith(('."', 's"', 'abort"')) and tok[-1] == '"':
-                word, text = tok.split('"', 1)[0], string_value(raw)
-                if word == '.':
-                    self._out(text)
-                elif word == 's':
-                    self.push(text)
-                elif self.pop():
-                    raise ForthThrow(-2, text)
+                self._interpret_string(raw, tok)
             elif tok.startswith('.(') and tok[-1] == ')':
                 self._out(string_value(raw))
-            elif tok == 'char':
-                self.push(ord(self._next_token(tokens, i, tok, "character")[0]))
-                i += 1
             elif tok == ':noname':
                 self._start_definition(False)
-            elif tok in ('[defined]', '[undefined]'):
-                self.push(self._defined_token(tok, tokens, i))
-                i += 1
-            elif tok == "[']":  # inside an interactive IF, DO, ...
-                self._tick(self._next_token(tokens, i, tok).lower())
+            elif tok in ('char', '[defined]', '[undefined]', "[']"):
+                self._interpret_operand(tok, tokens, i)
                 i += 1
             elif tok in self.control:
                 i = self.control[tok](tokens, i, source)
             else:
-                # A compiled call keeps its binding across redefinitions.
-                word = getattr(raw, 'word', None) or self.words.get(tok)
-                if word is None:
-                    value = self.parse_literal(raw)
-                    self.push(value)
-                    if direct and self._direct_constant(tokens, i, value):
-                        i += 2
-                else:
-                    if source and self._paused:
-                        self._tracker.uses(tok, word)
-                    i = self._invoke(word, tok, tokens, i)
+                i = self._interpret_call_or_literal(raw, tok, tokens, i,
+                                                    source, direct)
+
+    def _interpret_string(self, raw, tok):
+        """Print, push or conditionally throw the decoded string."""
+        word, text = tok.split('"', 1)[0], string_value(raw)
+        if word == '.':
+            self._out(text)
+        elif word == 's':
+            self.push(text)
+        elif self.pop():
+            raise ForthThrow(-2, text)
+
+    def _interpret_operand(self, tok, tokens, i):
+        """Consume one character, definition query or interactive tick."""
+        if tok == 'char':
+            text = self._next_token(tokens, i, tok, "character")
+            self.push(ord(text[0]))
+        elif tok == "[']":
+            self._tick(self._next_token(tokens, i, tok).lower())
+        else:
+            self.push(self._defined_token(tok, tokens, i))
+
+    def _interpret_call_or_literal(self, raw, tok, tokens, i, source, direct):
+        """Run a bound call or parse a literal and return the next position.
+
+        Compiled references keep their bindings across redefinitions. Only
+        direct input can supply the source for a literal constant declaration.
+        """
+        word = getattr(raw, 'word', None) or self.words.get(tok)
+        if word is None:
+            value = self.parse_literal(raw)
+            self.push(value)
+            if direct and self._direct_constant(tokens, i, value):
+                return i + 2
+            return i
+        if source and self._paused:
+            self._tracker.uses(tok, word)
+        return self._invoke(word, tok, tokens, i)
 
     def _invoke(self, word, tok, tokens, i):
         """Call a word and return the next unread token position."""
@@ -3756,6 +3802,17 @@ class Forth(Terminal):
         cannot silently bind a replacement. Recheck Python globals here because
         the session can change after registration.
         """
+        word, repeat = self._save_eligibility(name, saved, manual)
+        self._check_absent_names(word, saved, manual, repeat)
+        self._check_dependencies(word, saved, manual)
+        return word
+
+    def _save_eligibility(self, name, saved, manual):
+        """Return the source-backed word and its constant replay flag.
+
+        Check the defining word and Python namespace at save time, before
+        reporting any conflicts with names used by the definition.
+        """
         word = self.words.get(name)
         if (not word or word.name != name or word.defines
                 or word.kind not in ('user', 'python', 'constant')
@@ -3776,6 +3833,11 @@ class Forth(Terminal):
             _check_python(word, self.py_env)
         if word.save_issue:
             raise ValueError(f"Cannot save {name}: {word.save_issue}")
+        return word, repeat
+
+    def _check_absent_names(self, word, saved, manual, repeat):
+        """Protect literal and undefined names from destination bindings."""
+        name = word.name
         for missing in word.absent:
             if ((missing in saved and not (repeat and missing == name))
                     or missing in manual
@@ -3783,6 +3845,10 @@ class Forth(Terminal):
                 raise ValueError(f"{name}: expected {missing} to be undefined")
         if name in manual:
             raise ValueError(f"Save conflict: existing definition of {name}")
+
+    def _check_dependencies(self, word, saved, manual):
+        """Require each live dependency to have the same binding on replay."""
+        name = word.name
         for dep, target in word.dependencies.items():
             if target is None or self.words.get(dep) is not target:
                 raise ValueError(f"{name}: unresolved or rebound dependency "
@@ -3795,7 +3861,6 @@ class Forth(Terminal):
             elif self._startup.get(dep) is target:
                 continue
             raise ValueError(f"{name}: save dependency {dep} first")
-        return word
 
     def _save(self, name=None):
         """Publish one word or all pending bindings to the selected library.
