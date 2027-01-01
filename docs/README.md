@@ -80,7 +80,7 @@ generated vocabulary files and page links before rendering the PDF.
    ~~~
 
 7. Open the PDF and check the contents links, word-reference links, page
-   numbers, and any section you changed. The Extensions appendix is generated
+   numbers, and any section you changed. The Extensions section is generated
    from `docs/extensions.md`.
 8. If you activated `.venv-docs`, leave it with `deactivate` when finished.
 
@@ -162,9 +162,9 @@ writing it, run `python3 docs/manual.py --check-index`.
 The PDF includes the [project license](../LICENSE) from the repository root.
 Rebuild it after changing the license or interpreter version.
 
-### Adding material to the Extensions appendix
+### Adding material to the Extensions section
 
-Add extension guidance to `docs/extensions.md`. Keep that file's single `## Extending PyForth` heading as its appendix topic; use `###` headings for sections and `####` headings for smaller subsections. The reference builder preserves those headings inside one topic and paginates longer topics automatically. Keep prose, examples, and tables in Markdown supported by the builder. Rebuild the reference with the commands above and check the Extensions contents links and page breaks.
+Edit `docs/extensions.md` for the reader-facing Extensions section. Each `##` heading becomes a topic in the PDF section directory. Use `###` and `####` headings inside a topic; the builder keeps each `###` subsection together when it fits on a page. Long subsections continue onto another page. `docs/README.md` contains contributor instructions and is not included in the PDF. Keep examples and tables in the Markdown supported by the builder. Run `./docs/build-reference.sh` from the project root, then check the section links and page breaks.
 
 Guide descriptions in `content/guides.json` can use `@builtin@`, `@library@`,
 `@configured@`, `@shared@`, `@shell@`, `@extras@` and `@total@` for vocabulary counts.

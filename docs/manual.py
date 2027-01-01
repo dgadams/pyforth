@@ -27,7 +27,6 @@ chapters = load_content('chapters.json')
 PREFACE = load_content('preface.json')
 LICENSE = (ROOT / 'LICENSE').read_text(encoding='utf-8').strip().split('\n\n')
 EXTENSION_SOURCE = (ROOT / 'docs' / 'extensions.md').read_text(encoding='utf-8')
-DOCS_README_SOURCE = (ROOT / 'docs' / 'README.md').read_text(encoding='utf-8')
 from pyforth import VERSION, DOCS, Forth
 from pfsh import SHELL_DOCS, Shell
 
@@ -323,19 +322,6 @@ for lesson in lessons:
 if list(chapter_pages) != list(chapters) or len(lesson_pages) != len(lessons):
     raise ValueError('Check chapter order and unique lesson titles')
 shell_page = chapter_pages['PFSH']
-reference_page = page
-page = reference_page + 1
-for chunks in plans:
-    starts.append(page)
-    page += len(chunks)
-index_start = page
-index_entries = index_start + 1
-wordpage = {
-    row[0]: starts[i] + j
-    for i, chunks in enumerate(plans)
-    for j, chunk in enumerate(chunks)
-    for row in chunk
-}
 
 
 def nav_row(x, y, width, title, number, key):
@@ -382,11 +368,6 @@ def extension_sections(source):
 
 
 EXTENSION_SECTIONS = extension_sections(EXTENSION_SOURCE)
-EXTENSION_SECTIONS += [
-    (title, body)
-    for title, body in extension_sections(DOCS_README_SOURCE)
-]
-extensions_page = 1  # Set after calculating the license page.
 
 
 def extension_operations(lines):
@@ -427,21 +408,58 @@ def extension_operations(lines):
     return operations
 
 
+def extension_operation_height(operation):
+    """Estimate a rendered Markdown operation's vertical space."""
+    kind, value = operation
+    if kind == 'gap':
+        return value
+    if kind == 'heading':
+        return 24
+    if kind == 'code':
+        return 5 + 11 * len(value)
+    return 3 + 13 * len(value)
+
+
+def _extension_subsections(operations):
+    """Group each level-three subsection with all of its following content."""
+    groups = []
+    current = []
+    for operation in operations:
+        kind, value = operation
+        starts_subsection = (kind == 'heading' and value[0] == 3)
+        if starts_subsection and current:
+            groups.append(current)
+            current = []
+        current.append(operation)
+    if current:
+        groups.append(current)
+    return groups
+
+
 def paginate_extension(lines):
-    """Split one topic into page-sized operation lists and return its start."""
+    """Keep subsections together where possible and split oversized ones."""
     pages = [[]]
     y = 646
-    for operation in extension_operations(lines):
-        kind, value = operation
-        height = (7 if kind == 'gap' else
-                  (24 if kind == 'heading' else
-                  (5 + 11 * len(value) if kind == 'code' else 3 + 13 * len(value)))
-                  )
-        if y - height < 52 and pages[-1]:
-            pages.append([])
-            y = 646
-        pages[-1].append(operation)
-        y -= height
+    for group in _extension_subsections(extension_operations(lines)):
+        height = sum(extension_operation_height(op) for op in group)
+        if height <= 594:
+            if pages[-1] and y - height < 52:
+                pages.append([])
+                y = 646
+            pages[-1].extend(group)
+            y -= height
+            continue
+
+        for index, operation in enumerate(group):
+            height = extension_operation_height(operation)
+            if operation[0] == 'heading' and index + 1 < len(group):
+                height += extension_operation_height(group[index + 1])
+            if y - height < 52 and pages[-1]:
+                pages.append([])
+                y = 646
+            operation_height = extension_operation_height(operation)
+            pages[-1].append(operation)
+            y -= operation_height
     return pages
 
 
@@ -451,6 +469,24 @@ _extension_next = 1
 for _pages in EXTENSION_PAGES:
     EXTENSION_STARTS.append(_extension_next)
     _extension_next += len(_pages)
+
+# Extensions is a standalone section between the lessons and word reference.
+extensions_page = page
+page += _extension_next
+reference_page = page
+page += 1
+for chunks in plans:
+    starts.append(page)
+    page += len(chunks)
+index_start = page
+index_entries = index_start + 1
+license_page = index_entries + (len(data) + 110) // 111
+wordpage = {
+    row[0]: starts[i] + j
+    for i, chunks in enumerate(plans)
+    for j, chunk in enumerate(chunks)
+    for row in chunk
+}
 
 
 def contents(license_page):
@@ -473,10 +509,10 @@ def contents(license_page):
         if y < 42:
             raise ValueError('Contents exceeds page height')
     txt(x, y, 'Lookup and license', 'Helvetica-Bold', 13, teal)
-    for title, n, key in [('Word reference', reference_page, 'reference'),
+    for title, n, key in [('Extensions', extensions_page, 'extensions'),
+                          ('Word reference', reference_page, 'reference'),
                           ('Alphabetical word index', index_start, 'index'),
-                          (LICENSE[0], license_page, 'license'),
-                          ('Extensions', extensions_page, 'extensions')]:
+                          (LICENSE[0], license_page, 'license')]:
         y -= 23
         if y < 54:
             raise ValueError('Contents links exceed page height')
@@ -579,7 +615,7 @@ def render_lessons():
 
 def reference_contents():
     dest('reference', 'Word reference')
-    part_header(reference_page, 5, 'Word reference',
+    part_header(reference_page, 6, 'Word reference',
                 f'{len(data)} words    /    {len(sections2)} topics')
     txt(36, 548, 'How to read a stack diagram', 'Helvetica-Bold', 15, navy)
     txt(36, 515, 'swap', 'Courier-Bold', 12, navy)
@@ -632,10 +668,8 @@ def render_reference_row(row, y):
 
 def build(output):
     """Render the task-based reference to a PDF."""
-    global c, extensions_page
+    global c
     per = 111
-    license_page = index_entries + (len(data) + per - 1) // per
-    extensions_page = license_page + 2
     c = canvas.Canvas(str(output), pagesize=(W, H), pageCompression=1, invariant=1)
     c.setTitle(f'PyForth {VERSION} | Reference')
     c.setAuthor('dgadams')
@@ -654,13 +688,13 @@ def build(output):
         'Helvetica', 15, '#ffffff')
     txt(44, 54, f'{LICENSE[1]}  /  {LICENSE[0]}', 'Helvetica', 10, '#a9d9d7')
     c.linkRect('', 'license', (44, 49, 260, 68), thickness=0)
-    txt(44, 81, 'PyForth  /  PFSH  /  Word reference  /  A-Z index  /  License', 'Helvetica', 11, '#a9d9d7')
+    txt(44, 81, 'PyForth  /  PFSH  /  Extensions  /  Word reference  /  A-Z index  /  License', 'Helvetica', 10, '#a9d9d7')
     for j, (key, title, n) in enumerate([
             ('contents', 'Contents', 3),
             ('pfsh', 'PFSH', shell_page),
+            ('extensions', 'Extensions', extensions_page),
             ('reference', 'Word reference', reference_page),
-            ('index', 'Alphabetical word index', index_start),
-            ('extensions', 'Extensions', extensions_page)]):
+            ('index', 'Alphabetical word index', index_start)]):
         y = 314 - 38 * j
         txt(44, y, title, 'Helvetica', 13, '#ffffff')
         txt(307, y, str(n), 'Helvetica-Bold', 12, '#a9d9d7')
@@ -677,6 +711,7 @@ def build(output):
     end()
     contents(license_page)
     render_lessons()
+    render_extensions()
     reference_contents()
     for si, (title, desc, example, words) in enumerate(sections2):
         for j, chunk in enumerate(plans[si]):
@@ -723,7 +758,7 @@ def build(output):
             end()
     words = sorted(data, key=lambda x: (x.lower(), x))
     dest('index', 'Alphabetical word index')
-    part_header(index_start, 6, 'Alphabetical word index',
+    part_header(index_start, 7, 'Alphabetical word index',
                 f'{len(words)} names    /    Select a range or a word')
     txt(42, 540, 'Where would you look for a word?', 'Helvetica-Bold', 16, navy)
     para(42, 512, 'Names are sorted without regard to case. For symbols like + and .s, '
@@ -761,7 +796,7 @@ def build(output):
             c.linkRect('', f'page{wordpage[w]}', (x, y - 3, x + 170, y + 10), relative=0, thickness=0)
         end()
     dest('license', LICENSE[0])
-    part_header(license_page, 7, LICENSE[0], 'Copyright and permissions')
+    part_header(license_page, 8, LICENSE[0], 'Copyright and permissions')
     txt(42, 542, LICENSE[1], 'Helvetica-Bold', 14, teal)
     para(42, 500, 'The next page reproduces the license supplied with PyForth. '
          'You can also find it in the LICENSE file at the top of the project directory.',
@@ -769,9 +804,9 @@ def build(output):
     nav_row(42, 370, 528, 'Read the complete license', license_page + 1, 'license-text')
     txt(42, 247, 'Return to the guide', 'Helvetica-Bold', 14, teal)
     nav_row(42, 207, 528, 'Contents', 3, 'contents')
-    nav_row(42, 173, 528, 'Word reference', reference_page, 'reference')
-    nav_row(42, 139, 528, 'Alphabetical word index', index_start, 'index')
-    nav_row(42, 105, 528, 'Extensions', extensions_page, 'extensions')
+    nav_row(42, 173, 528, 'Extensions', extensions_page, 'extensions')
+    nav_row(42, 139, 528, 'Word reference', reference_page, 'reference')
+    nav_row(42, 105, 528, 'Alphabetical word index', index_start, 'index')
     end()
     dest('license-text', 'License text', 1)
     frame(license_page + 1, LICENSE[0], 'Redistribution')
@@ -782,15 +817,14 @@ def build(output):
     if y < 48:
         raise ValueError('License exceeds one page')
     end()
-    render_extensions()
     c.save()
 
 
 def render_extensions():
-    """Render docs/extensions.md as linked pages in the PDF appendix."""
+    """Render docs/extensions.md as a linked section before word lookup."""
     dest('extensions', 'Extensions')
-    part_header(extensions_page, 8, 'Extensions',
-                f'{len(EXTENSION_SECTIONS)} topics    /    Embedding and customization')
+    part_header(extensions_page, 5, 'Extensions',
+                f'{len(EXTENSION_SECTIONS)} topics    /    Embedding and internals')
     txt(42, 548, 'Extension topics', 'Helvetica-Bold', 16, navy)
     for i, (title, _) in enumerate(EXTENSION_SECTIONS):
         nav_row(42, 514 - 26 * i, 528, title, extensions_page + EXTENSION_STARTS[i],
@@ -866,6 +900,7 @@ def readme_reference(path):
         'Printing values, text, spaces and newlines': lesson_pages['Printing values, text, spaces and newlines'],
         'INCLUDE and REQUIRE': lesson_pages['INCLUDE and REQUIRE'],
         'PFSH guide': shell_page,
+        'Extensions': extensions_page,
         'Word reference': reference_page,
         'Alphabetical index': index_start,
         'worked example and recovery steps': lesson_pages['Saving interactive definitions'],

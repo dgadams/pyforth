@@ -1260,6 +1260,13 @@ class TestForth(unittest.TestCase):
             self.eval_line('.(hello) .( world)')
         self.assertEqual(out.getvalue(), 'helloworld')
 
+    def test_tokenizer_keeps_definition_source_spans(self):
+        source = ': name char X constant answer'
+        tokens = self.f.tokenize(source)
+        self.assertEqual(tokens, [':', 'name', 'char', 'X', 'constant', 'answer'])
+        self.assertEqual(tokens.spans, {0: (0, 1), 3: (12, 13),
+                                        4: (14, 22), 5: (23, 29)})
+
     def test_missing_definition_name(self):
         with self.assertRaisesRegex(SyntaxError, "Missing name"):
             self.eval_line(': ;')

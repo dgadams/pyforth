@@ -1,15 +1,28 @@
 # Extending PyForth
 
-## Extending PyForth
+## Choose an extension point
 
-### Named Python words
+This guide is for Python programs that embed PyForth and trusted `py:` blocks
+that run inside it. It describes the extension API first, then the internal
+hooks used when the public API is not enough. Private names may change between
+releases.
 
-Feed each line of a trusted block through `vm.feed_line` or use `load_file`.
+| Need | Use |
+|---|---|
+| Add a Forth word implemented by a Python function | `vm.define(name, action)` |
+| Run Python while a Forth definition is being compiled | `vm.define_immediate(name, action)` |
+| Put a small Python operation in a Forth library | A named `py:` block |
+| Set startup, terminal or command-line behavior | A subclass of `Forth` |
 
-A named header can include a documentation-only stack diagram, such as
-`py: hypotenuse ( a b -- length )`. `help`, `see` and managed saves preserve
-it; PyForth does not check the declared effect. The shorter `py: hypotenuse`
-form remains valid.
+Use the public embedding methods for compiler callbacks. Named `py:` words
+cannot be `IMMEDIATE`. Only run Python code you trust: a block has the
+interpreter process's full privileges.
+
+## Python blocks
+
+Send each line to `vm.feed_line`, or load a file with `vm.load_file(path)`.
+A named block is compiled at `;py` and runs when its Forth name is called.
+A bare `py:` block runs immediately at `;py`.
 
 ```forth
 py: hypotenuse ( a b -- length )
@@ -20,121 +33,204 @@ py: hypotenuse ( a b -- length )
 3 4 hypotenuse . cr
 ```
 
-Bare `py:` runs at `;py` in the shared namespace. A named block compiles
-once and runs only on a call. Each call copies the current namespace,
-including `vm`, `stack`, `vars`, `push` and `pop`. Nested functions see the
-same bindings. Assignments and imports stay local. Mutations, I/O and stack
-effects survive errors. Python has full process privileges.
+The stack diagram is documentation. PyForth does not verify it. `help`, `see`
+and managed saves retain the diagram. The shorter `py: hypotenuse` header is
+also valid.
 
-SAVE-WORD checks source without running it. Import packages explicitly,
-including math and os. A session helper, a shadowed builtin or a conditional
-import can prevent a save. Keep dictionary calls in a Forth wrapper so their
-bindings can be checked. The conservative check can reject portable code and
-cannot guarantee safety or availability on another machine. Use the existing
-embedding API for compiler callbacks. Named blocks cannot be IMMEDIATE.
+Each call to a named block starts with a copy of the current Python namespace.
+The copy contains `vm`, `stack`, `vars`, `push` and `pop`. Assignments and
+imports are local to that call; changes to shared objects, stack operations,
+I/O and other external effects persist, including when the block raises an
+exception. Nested functions in a call share that call's namespace.
 
-Use a Forth instance for embedded code. Subclass Forth when an extension
-needs its own startup sequence or interactive behavior.
+`SAVE-WORD` checks named block source without running it. Import modules
+explicitly. The conservative portability checker can reject usable code and
+cannot promise that a dependency exists on another machine. Keep calls to
+Forth words in Forth definitions so the save checker can track their
+bindings.
 
-### Registering words
+## Runtime object reference
+
+Python blocks receive these names:
+
+| Name | Meaning |
+|---|---|
+| `vm` | The live `Forth` instance. |
+| `stack` | The current data stack. It is the same list as `vm.stack`. |
+| `vars` | Mapping from Forth variable names to their current values. Assigning an existing name updates its storage cell. |
+| `push(value)` | Put a Python object on the data stack without conversion. |
+| `pop()` | Remove and return the top data-stack object. |
+
+Python word actions take no Python arguments. Pass inputs and outputs on the
+Forth stack:
+
+```forth
+py: depth-now ( -- n )
+    push(len(stack))
+;py
+depth-now . cr
+```
+
+The embedded namespace is convenient inside `py:`. In an embedding program,
+prefer the methods below so the boundary between Python and Forth stays clear.
+
+When no public accessor exists, a block can inspect interpreter module data
+through Python function globals. This is private and may change. The bundled
+`version` word uses `vm._py_namespace.__globals__` to read `VERSION`:
+
+```forth
+py: version ( -- str )
+    push(vm._py_namespace.__globals__["VERSION"])
+;py
+version type cr
+```
+
+| Method | Contract |
+|---|---|
+| `vm.define(name, action)` | Register a zero-operand Python action and return its `Word`. |
+| `vm.define_immediate(name, action)` | Register an action that runs when the compiler sees the word. |
+| `vm.lookup(name)` | Return the current execution token for a name. |
+| `vm.execute_word(name)` | Look up and invoke a zero-operand word now. |
+| `vm.feed_line(line)` | Submit one source line; incomplete input may remain buffered. |
+| `vm.load_file(path)` | Run a Forth source file and report source locations on errors. |
+
+## Registering words and metadata
+
+`define` expects a callable with no Python parameters. The action reads and
+writes the Forth stack. Attach help text and an origin to the returned `Word`.
+Put names in `word_groups` to make them available to `WORDS-IN`.
 
 ```python
 from pyforth import Forth
 
 vm = Forth()
-word = vm.define('double', lambda: vm.push(2 * vm.pop()))
-word.doc = '( n -- 2n ) Multiply by two'
-word.origin = 'example'
+double = vm.define('double', lambda: vm.push(2 * vm.pop()))
+double.doc = '( n -- 2n ) Multiply by two'
+double.origin = 'example'
+vm.word_groups['example'] = ('double',)
+
 vm.feed_line(': quadruple double double ;')
 word = vm.lookup('quadruple')
 word.doc = '( n -- 4n ) Multiply by four'
 word.origin = 'example'
-vm.word_groups['example'] = ('double', 'quadruple')
+vm.word_groups['example'] += ('quadruple',)
 
-vm.feed_line('help quadruple words-in example')
 vm.push(3)
 vm.execute_word('quadruple')
 assert vm.pop() == 12
 ```
 
-A Python action takes no arguments. Use `load_file(path)` for a Forth library.
-Attach documentation after loading the library and before loading personal
-overrides. A synonym shares the original Word. A replacement has its own
-metadata. Category tuples list names in display order for this interpreter.
+Load a library before adding metadata to its words, and add personal overrides
+afterward. A synonym shares its original `Word`; a redefinition has its own
+metadata and execution token.
 
-Use `define_immediate(name, action)` for a compiler callback. During compilation,
-`next_token()` consumes an operand, `compile_literal(value)` emits a value and
-`compile_call(name)` binds a call to the current definition. A parsing word
-requiring operands cannot be emitted with `compile_call`.
+## Compiler callback reference
 
-### Execution and terminal access
+Register compiler callbacks with `define_immediate`. During the callback,
+`vm.next_token()` consumes the next source token. `vm.compile_literal(value)`
+emits a value into the definition being compiled. `vm.compile_call(name)`
+looks up and binds a call immediately, so later redefinitions do not change
+it. `compile_call` rejects parsing words that need operands.
 
-- Enter `with vm.private_stacks():` from idle interpreter mode. Run tokens on
-  temporary data, return, loop and local stacks. On exit the interpreter
-  cancels unfinished input and restores the original stacks and pending name.
-  Dictionary, cell and external side effects persist. The caller checks results
-  before leaving the block. This provides no security isolation.
-- Use `with vm.lend_display():` around a foreground program. The terminal
-  releases the status row and restores scrolling using the current size even
-  on exceptions. Pass False for background work or unavailable terminal input.
-- Set `program`, `cli_notes` and `protected_libraries` on a subclass. Extend the
-  inherited tuple with absolute library paths. Use `main(MyForth)` for standard
-  argument handling. For a separate command mode, `cli_session(MyForth, argv)`
-  creates an interpreter with startup enabled and handles errors. The caller
-  supplies input and decides whether to run a REPL. The defaults report
-  errors with an Error prefix and exit quietly on broken pipes. PFSH command
-  mode uses its own prefix and reports broken pipes as command errors.
+```python
+def twice():
+    name = vm.next_token()
+    vm.compile_call(name)
+    vm.compile_call(name)
 
-### Terminal host requirements
+vm.define_immediate('twice', twice)
+vm.feed_line(': triple-copy twice dup ;')
+```
 
-`Terminal` is a mixin. A host supplies the following methods and state
-before entering the REPL. Subclasses of `Forth` inherit them.
+Inside a callback, `vm.compiling` is true and `vm.current_word` is the name
+being defined. For an anonymous definition, `current_word` is false. These
+fields are useful for compiler extensions; they are internal state.
 
-| Host member | How Terminal uses it |
+## Execution and state lifetime
+
+`with vm.private_stacks():` runs code with fresh data, return, loop and local
+stacks. Enter it from interpreter mode. On exit, PyForth cancels unfinished
+input and restores the previous stacks and pending name. Definitions, cell
+writes and external effects remain. This is stack management, not security
+isolation.
+
+For a foreground program that takes over the terminal, use
+`with vm.lend_display():`. It releases the status row and restores the display
+even if the program raises. Pass `False` for background work or when terminal
+input is unavailable.
+
+## Internal execution map
+
+Use this map to find an implementation boundary when debugging an extension.
+These methods are private implementation details; call the public API above
+unless an extension specifically needs an internal hook.
+
+| Stage | Method | Responsibility |
+|---|---|---|
+| Line input | `Forth.feed_line` | Route a Forth line or collect a complete Python block. |
+| Token input | `Forth.feed_tokens` | Keep multiline Forth blocks until their delimiters arrive. |
+| Dispatch | `Forth.run_tokens` | Interpret tokens or send them to the compiler. |
+| Compilation | `Forth._compile` | Dispatch one token to operand, storage, control or call handling. |
+| Invocation | `Forth._invoke` | Supply parsed operands and call the selected `Word`. |
+| Definition call | `Forth._call` | Run a compiled body with a fresh local mapping. |
+| Python block | `Forth._compile_python` | Compile a named block and attach source locations to runtime errors. |
+| Managed save | `Forth._save` | Validate and publish selected source-backed definitions. |
+
+`Terminal.repl` owns prompt display, input interrupts and per-line cleanup.
+`Terminal._read_line_input` performs the host input call. A `Terminal` subclass
+can override prompt and display hooks without replacing the Forth evaluator.
+
+## Terminal and command-line embedding
+
+Subclass `Forth` to set `program`, `cli_notes` or
+`protected_libraries`. Extend `protected_libraries` with absolute paths to
+startup files that managed saves must protect. Use `main(MyForth)` for the
+standard command line. Use `cli_session(MyForth, argv)` when a host needs
+startup and error handling but wants to provide input or decide whether to
+enter the REPL itself.
+
+`Terminal` is a mixin. A host supplies the following members before calling
+`repl`; subclasses of `Forth` already provide them.
+
+| Host member | Purpose |
 |---|---|
-| `prompt_template()` | Return the unexpanded prompt string. Forth reads the current PROMPT value and falls back to its default for a non-string or a replacement of another kind. Override this method to change the template. |
-| `stack`, `status` | Read the stack length and last command status for prompt fields. |
-| `pop()`, `_stack_text()` | Consume a style name or format the stack for the status bar. |
-| `_paused`, `compiling`, `pending_tokens`, `py_lines` | Choose the input mode and continuation prompt. Use None for inactive Python input. |
-| `_all_word_names()` | Supply candidates for Forth completion. |
-| `feed_line(line)` | Execute or accumulate one input line. |
-| `_cancel_input()`, `_reset()` | Cancel unfinished input on an interrupt at the prompt or reset after an execution error or interrupt. |
+| `prompt_template()` | Return the unexpanded prompt string. Override to customize it. |
+| `stack`, `status` | Supply values used by prompt fields. |
+| `pop()`, `_stack_text()` | Apply a style or format the status-bar stack. |
+| `_paused`, `compiling`, `pending_tokens`, `py_lines` | Report whether input is continued; use `None` when no Python block is open. |
+| `_all_word_names()` | Supply names for Forth completion. |
+| `feed_line(line)` | Execute or accumulate one line. |
+| `_cancel_input()`, `_reset()` | Cancel incomplete input or clear state after execution failure. |
 
-Initialize `status_enabled` to True, `_bar_row` to None, and `_midline` and
-`_reading` to False. Terminal updates these fields during display and input.
-The completer creates its own `_matches` cache on the first request.
-Dictionary lookup stays in the host. Terminal expands placeholders and uses
-the continuation prompt when a template omits the mode field.
+Set `status_enabled = True`, `_bar_row = None`, and `_midline = _reading = False`
+before the first prompt. Terminal updates these fields while drawing and
+reading input. It owns prompt formatting; dictionary lookup stays with the
+host.
 
-### Private PyForth dependencies used by PFSH
+## PFSH subclass hooks
 
-These are subclass hooks and internal dependencies. Ordinary word extensions
-can use the public methods above. The list includes calls through `super()`.
+Ordinary word extensions do not need these hooks. They document the internal
+contract between `Shell`, its `Forth` base class and the job manager. Names
+starting with `_` are private and can change.
 
-`Shell` passes two callbacks to `_Jobs`. Job listings use `_out(text)` so
-redirection still applies. Foreground waits use `lend_display(foreground)`
-to restore the display even when a wait fails.
-
-`_Jobs` returns an exit code, a negative signal number or 128 plus the stop
-signal. `Shell` sets `$?` for foreground pipelines and native commands.
-The Forth words `wait` and `fg` also push that status. A background launch
-sets `$?` to zero and makes the job number available through `$!`.
-
-| Member | Contract |
+| Hook | Contract |
 |---|---|
-| `_define(name, action, kind='builtin')` | Install a native built-in with built-in classification. |
-| `_finish_startup()` | Record definitions, required paths and syntax aliases and reset the save checkpoint after startup. |
-| `_take(count)` | Check depth before popping multiple arguments, deepest first. |
-| `_word_defined(name)` | Check vocabulary including syntax and constants before routing commands. |
-| `_all_word_names()` | Supply sorted dictionary and syntax names for suggestions. |
-| `_mode()` | Identify the input state. Only INTERP permits top-level shell routing. |
-| `_out(text)`, `_err(text)` | Write and flush normal output or diagnostics, preserving output order. |
-| `_prepare_terminal()` | Delegate terminal initialization after setting interrupt handling. |
-| `_setup_readline()` | Establish base editing and history before shell customization. |
-| `_completion_options(text)` | Return Forth candidates for fallback or merging with shell candidates. |
-| `_read_line_input()` | Read a line using the current prompt before interactive routing. |
-| `_shell(command, **options)` | Delegate child-shell execution and update status. |
-| `_capture()` | Fall back to the core stack operation for captured command output. |
-| `_reading` | `Shell._child_changed` refreshes jobs only while waiting for input. It clears this flag during refresh to prevent reentry and restores it in `finally`. During execution the foreground wait owns child collection. |
+| `_define(name, action, kind='builtin')` | Install a native built-in and classify it as built-in. |
+| `_finish_startup()` | Record startup definitions, required paths and syntax aliases; reset the save checkpoint. |
+| `_take(count)` | Check stack depth, then pop `count` values deepest first. |
+| `_word_defined(name)` | Check dictionary words, syntax and constants before routing a command. |
+| `_all_word_names()` | Return sorted dictionary and syntax names for suggestions. |
+| `_mode()` | Return the current input mode. Only `INTERP` permits top-level command routing. |
+| `_out(text)`, `_err(text)` | Write normal output or diagnostics in order; output honors redirection. |
+| `_prepare_terminal()`, `_setup_readline()` | Initialize the base terminal and line editor before shell customization. |
+| `_completion_options(text)` | Supply Forth completions for fallback or merging. |
+| `_read_line_input()` | Read one prompt line before shell routing begins. |
+| `_shell(command, **options)` | Run a child shell and update command status. |
+| `_capture()` | Use the core stack capture operation when shell capture does not apply. |
 
-The public `repl` and `feed_line` overrides also delegate to the base class.
+`_Jobs` receives `_out` and `lend_display` callbacks. It returns an exit code,
+a negative signal number, or 128 plus a stop signal. Foreground commands set
+`$?`; background launch sets it to zero and stores the job number in `$!`.
+`wait` and `fg` also push their result. `Shell._child_changed` refreshes jobs
+only while `_reading` is true; foreground waits own child collection during
+command execution.

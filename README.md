@@ -1,4 +1,4 @@
-# PyForth 2.7.4
+# PyForth 2.7.5
 
 PyForth is a Forth-inspired interpreter written in Python. It runs interactively
 or executes `.fs` scripts. It uses Python objects on the data stack and does
@@ -6,8 +6,9 @@ not aim for full ANS Forth or Gforth compatibility.
 
 [Guide and reference](docs/pyforth-reference.pdf) ·
 [PFSH guide](docs/pyforth-reference.pdf#page=29) ·
-[Word reference](docs/pyforth-reference.pdf#page=42) ·
-[Alphabetical index](docs/pyforth-reference.pdf#page=87) · [Examples](examples/examples.fs) ·
+[Extensions](docs/pyforth-reference.pdf#page=42) ·
+[Word reference](docs/pyforth-reference.pdf#page=52) ·
+[Alphabetical index](docs/pyforth-reference.pdf#page=97) · [Examples](examples/examples.fs) ·
 [Extending PyForth](docs/extensions.md) ·
 [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
 
@@ -69,7 +70,7 @@ python3 pyforth.py -e '7 dup * . cr' --no-repl
 python3 pyforth.py
 ~~~
 
-The version commands should print `pyforth 2.7.4` and `pfsh 2.7.4`.
+The version commands should print `pyforth 2.7.5` and `pfsh 2.7.5`.
 The calculation prints `49`. At the `=>` prompt, type `bye` to exit.
 Use `python3 pfsh.py` for the shell. On Windows use `py` instead of
 `python3`. For full POSIX shell features use WSL.
@@ -825,7 +826,7 @@ Mark a named definition `immediate` to execute it during compilation.
 words through the live interpreter `vm`. Only load trusted extensions.
 
 See [the reference](docs/pyforth-reference.pdf#page=26) for the Forth
-and Python tutorials and [the compiler words](docs/pyforth-reference.pdf#page=46)
+and Python tutorials and [the compiler words](docs/pyforth-reference.pdf#page=56)
 for stack effects. Run [the example](examples/compiler.fs) with either launcher.
 
 ~~~sh

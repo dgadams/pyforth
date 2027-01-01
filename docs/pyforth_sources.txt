@@ -74,7 +74,7 @@ except ImportError:
     termios = tty = None
     import msvcrt
 
-VERSION = "2.7.4"
+VERSION = "2.7.5"
 
 _COLORS = "black red green yellow blue magenta cyan white".split()
 _STYLES = dict(reset=0, bold=1, dim=2, underline=4, reverse=7)
@@ -1462,11 +1462,15 @@ class Terminal:
         return "INTERP"
 
     def _prompt_fields(self, template):
-        """Collect display values, fetching account and host data on demand.
+        """Collect prompt values and fetch optional host data on demand."""
+        fields = self._prompt_location_fields(template)
+        fields.update(mode=self._mode(), version=VERSION, pid=os.getpid(),
+                      time=time.strftime('%H:%M'))
+        fields.update(self._prompt_identity_fields(template))
+        return fields
 
-        Missing directories and inaccessible user details have printable
-        fallbacks so they cannot prevent the next input prompt.
-        """
+    def _prompt_location_fields(self, template):
+        """Return safe working-directory and interpreter-state values."""
         try:
             cwd = os.getcwd()
         except OSError:
@@ -1480,26 +1484,30 @@ class Terminal:
             else:
                 shortcwd = str(Path('~') / relative)
 
-        def printable(path):
-            """Replace control characters before displaying external text."""
-            return ''.join(c if c.isprintable() else '?' for c in path)
+        return {'cwd': self._printable(cwd),
+                'shortcwd': self._printable(shortcwd),
+                'depth': len(self.stack), 'status': self.status}
 
-        fields = {'cwd': printable(cwd), 'shortcwd': printable(shortcwd),
-                  'depth': len(self.stack), 'status': self.status}
-        fields.update(mode=self._mode(), version=VERSION, pid=os.getpid(),
-                      time=time.strftime('%H:%M'))
+    def _prompt_identity_fields(self, template):
+        """Fetch optional account and host values with printable fallbacks."""
+        fields = {}
         if '{user}' in template:
             try:
-                fields['user'] = printable(getpass.getuser())
+                fields['user'] = self._printable(getpass.getuser())
             except (KeyError, OSError, ImportError):
                 fields['user'] = '?'
         if '{host}' in template or '{hostname}' in template:
             try:
-                host = printable(socket.gethostname())
+                host = self._printable(socket.gethostname())
             except OSError:
                 host = '?'
             fields.update(hostname=host, host=host.split('.')[0])
         return fields
+
+    @staticmethod
+    def _printable(value):
+        """Replace control characters before displaying external text."""
+        return ''.join(char if char.isprintable() else '?' for char in value)
 
     def _prompt_str(self):
         """Render the current prompt without losing the continuation cue.
@@ -1564,6 +1572,32 @@ class Terminal:
         sys.stdout.write("\033[2K" + self._prompt_str() + buf)
         self._draw_status()
 
+    def _read_repl_line(self):
+        """Draw the prompt and read one line while tracking child changes."""
+        self._make_room_for_prompt()
+        self._draw_status()
+        self._reading = True
+        try:
+            return self._read_line_input()
+        finally:
+            self._reading = False
+
+    def _run_repl_line(self, line):
+        """Execute a line and close any output line it leaves open."""
+        self._midline = False
+        self.feed_line(line)
+        if self._midline:
+            self._out('\n')
+
+    def _handle_repl_input_error(self, error):
+        """Cancel continued input and report an EOF or prompt interrupt."""
+        self._cancel_input()
+        if isinstance(error, EOFError):
+            print()
+            return False
+        print("^C")
+        return True
+
     def repl(self):
         """Run interactive REPL with status bar, tab-complete & history."""
         self._setup_readline()
@@ -1571,26 +1605,13 @@ class Terminal:
             signal.signal(signal.SIGWINCH, self._on_resize)
         while True:
             try:
-                self._make_room_for_prompt()
-                self._draw_status()
                 try:
-                    self._reading = True
-                    try:
-                        line = self._read_line_input()
-                    finally:
-                        self._reading = False
-                except EOFError:
-                    self._cancel_input()
-                    print()
+                    line = self._read_repl_line()
+                except (EOFError, KeyboardInterrupt) as error:
+                    if self._handle_repl_input_error(error):
+                        continue
                     break
-                except KeyboardInterrupt:
-                    print("^C")
-                    self._cancel_input()
-                    continue
-                self._midline = False
-                self.feed_line(line)
-                if self._midline:
-                    self._out('\n')
+                self._run_repl_line(line)
             except KeyboardInterrupt:
                 print("\nInterrupted")
                 self._reset()
@@ -1902,34 +1923,64 @@ def string_value(token):
     return decode_escapes(token[start:-1].removeprefix(' '))
 
 
+def _scan_comment(token):
+    """Identify discarded comments and report incomplete comment forms."""
+    if token.startswith('\\') or re.match(r'\(\s', token):
+        return True
+    if token == '(':
+        raise SyntaxError("Unclosed '(' comment")
+    if token.startswith('.(') and not token.endswith(')'):
+        raise SyntaxError("Unclosed '.(' comment")
+    return False
+
+
+def _scan_string(token, lower):
+    """Validate string-token closure and escapes before execution."""
+    if not lower.startswith(('"', 's"', '."', 'abort"')):
+        return False
+    if not STRING.fullmatch(token):
+        raise SyntaxError('Unclosed string literal')
+    string_value(token)
+    return True
+
+
+def _token_pattern(token, lower, pattern):
+    """Select the scanner for the next token after handling special forms."""
+    if pattern is WORD:
+        return TOKEN, True
+    if _scan_comment(token):
+        return pattern, False
+    if _scan_string(token, lower):
+        return pattern, True
+    if lower in NAME_WORDS:
+        return WORD, True
+    return pattern, True
+
+
+def _record_token_span(tokens, lower, span, previous_span):
+    """Retain source positions needed by defining and immediate words."""
+    if (lower in (':', ';', 'immediate', 'constant')
+            or tokens and tokens[-1].lower() == 'constant'):
+        if lower == 'constant' and tokens:
+            tokens.spans[len(tokens) - 1] = previous_span
+        tokens.spans[len(tokens)] = span
+
+
 def tokenize(line):
     """Parsing words like CHAR and HELP take the next word literally."""
     tokens = _InputTokens(line)
     pos = 0
     pattern = TOKEN
+    previous_span = None
     while (match := pattern.search(line, pos)) is not None:
         token, pos = match.group(), match.end()
         lower = token.lower()
-        if pattern is WORD:
-            pattern = TOKEN
-        elif token.startswith('\\') or re.match(r'\(\s', token):
+        pattern, include = _token_pattern(token, lower, pattern)
+        if not include:
             continue
-        elif token == '(':
-            raise SyntaxError("Unclosed '(' comment")
-        elif token.startswith('.(') and not token.endswith(')'):
-            raise SyntaxError("Unclosed '.(' comment")
-        elif lower.startswith(('"', 's"', '."', 'abort"')):
-            if not STRING.fullmatch(token):
-                raise SyntaxError('Unclosed string literal')
-            string_value(token)  # Validate escapes even while compiling.
-        elif lower in NAME_WORDS:
-            pattern = WORD
-        if (lower in (':', ';', 'immediate', 'constant')
-                or tokens and tokens[-1].lower() == 'constant'):
-            if lower == 'constant' and tokens:
-                tokens.spans[len(tokens) - 1] = previous_span
-            tokens.spans[len(tokens)] = match.span()
-        previous_span = match.span()
+        span = match.span()
+        _record_token_span(tokens, lower, span, previous_span)
+        previous_span = span
         tokens.append(token)
     return tokens
 
@@ -2744,29 +2795,39 @@ class Forth(Terminal):
         """
         line = line.rstrip('\r\n')
         if self.py_lines is None:
-            parts = line.lower().split()
-            if not parts or parts[0] != 'py:':
-                self.feed_tokens(self.tokenize(line))
-            elif self._mode() != 'INTERP':
-                self._cancel_input()
-                raise SyntaxError("PY: cannot be inside a definition or block")
-            elif not _valid_py_header(parts):
-                raise SyntaxError("Expected PY:, PY: name, or PY: name ( inputs -- outputs )")
-            else:
-                if len(parts) >= 2:
-                    self._check_binding(parts[1])
-                # Keep the header with the body so cancellation drops both.
-                self.py_lines = [line]
-        elif line.strip().lower() != ';py':
-            self.py_lines.append(line)
+            self._feed_forth_line(line)
+        elif line.strip().lower() == ';py':
+            self._finish_python_block(line)
         else:
-            lines, self.py_lines = self.py_lines, None
-            source = textwrap.dedent('\n'.join(lines[1:]))
-            parts = lines[0].lower().split()
-            if len(parts) == 1:
-                exec(compile(source, '<py:>', 'exec'), self._py_namespace())
-                return
-            self._compile_python(parts[1], source, lines, line)
+            self.py_lines.append(line)
+
+    def _feed_forth_line(self, line):
+        """Execute a Forth line or begin collecting a standalone PY: block."""
+        parts = line.lower().split()
+        if not parts or parts[0] != 'py:':
+            self.feed_tokens(self.tokenize(line))
+            return
+        if self._mode() != 'INTERP':
+            self._cancel_input()
+            raise SyntaxError("PY: cannot be inside a definition or block")
+        if not _valid_py_header(parts):
+            message = ("Expected PY:, PY: name, or PY: name "
+                       "( inputs -- outputs )")
+            raise SyntaxError(message)
+        if len(parts) >= 2:
+            self._check_binding(parts[1])
+        # Keep the header with the body so cancellation drops both.
+        self.py_lines = [line]
+
+    def _finish_python_block(self, terminator):
+        """Compile and run a collected bare block or publish a named block."""
+        lines, self.py_lines = self.py_lines, None
+        source = textwrap.dedent('\n'.join(lines[1:]))
+        parts = lines[0].lower().split()
+        if len(parts) == 1:
+            exec(compile(source, '<py:>', 'exec'), self._py_namespace())
+            return
+        self._compile_python(parts[1], source, lines, terminator)
 
     def _compile_python(self, name, source, lines, terminator):
         """Compile a named block before publishing its dictionary entry.

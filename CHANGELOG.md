@@ -1,5 +1,25 @@
 # Changelog
 
+## 2.7.5
+
+PyForth 2.7.5 is a maintenance release focused on clearer internals and a more navigable reference.
+
+### Improvements
+
+- Split Python block input and terminal prompt handling into smaller helpers.
+- Split token validation and source-span recording into focused tokenizer helpers.
+- Place Extensions before the Word reference and keep subsections together when they fit on a page.
+- Add a Python extension reference with stack, variable and interpreter-version examples.
+- Regenerate the PDF, vocabulary index and README page links.
+
+### Compatibility
+
+No intended language or command behavior changed.
+
+### Verification
+
+The full regression suite passes with 342 tests. The reference index check and PDF build pass.
+
 ## 2.7.4
 
 PyForth 2.7.4 is a maintenance release focused on readable internals and
