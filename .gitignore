@@ -15,10 +15,9 @@ regression/pyforth-examples.html
 regression/pyforth-examples.pdf
 pyforth-example.tmp
 
-# Local maintenance handoffs and author reviews
-/docs/next-steps*.md
-/docs/author-review*.md
-/docs/refactor*
+# Keep Markdown files local except README files
+*.md
+!README.md
 # Local exports and portable builds
 /pyforth_sources.txt
 /dist/
