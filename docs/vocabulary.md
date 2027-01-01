@@ -1,6 +1,6 @@
 # PyForth and PFSH 2.7.3 vocabulary
 
-With the bundled configuration, **PyForth has 269 names**. **PFSH has 293**, including every PyForth name. Personal configuration can add or replace words.
+With the bundled configuration, **PyForth has 270 names**. **PFSH has 294**, including every PyForth name. Personal configuration can add or replace words.
 
 Run `python3 pfsh.py` for PFSH. Use `words-in shell` there to list its additions. Use `[defined] cd .` in either interpreter to check the current session.
 
@@ -274,7 +274,7 @@ The [PDF reference](pyforth-reference.pdf) gives stack effects and examples. The
 | `{:` | `... --` | Name local values in a definition | 56 |
 | `{}` | `-- dict` | Push a new empty Python dict | 65 |
 
-## Both programs / stdlib.fs (29)
+## Both programs / stdlib.fs (30)
 
 | Word | Stack effect | Meaning | Page |
 |---|---|---|---:|
@@ -307,6 +307,7 @@ The [PDF reference](pyforth-reference.pdf) gives stack effects and examples. The
 | `take` | `seq n -- seq2` | Take the first n elements | 69 |
 | `time` | `-- s` | Return the local time as HH:MM:SS | 77 |
 | `tuck` | `a b -- b a b` | Copy top item below second item | 44 |
+| `version` | `-- str` | Pushes the pyforth version string to stack | 80 |
 
 ## Both programs / pyforth.fs (6)
 

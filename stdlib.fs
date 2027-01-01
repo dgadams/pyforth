@@ -97,3 +97,8 @@
 : sh? ( cmd$ -- ok? )
   \ Execute shell command and push True if exit code is 0
   system 0== ;
+
+\ push current pyforth version
+py: version
+    push(vm._py_namespace.__globals__["VERSION"])
+;py

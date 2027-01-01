@@ -45,6 +45,13 @@ quotes around the expression in Command Prompt.
 The interpreter uses only the Python standard library. ReportLab is needed
 only to build the reference PDF.
 
+Install by unpacking the portable folder and keeping its files together.
+Both launchers read shared startup definitions; PFSH then loads its shell
+configuration. PyForth routes input as Forth, while PFSH also accepts shell
+commands and sends unsupported POSIX syntax to `/bin/sh` unless `--strict` is
+enabled. Native Windows uses `cmd.exe` for explicit shell commands, and job
+control is available only on POSIX systems.
+
 ## Installation
 
 Copy the portable folder to the destination computer, or extract the
@@ -78,8 +85,8 @@ optional library examples. Tests and development tools stay in the checkout.
 | Startup | PyForth | PFSH |
 | --- | ---: | ---: |
 | Standalone `pyforth.py` | 234 | N/A |
-| Bundled configuration | 269 | 293 |
-| With `extras.fs` loaded too | 301 | 325 |
+| Bundled configuration | 270 | 294 |
+| With `extras.fs` loaded too | 302 | 326 |
 
 <!-- vocabulary:end -->
 

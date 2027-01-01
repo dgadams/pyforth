@@ -125,6 +125,10 @@
     "tuck": {
       "description": "Copy top item below second item",
       "effect": " a b -- b a b "
+    },
+    "version": {
+      "description": "Pushes the pyforth version string to stack",
+      "effect": " -- str"
     }
   }
 }

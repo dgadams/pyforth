@@ -398,7 +398,8 @@
       "bye",
       "q",
       "status-on",
-      "status-off"
+      "status-off",
+      "version"
     ],
     "notes": []
   },
