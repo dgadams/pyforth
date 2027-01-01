@@ -94,6 +94,36 @@ class TestJobCleanup(unittest.TestCase):
 
 
 class TestJobs(unittest.TestCase):
+    @unittest.skipUnless(os.name == 'posix', 'POSIX signals')
+    def test_term_resumes_only_stopped_jobs(self):
+        """A stopped group can exit between TERM and the follow-up CONT."""
+        jobs = pfsh._Jobs(print, contextlib.nullcontext)
+        job = unittest.mock.Mock(stopped={})
+        number = jobs.remember(job)
+        jobs.send(number, 'sigterm')
+        job.send.assert_called_once_with(signal.SIGTERM)
+        job.send.reset_mock()
+        job.stopped = {42: signal.SIGSTOP}
+        job.send.side_effect = [None, ProcessLookupError()]
+        jobs.send(number, 'TERM')
+        self.assertEqual(job.send.call_args_list, [
+            unittest.mock.call(signal.SIGTERM),
+            unittest.mock.call(signal.SIGCONT),
+        ])
+
+    @unittest.skipUnless(os.name == 'posix', 'POSIX job control')
+    def test_default_job_and_explicit_job(self):
+        """BG selects the highest live ID while FG honors an explicit ID."""
+        shell = Shell()
+        shell.jobs.table.update(dict.fromkeys([7, 2]))
+        with unittest.mock.patch.object(shell.jobs, 'send') as send, \
+                unittest.mock.patch.object(shell.jobs, 'wait', return_value=4) as wait:
+            shell.feed_line('$ bg')
+            send.assert_called_once_with(7, 'CONT')
+            shell.feed_line('$ fg %2')
+            wait.assert_called_once_with(2, foreground=True)
+            self.assertEqual(shell.status, 4)
+
     def test_listing_refreshes_in_number_order(self):
         lines = []
         jobs = pfsh._Jobs(lines.append, contextlib.nullcontext)
@@ -934,6 +964,32 @@ pipe> . dup 0 get . strip len . $? . cr
                 with unittest.mock.patch('os.getcwd', side_effect=OSError):
                     self.assertEqual(f._prompt_str(), '? | ?')
 
+    def test_braced_completion_at_cursor(self):
+        """Keep an argument prefix and ignore operators after the cursor."""
+        shell = Shell()
+        with unittest.mock.patch.object(pfsh, 'readline') as reader, \
+                unittest.mock.patch.dict(os.environ, clear=True,
+                                         PFSH_STEP_ZERO='sample'):
+            before = '$ echo '
+            text = 'value=${PFSH_STEP_'
+            reader.get_line_buffer.return_value = before + text + ' | git log'
+            reader.get_begidx.return_value = len(before)
+            self.assertEqual(shell._completion_options(text),
+                             ['value=${PFSH_STEP_ZERO}'])
+
+    @unittest.skipUnless(os.name == 'posix', 'POSIX job control')
+    def test_job_completion_after_signal(self):
+        """Sort jobs numerically and preserve the typed percent sign."""
+        shell = Shell()
+        shell.jobs.table.update(dict.fromkeys([12, 2, 1]))
+        with unittest.mock.patch.object(pfsh, 'readline') as reader:
+            before = '$ true && kill -TERM '
+            reader.get_begidx.return_value = len(before)
+            for text, expected in [('', ['1 ', '2 ', '12 ']),
+                                   ('%1', ['%1 ', '%12 ']), ('2', ['2 '])]:
+                reader.get_line_buffer.return_value = before + text
+                self.assertEqual(shell._completion_options(text), expected)
+
     def test_completion_prompt_width(self):
         """Keep ANSI out of libedit and mark only styling on GNU readline."""
         shell = Shell()
@@ -1405,6 +1461,40 @@ $ echo separate 2>err 1>&2
         log = (self.home / 'both').read_text()
         self.assertTrue(log.startswith('first\n'))
         self.assertIn('missing', log)
+
+    @unittest.skipUnless(os.name == 'posix', 'POSIX glob expansion')
+    def test_ambiguous_redirect_preserves_targets(self):
+        """Reject a multi-match target before truncating either file."""
+        for name in ('out-a', 'out-b'):
+            (self.home / name).write_text('keep')
+        result = self.pfsh('-c', 'echo replacement > out-*')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('ambiguous redirect', result.stderr)
+        for name in ('out-a', 'out-b'):
+            self.assertEqual((self.home / name).read_text(), 'keep')
+        self.assertFalse((self.home / 'out-*').exists())
+
+    @unittest.skipUnless(os.name == 'posix', 'POSIX native shell')
+    def test_redirect_copy_survives_stdout_reassignment(self):
+        """Duplicating stdout for stderr captures its current destination."""
+        result = self.pfsh('-c', 'sh -c "echo out; echo err >&2" >first 2>&1 >last')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual((result.stdout, result.stderr), ('', ''))
+        self.assertEqual((self.home / 'first').read_text(), 'err\n')
+        self.assertEqual((self.home / 'last').read_text(), 'out\n')
+
+    def test_command_rejects_extra_arguments(self):
+        """An extra argument prevents execution on every platform."""
+        result = self.pfsh('-c', 'echo bad > unexpected', 'extra')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('Usage:', result.stderr)
+        self.assertFalse((self.home / 'unexpected').exists())
+
+    @unittest.skipUnless(os.name == 'posix', 'POSIX command status')
+    def test_command_signal_status(self):
+        """Command mode maps a signaled child to the shell exit convention."""
+        result = self.pfsh('-c', "sh -c 'kill -TERM $$'")
+        self.assertEqual(result.returncode, 128 + signal.SIGTERM, result.stderr)
 
     @unittest.skipUnless(os.name == 'posix', 'POSIX command launcher')
     def test_command_launcher(self):
