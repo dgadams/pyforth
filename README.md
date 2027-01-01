@@ -1,4 +1,4 @@
-# PyForth 2.7.3
+# PyForth 2.7.4
 
 PyForth is a Forth-inspired interpreter written in Python. It runs interactively
 or executes `.fs` scripts. It uses Python objects on the data stack and does
@@ -69,7 +69,7 @@ python3 pyforth.py -e '7 dup * . cr' --no-repl
 python3 pyforth.py
 ~~~
 
-The version commands should print `pyforth 2.7.3` and `pfsh 2.7.3`.
+The version commands should print `pyforth 2.7.4` and `pfsh 2.7.4`.
 The calculation prints `49`. At the `=>` prompt, type `bye` to exit.
 Use `python3 pfsh.py` for the shell. On Windows use `py` instead of
 `python3`. For full POSIX shell features use WSL.
@@ -296,7 +296,7 @@ For text and files, try `contains?`, `cwd` and `file-size`.
 ~~~
 
 Use `append` for the old `push` alias and `.s` for `??`. Use `keys` on
-dictionaries and `list` to convert other iterables. See [Complete vocabulary](docs/vocabulary.md) for the current names.
+dictionaries and `list` to convert other iterables. See [Complete vocabulary](docs/vocabulary.md) for current names.
 
 The default library includes `phi`, `time` and `date`. For specialized math
 and collection helpers such as `hypot` and `zip`, see the

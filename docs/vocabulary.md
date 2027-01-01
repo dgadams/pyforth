@@ -1,4 +1,4 @@
-# PyForth and PFSH 2.7.3 vocabulary
+# PyForth and PFSH 2.7.4 vocabulary
 
 With the bundled configuration, **PyForth has 270 names**. **PFSH has 294**, including every PyForth name. Personal configuration can add or replace words.
 

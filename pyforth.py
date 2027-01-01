@@ -73,7 +73,7 @@ except ImportError:
     termios = tty = None
     import msvcrt
 
-VERSION = "2.7.3"
+VERSION = "2.7.4"
 
 _COLORS = "black red green yellow blue magenta cyan white".split()
 _STYLES = dict(reset=0, bold=1, dim=2, underline=4, reverse=7)

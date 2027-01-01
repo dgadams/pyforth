@@ -1,5 +1,27 @@
 # Changelog
 
+## 2.7.4
+
+PyForth 2.7.4 is a maintenance release focused on readable internals and
+updated documentation.
+
+### Improvements
+
+- Split saved Python portability checks into focused validation steps.
+- Split PFSH pipeline startup, child cleanup and result handling into helpers.
+- Separate PFSH completion context classification from candidate providers.
+- Update vocabulary metadata and refresh the language reference.
+- Document install, routing, startup and platform behavior in the README.
+
+### Compatibility
+
+No language or command behavior changed. Existing libraries and startup files
+remain compatible.
+
+### Verification
+
+All 340 regression tests pass on the development interpreter.
+
 ## 2.7.3
 
 PyForth 2.7.3 is a maintenance release focused on internal organization,
