@@ -2527,6 +2527,20 @@ class Library:
 class Forth(Terminal):
     """Stack-based Forth interpreter supporting arbitrary Python objects."""
 
+    # PFSH extension boundary (pfsh.Shell). Underscored hooks remain private.
+    # Shell overrides these methods and delegates to the base implementation:
+    #   __init__, feed_line, repl, _shell, _capture, _completion_options,
+    #   _prepare_terminal, _setup_readline, _read_line_input.
+    # Shell customizes program, cli_notes, default_prompt, protected_libraries.
+    # Dictionary and startup: _define, _finish_startup, _all_word_names,
+    #   _word_defined, load_file, words, word_groups. Shell reads Word.name
+    #   and sets Word.doc and Word.origin for the shell vocabulary.
+    # Evaluation: _mode, tokenize, run_tokens, parse_literal, private_stacks,
+    #   push, pop, _take, stack, rstack, py_lines, args, status.
+    # Terminal: _out, _err, lend_display, _reading.
+    # Imports from this module: Forth, WordSpec (WordSpec.doc, WordSpec.bind),
+    #   _method, cli_session, main (as run_cli), readline, termios.
+
     # ------------------------------------------------------------------
     # Setup
     # ------------------------------------------------------------------
