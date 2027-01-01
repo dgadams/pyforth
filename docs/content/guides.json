@@ -704,14 +704,14 @@
       },
       {
         "heading": "Recall previous input",
-        "description": "Up and Down search by prefix. Ctrl+R searches earlier input. With readline available, try finding the first directory command from this page. To inspect the saved lines as Forth data, pass each entry to PRINTLN.",
+        "description": "Up and Down search by prefix. Ctrl+R searches earlier input. On macOS, the optional GNU editor imports libedit history on first use and saves new sessions to history.gnu in the same directory. The original history file stays intact. Use PRINTLN to list entries.",
         "code": [
           "history ' println each"
         ]
       }
     ],
     "group": "PFSH",
-    "lead": "A typical shell session involves leaving a project directory, checking a file elsewhere and returning to the project. A prompt that shows your location and a short directory history make that trip easier to follow.",
+    "lead": "PyForth and PFSH need only the Python standard library. On macOS, libedit shows colored details above a plain input line. For a single-line colored prompt, install the optional package in your system shell with python3 -m pip install gnureadline using the same Python that runs PFSH. Restart PFSH to select GNU readline automatically.",
     "chapter": "PFSH",
     "close": "History is shared and saved on exit. Consecutive duplicates are skipped. Set PFSH_HISTSIZE before startup to change the default limit of 1000 entries. HISTORY-CLEAR clears the list."
   },
