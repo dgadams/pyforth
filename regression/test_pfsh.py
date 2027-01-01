@@ -1401,6 +1401,19 @@ $ echo "$(printf 'x; touch unsafe')"
                          result.stderr)
         self.assertFalse((self.home / 'unsafe').exists())
 
+    @unittest.skipUnless(os.name == 'posix', 'POSIX native pipeline')
+    def test_reuse_pipeline_plan(self):
+        """Expansion must preserve assignments for later runs of the plan."""
+        shell = Shell()
+        _, stages = pfsh._parse_commands('A=one B=two tool | C=three next')[0]
+        with unittest.mock.patch.object(shell, '_launch') as launch:
+            for _ in range(2):
+                shell._execute_stages(stages, False)
+                commands, _, _, envs = launch.call_args.args
+                self.assertEqual(commands, [['tool'], ['next']])
+                self.assertEqual((envs[0]['A'], envs[0]['B']), ('one', 'two'))
+                self.assertEqual(envs[1]['C'], 'three')
+
     @unittest.skipUnless(os.name == 'posix', 'POSIX commands')
     def test_temporary_environment(self):
         f = Shell()

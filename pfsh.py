@@ -853,45 +853,74 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
         shell = explicit or (native and (
             self._implicit(line) or (line.startswith('cd ') and self._original_cd())))
         prefix = re.sub(r'^\$\$?\s+', '', line) if explicit else line
-        quoted = re.search(r"""(?:^|\s)(["'])([^"']*)$""", before)
-        if quoted:
-            head = quoted[1] + quoted[2]
-            return [item[len(head):] for item in _path_options(head + text, shell)
-                    if item.startswith(head)]
+        paths = self._quoted_options(before, text, shell)
+        if paths is not None:
+            return paths
         if shell:
-            variable = re.search(r'(\$\{?)([a-zA-Z_]\w*)?$', text)
-            if variable and not text.startswith("'"):
-                suffix = '}' if variable[1].endswith('{') else ''
-                return sorted(text[:variable.start()] + variable[1] + key + suffix
-                              for key in os.environ
-                              if key.startswith(variable[2] or ''))
+            variables = self._variable_options(text)
+            if variables is not None:
+                return variables
             stage = re.split(r'&&|\|\||[|;]', prefix)[-1].strip()
             if native and re.fullmatch(r'(fg|bg|wait|kill)(\s+-\w+)?', stage):
-                mark = '%' if text.startswith('%') else ''
-                return [mark + str(n) + ' ' for n in sorted(self.jobs.table)
-                        if (mark + str(n)).startswith(text)]
+                return self._job_options(text)
             if stage == 'git':
-                commands = ('add bisect branch checkout cherry-pick clone commit '
-                            'diff fetch init log merge pull push rebase remote '
-                            'reset restore revert show stash status switch tag').split()
-                return [cmd + ' ' for cmd in commands if cmd.startswith(text)]
+                return self._git_options(text)
             if stage and not re.fullmatch(r'(?:\w+=\S+\s*)+', stage):
                 return _path_options(text, True, directories=stage == 'cd')
         if (shell or (native and not line)) and text and not text.startswith(
                 ('/', '.', '~', '"', "'", '$')):
-            options = set(_executables(text))
-            if native:
-                options.update(w + ' ' for w in _BUILTINS.keys() | self.aliases.keys()
-                               if w.startswith(text))
-            if not shell:
-                options.update(super()._completion_options(text))
-            return sorted(options)
+            return self._command_options(text, native, shell)
         if shell or text.startswith('"') or (native and not line and '/' in text):
             paths = _path_options(text, shell or not text.startswith('"'))
             if not shell and not text.startswith('"'):
                 return sorted(set(paths).union(super()._completion_options(text)))
             return paths
         return super()._completion_options(text)
+
+    @staticmethod
+    def _quoted_options(before, text, shell):
+        """Return only the missing path suffix, or None outside quotes."""
+        quoted = re.search(r"""(?:^|\s)(["'])([^"']*)$""", before)
+        if quoted:
+            head = quoted[1] + quoted[2]
+            return [item[len(head):] for item in _path_options(head + text, shell)
+                    if item.startswith(head)]
+        return None
+
+    @staticmethod
+    def _variable_options(text):
+        """Distinguish an unmatched variable prefix from a nonvariable."""
+        variable = re.search(r'(\$\{?)([a-zA-Z_]\w*)?$', text)
+        if variable and not text.startswith("'"):
+            suffix = '}' if variable[1].endswith('{') else ''
+            return sorted(text[:variable.start()] + variable[1] + key + suffix
+                          for key in os.environ
+                          if key.startswith(variable[2] or ''))
+        return None
+
+    def _job_options(self, text):
+        """Complete job numbers in numeric order, retaining a leading %."""
+        mark = '%' if text.startswith('%') else ''
+        return [mark + str(n) + ' ' for n in sorted(self.jobs.table)
+                if (mark + str(n)).startswith(text)]
+
+    @staticmethod
+    def _git_options(text):
+        """Complete common Git subcommands without invoking Git."""
+        commands = ('add bisect branch checkout cherry-pick clone commit '
+                    'diff fetch init log merge pull push rebase remote '
+                    'reset restore revert show stash status switch tag').split()
+        return [cmd + ' ' for cmd in commands if cmd.startswith(text)]
+
+    def _command_options(self, text, native, shell):
+        """Combine runnable names with Forth words on ambiguous lines."""
+        options = set(_executables(text))
+        if native:
+            options.update(w + ' ' for w in _BUILTINS.keys() | self.aliases.keys()
+                           if w.startswith(text))
+        if not shell:
+            options.update(super()._completion_options(text))
+        return sorted(options)
 
     def _read_line_input(self):
         """Record the input before adding an implicit command prefix."""
@@ -1109,13 +1138,31 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
         original stage. Resolve the complete command before launching any child
         process.
         """
+        commands, redirects, environments = self._expand_stages(stages)
+        name = commands[0][0]
+        if any(env and cmd[0] in _BUILTINS
+               for env, cmd in zip(environments, commands)):
+            raise ValueError('temporary assignments require an external program')
+        if name in _BUILTINS and len(commands) == 1 and not background:
+            return self._run_builtin(commands[0], redirects[0])
+        self._launch_stages(commands, redirects, background, environments)
+
+    def _expand_stages(self, stages):
+        """Expand assignments, arguments and aliases without editing the plan.
+
+        Return parallel lists so redirects remain unexpanded until the
+        corresponding stage opens its streams.
+        """
         commands, redirects, environments = [], [], []
         for words, files in stages:
             changes = {}
-            while words and _ASSIGNMENT.match(words[0][0]):
-                item = _expand_word(words.pop(0), self._substitute, False)[0]
+            first = 0
+            while first < len(words) and _ASSIGNMENT.match(words[first][0]):
+                item = _expand_word(words[first], self._substitute, False)[0]
                 key, value = item.split('=', 1)
                 changes[key] = value
+                first += 1
+            words = words[first:]
             if not words:
                 raise ValueError('expected a program after assignments')
             wildcard = words[0][0] not in ('export', 'alias')
@@ -1126,29 +1173,35 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
             commands.append(argv)
             environments.append(dict(os.environ, **changes) if changes else None)
             redirects.append(files)
-        name, *args = commands[0]
-        if any(env and cmd[0] in _BUILTINS
-               for env, cmd in zip(environments, commands)):
-            raise ValueError('temporary assignments require an external program')
-        if name in _BUILTINS and len(commands) == 1 and not background:
-            self._route('builtin', shlex.join(commands[0]))
-            with contextlib.ExitStack() as stack:
-                handler = getattr(self, _BUILTINS[name].handler)
-                if name == 'exec':
-                    streams = _redirect_files(stack, redirects[0], None, None,
-                                              self._substitute)
-                    return handler(args, streams)
-                _, out, err = _redirect_files(stack, redirects[0], None,
-                                              sys.stdout, self._substitute)
-                stack.enter_context(contextlib.redirect_stdout(out))
-                if err is not None:
-                    stack.enter_context(contextlib.redirect_stderr(err))
-                try:
-                    self.status = handler(name, args)
-                except (OSError, ValueError) as exc:
-                    self.status = 1
-                    self._err(f'pfsh: {name}: {exc}\n')
-            return
+        return commands, redirects, environments
+
+    def _run_builtin(self, argv, redirects):
+        """Run a foreground builtin with temporary streams.
+
+        EXEC replaces file descriptors itself. Other builtins use Python
+        streams, restored on exit even when the handler raises.
+        """
+        name, *args = argv
+        self._route('builtin', shlex.join(argv))
+        with contextlib.ExitStack() as stack:
+            handler = getattr(self, _BUILTINS[name].handler)
+            if name == 'exec':
+                streams = _redirect_files(stack, redirects, None, None,
+                                          self._substitute)
+                return handler(args, streams)
+            _, out, err = _redirect_files(stack, redirects, None,
+                                          sys.stdout, self._substitute)
+            stack.enter_context(contextlib.redirect_stdout(out))
+            if err is not None:
+                stack.enter_context(contextlib.redirect_stderr(err))
+            try:
+                self.status = handler(name, args)
+            except (OSError, ValueError) as exc:
+                self.status = 1
+                self._err(f'pfsh: {name}: {exc}\n')
+
+    def _launch_stages(self, commands, redirects, background, environments):
+        """Prepare child interpreters for builtins that can run in pipelines."""
         self._route('pipeline' if len(commands) > 1 else 'direct',
                     ' | '.join(map(shlex.join, commands)))
         for index, argv in enumerate(commands):
@@ -1407,32 +1460,9 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
                 source = stream
                 if not index and (self._capturing or (background and fd is None)):
                     source = subprocess.DEVNULL
-                # With redirection we need both pipe ends before opening
-                # files, since either end can be overridden by the command.
-                reader = None
-                with contextlib.ExitStack() as stack:
-                    if redirects:
-                        if not last:
-                            read_fd, write_fd = os.pipe()
-                            reader = os.fdopen(read_fd, 'rb')
-                            target = stack.enter_context(os.fdopen(write_fd, 'wb'))
-                        try:
-                            source, target, options['stderr'] = _redirect_files(
-                                stack, redirects[index], source, target,
-                                self._substitute)
-                        except BaseException:
-                            self.status = 1
-                            if reader:
-                                reader.close()
-                            raise
-                    try:
-                        child = subprocess.Popen(argv, stdin=source,
-                                                 stdout=target, **options)
-                    except OSError as err:
-                        if reader:
-                            reader.close()
-                        self.status = 127 if err.errno == errno.ENOENT else 126
-                        raise
+                child, reader = self._spawn_stage(
+                    argv, source, target, options, last,
+                    redirects[index] if redirects else None)
                 children.append(child)
                 # Only the next child should hold the read end. Otherwise
                 # an early reader exit can leave its producer blocked.
@@ -1440,24 +1470,9 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
                     stream.close()
                 stream = reader or child.stdout
             if managed:
-                label = ' | '.join(
-                    argv[-1] if environments and environments[i]
-                    and '_PFSH_CHILD' in environments[i] else shlex.join(argv)
-                    for i, argv in enumerate(stages))
-                job = _Job(children, label)
-                if background:
-                    self.status = 0
-                    return self.jobs.remember(job)
-                self.jobs.foreground(job, fd)
-                if job.stopped:
-                    number = self.jobs.remember(job)
-                    self._out(f'[{number}] Stopped {job.label}\n')
-                self.status = self.jobs.result(job)
-                return self.status
-            # Drain stdout before waiting, even if it exceeds a pipe buffer.
-            output, _ = children[-1].communicate()
-            for child in children[:-1]:
-                child.wait()
+                return self._manage_job(children, stages, environments,
+                                        background, fd)
+            output = self._collect_output(children)
         except BaseException:
             # A later stage can fail to start after producers are running.
             for child in children:
@@ -1475,6 +1490,69 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
         if output_target == subprocess.PIPE:
             self.push(output.decode('utf-8', errors='replace'))
         return self.status
+
+    def _spawn_stage(self, argv, source, target, options, last, redirects):
+        """Start one child and transfer its optional pipe reader to the caller.
+
+        Close the reader on redirect or launch failure before unwinding the
+        stage's temporary files. The caller owns the previous stage's stream.
+        """
+        # With redirection we need both pipe ends before opening
+        # files, since either end can be overridden by the command.
+        reader = None
+        with contextlib.ExitStack() as stack:
+            if redirects is not None:
+                if not last:
+                    read_fd, write_fd = os.pipe()
+                    reader = os.fdopen(read_fd, 'rb')
+                    target = stack.enter_context(os.fdopen(write_fd, 'wb'))
+                try:
+                    source, target, options['stderr'] = _redirect_files(
+                        stack, redirects, source, target,
+                        self._substitute)
+                except BaseException:
+                    self.status = 1
+                    if reader:
+                        reader.close()
+                    raise
+            try:
+                child = subprocess.Popen(argv, stdin=source,
+                                         stdout=target, **options)
+            except OSError as err:
+                if reader:
+                    reader.close()
+                self.status = 127 if err.errno == errno.ENOENT else 126
+                raise
+        return child, reader
+
+    def _manage_job(self, children, stages, environments, background, fd):
+        """Register a background group or wait for a foreground group.
+
+        Keep stopped jobs available for resumption. Display the original
+        command instead of the interpreter arguments for child shells.
+        """
+        label = ' | '.join(
+            argv[-1] if environments and environments[i]
+            and '_PFSH_CHILD' in environments[i] else shlex.join(argv)
+            for i, argv in enumerate(stages))
+        job = _Job(children, label)
+        if background:
+            self.status = 0
+            return self.jobs.remember(job)
+        self.jobs.foreground(job, fd)
+        if job.stopped:
+            number = self.jobs.remember(job)
+            self._out(f'[{number}] Stopped {job.label}\n')
+        self.status = self.jobs.result(job)
+        return self.status
+
+    @staticmethod
+    def _collect_output(children):
+        """Drain the final pipe before waiting so a full pipe cannot block."""
+        output, _ = children[-1].communicate()
+        for child in children[:-1]:
+            child.wait()
+        return output
 
     def _capture(self):
         """Capture shell output with job control on a controlling terminal."""
