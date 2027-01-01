@@ -18,7 +18,8 @@ pyforth-example.tmp
 # Local maintenance handoffs and author reviews
 /docs/next-steps*.md
 /docs/author-review*.md
-
+/docs/refactor*
 # Local exports and portable builds
 /pyforth_sources.txt
 /dist/
+AGENTS.md
