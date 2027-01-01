@@ -1587,8 +1587,7 @@ privileges of the interpreter process.
 ### Python blocks in Forth source
 
 
-Submit source a line at a time with `Forth.feed_line(line)`, or load a source
-file with `Forth.load_file(path)`. A named `py:` block is compiled when PyForth
+A named `py:` block is compiled when PyForth
 reads `;py` and runs when its Forth word is called. A block without a name runs
 when PyForth reads `;py`.
 
