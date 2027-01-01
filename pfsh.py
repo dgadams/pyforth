@@ -846,27 +846,14 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
         if readline is None or self.py_lines is not None:
             return super()._completion_options(text)
         before = readline.get_line_buffer()[:readline.get_begidx()]
-        line = before.lstrip()
-        top = self._mode() == 'INTERP'
-        explicit = top and line.startswith(('$ ', '$\t', '$$ ', '$$\t'))
-        native = top and os.name == 'posix' and not line.startswith('$$')
-        shell = explicit or (native and (
-            self._implicit(line) or (line.startswith('cd ') and self._original_cd())))
-        prefix = re.sub(r'^\$\$?\s+', '', line) if explicit else line
+        line, prefix, native, shell = self._completion_context(before)
         paths = self._quoted_options(before, text, shell)
         if paths is not None:
             return paths
         if shell:
-            variables = self._variable_options(text)
-            if variables is not None:
-                return variables
-            stage = re.split(r'&&|\|\||[|;]', prefix)[-1].strip()
-            if native and re.fullmatch(r'(fg|bg|wait|kill)(\s+-\w+)?', stage):
-                return self._job_options(text)
-            if stage == 'git':
-                return self._git_options(text)
-            if stage and not re.fullmatch(r'(?:\w+=\S+\s*)+', stage):
-                return _path_options(text, True, directories=stage == 'cd')
+            options = self._shell_completion_options(text, prefix, native)
+            if options is not None:
+                return options
         if (shell or (native and not line)) and text and not text.startswith(
                 ('/', '.', '~', '"', "'", '$')):
             return self._command_options(text, native, shell)
@@ -876,6 +863,31 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
                 return sorted(set(paths).union(super()._completion_options(text)))
             return paths
         return super()._completion_options(text)
+
+    def _completion_context(self, before):
+        """Classify the current line and remove an explicit shell prefix."""
+        line = before.lstrip()
+        top = self._mode() == 'INTERP'
+        explicit = top and line.startswith(('$ ', '$\t', '$$ ', '$$\t'))
+        native = top and os.name == 'posix' and not line.startswith('$$')
+        shell = explicit or (native and (
+            self._implicit(line) or (line.startswith('cd ') and self._original_cd())))
+        prefix = re.sub(r'^\$\$?\s+', '', line) if explicit else line
+        return line, prefix, native, shell
+
+    def _shell_completion_options(self, text, prefix, native):
+        """Return shell-specific variable, job, Git or path candidates."""
+        variables = self._variable_options(text)
+        if variables is not None:
+            return variables
+        stage = re.split(r'&&|\|\||[|;]', prefix)[-1].strip()
+        if native and re.fullmatch(r'(fg|bg|wait|kill)(\s+-\w+)?', stage):
+            return self._job_options(text)
+        if stage == 'git':
+            return self._git_options(text)
+        if stage and not re.fullmatch(r'(?:\w+=\S+\s*)+', stage):
+            return _path_options(text, True, directories=stage == 'cd')
+        return None
 
     @staticmethod
     def _quoted_options(before, text, shell):
@@ -1434,58 +1446,81 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
 
     def _run_stages(self, stages, fd, background, output_target,
                     redirects=None, environments=None):
-        """Connect the pipeline, manage its group and collect its status.
-
-        Build pipes before applying redirects so each stage can override either
-        endpoint. Close parent copies promptly to allow EOF downstream.
-        Foreground jobs borrow the terminal, while background jobs retain their
-        group for later waits and signals.
-        """
+        """Launch a pipeline, then manage its group or collect its output."""
         managed = background or fd is not None
         children = []
         stream = None
         try:
-            for index, argv in enumerate(stages):
-                last = index == len(stages) - 1
-                target = output_target if last else subprocess.PIPE
-                options = {}
-                if environments:
-                    options['env'] = environments[index]
-                if managed:
-                    group = children[0].pid if children else 0
-                    if sys.version_info >= (3, 11):
-                        options['process_group'] = group
-                    else:
-                        options['preexec_fn'] = lambda: os.setpgid(0, group)
-                source = stream
-                if not index and (self._capturing or (background and fd is None)):
-                    source = subprocess.DEVNULL
-                child, reader = self._spawn_stage(
-                    argv, source, target, options, last,
-                    redirects[index] if redirects else None)
-                children.append(child)
-                # Only the next child should hold the read end. Otherwise
-                # an early reader exit can leave its producer blocked.
-                if stream is not None:
-                    stream.close()
-                stream = reader or child.stdout
+            stream = self._start_pipeline_stages(
+                stages, children, fd, background, output_target,
+                redirects, environments, managed)
             if managed:
                 return self._manage_job(children, stages, environments,
                                         background, fd)
             output = self._collect_output(children)
         except BaseException:
-            # A later stage can fail to start after producers are running.
-            for child in children:
-                if child.poll() is None:
-                    with contextlib.suppress(OSError):
-                        child.kill()
-            for child in children:
-                child.wait()
+            self._stop_pipeline_children(children)
             raise
         finally:
             if stream is not None:
                 stream.close()
 
+        return self._finish_pipeline(children, output, output_target)
+
+    def _start_pipeline_stages(self, stages, children, fd, background,
+                               output_target, redirects, environments, managed):
+        """Start stages in order and close each parent pipe after handoff."""
+        stream = None
+        try:
+            for index, argv in enumerate(stages):
+                last = index == len(stages) - 1
+                target = output_target if last else subprocess.PIPE
+                options = self._stage_options(children, index, environments,
+                                              managed)
+                source = stream
+                if not index and (self._capturing or background and fd is None):
+                    source = subprocess.DEVNULL
+                child, reader = self._spawn_stage(
+                    argv, source, target, options, last,
+                    redirects[index] if redirects else None)
+                children.append(child)
+                # Only the next child should hold the read end. Otherwise an
+                # early reader exit can leave its producer blocked.
+                if stream is not None:
+                    stream.close()
+                stream = reader or child.stdout
+        except BaseException:
+            if stream is not None:
+                stream.close()
+            raise
+        return stream
+
+    @staticmethod
+    def _stage_options(children, index, environments, managed):
+        """Build environment and process-group options for one child."""
+        options = {}
+        if environments:
+            options['env'] = environments[index]
+        if managed:
+            group = children[0].pid if children else 0
+            if sys.version_info >= (3, 11):
+                options['process_group'] = group
+            else:
+                options['preexec_fn'] = lambda: os.setpgid(0, group)
+        return options
+
+    @staticmethod
+    def _stop_pipeline_children(children):
+        """Stop and reap children when a later stage fails to launch."""
+        for child in children:
+            if child.poll() is None:
+                with contextlib.suppress(OSError):
+                    child.kill()
+        for child in children:
+            child.wait()
+
+    def _finish_pipeline(self, children, output, output_target):
+        """Publish the final status and any captured output."""
         self.status = children[-1].returncode
         if output_target == subprocess.PIPE:
             self.push(output.decode('utf-8', errors='replace'))

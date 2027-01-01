@@ -1975,42 +1975,38 @@ class _SeparateScopes(ast.NodeTransformer):
 _ORIGINAL_BUILTINS = vars(builtins).copy()
 
 
-def _check_python(word, env):
-    """Check a named block against the namespace at the time of saving.
-
-    Analyze each statement before adding the names it establishes. Conditional
-    bindings cannot guarantee that a later read will find a local value. Check
-    nested global reads as well as outer ones because both use the same per-call
-    namespace.
-
-    This conservative check neither imports dependencies nor runs the body. It
-    cannot guarantee portability or make untrusted Python safe.
-    """
-    body = textwrap.dedent('\n'.join(word.source_text.split('\n')[1:-1]))
+class _PythonSourceChecker:
+    """Check a saved Python block without importing or running its code."""
     known_vm = {'stack', 'vars', 'push', 'pop'}
-    known = known_vm | {'vm'}
-    dynamic = {'globals', 'locals', 'eval', 'exec', '__builtins__',
-               'compile', '__import__', 'getattr', 'breakpoint'}
-    # A bare block can replace the builtin mapping as well as individual
-    # globals. Never resolve a name by calling a user-supplied mapping.
-    standard = env.get('__builtins__', __builtins__) is __builtins__
+    dynamic = {'globals', 'locals', 'eval', 'exec', '__builtins__', 'compile',
+               '__import__', 'getattr', 'breakpoint'}
     untracked = {
         'execute_word', 'lookup', 'feed_line', 'feed_tokens', 'load_file',
         'load_stream', 'words', 'py_env', 'run_tokens', 'define',
         'define_immediate', 'compile_call', '_eval', '_py_namespace',
         '_lookup', '_invoke', '_call', '_evaluate',
     }
-    tree = ast.parse(body)
+    safe_methods = {('re', 'compile'), ('codecs', 'lookup')}
 
-    def aliases(names):
-        """Follow simple assignments across helper bodies and outer code.
+    def __init__(self, word, env):
+        self.word, self.env = word, env
+        body = textwrap.dedent('\n'.join(word.source_text.split('\n')[1:-1]))
+        self.tree = ast.parse(body)
+        self.known = self.known_vm | {'vm'}
+        self.standard = env.get('__builtins__', __builtins__) is __builtins__
+        self.vm_names = self._aliases({'vm'})
+        self.builtin_modules = self._aliases({
+            item.asname or item.name for n in ast.walk(self.tree)
+            if isinstance(n, ast.Import) for item in n.names
+            if item.name == 'builtins'})
+        self.statements = _SeparateScopes().visit(self.tree).body
+        self.modules = {}
 
-        Keep all possible aliases after reassignment. Losing track of one
-        would allow a delayed helper to inspect a session-only binding.
-        """
-        stmts = [n for n in ast.walk(tree)
-                       if isinstance(n, (ast.Assign, ast.AnnAssign))
-                       and isinstance(n.value, ast.Name)]
+    def _aliases(self, names):
+        """Follow simple assignments while retaining every possible alias."""
+        stmts = [n for n in ast.walk(self.tree)
+                 if isinstance(n, (ast.Assign, ast.AnnAssign))
+                 and isinstance(n.value, ast.Name)]
         while True:
             size = len(names)
             for stmt in stmts:
@@ -2022,75 +2018,54 @@ def _check_python(word, env):
             if len(names) == size:
                 return names
 
-    vm_names = aliases({'vm'})
-    builtin_modules = aliases({item.asname or item.name
-                               for node in ast.walk(tree)
-                               if isinstance(node, ast.Import)
-                               for item in node.names
-                               if item.name == 'builtins'})
-
-    def reject(name, node):
-        """Report the offending reference relative to the saved header."""
-        raise ValueError(f"Cannot save {word.name}: {name} at line "
+    def _reject(self, name, node):
+        raise ValueError(f"Cannot save {self.word.name}: {name} at line "
                          f"{getattr(node, 'lineno', 1) + 1}. Use an import "
                          "or a Forth wrapper")
 
-    def original_builtin(name):
-        """Compare identities without invoking user-defined equality."""
+    @staticmethod
+    def _original_builtin(name):
         return (name in _ORIGINAL_BUILTINS and name in vars(builtins)
                 and vars(builtins)[name] is _ORIGINAL_BUILTINS[name])
 
-    def check(table, statement, *, module=False, recursive=None):
-        """Check global reads in this scope and its nested functions.
-
-        Python resolves parameters, local variables and closure cells inside
-        their lexical scopes. Only global reads can fall through to the session
-        dictionary copied at invocation.
-        """
+    def _check_scope(self, table, statement, later, module=False,
+                     recursive=None):
+        """Check global reads in a scope and its nested functions."""
         for symbol in table.get_symbols():
             name = symbol.get_name()
-            if not symbol.is_referenced():
+            if (not symbol.is_referenced()
+                    or not module and not symbol.is_global()):
                 continue
-            if not module and not symbol.is_global():
-                continue
-            # Python 3.14 synthesizes a module read for annotations.
-            # Never exempt an explicit reference in the submitted source.
             if (module and name == '__conditional_annotations__'
                     and isinstance(statement, ast.AnnAssign)
                     and not any(isinstance(n, ast.Name) and n.id == name
                                 for n in ast.walk(statement))):
                 continue
-            if name in dynamic:
-                reject(name, statement)
-            if (name in known or name == recursive
+            if name in self.dynamic:
+                self._reject(name, statement)
+            if (name in self.known or name == recursive
                     or recursive and name in later):
                 continue
-            if (standard and name not in env and original_builtin(name)
+            if (self.standard and name not in self.env
+                    and self._original_builtin(name)
                     and not symbol.is_assigned()):
                 continue
             node = next((n for n in ast.walk(statement)
                          if isinstance(n, ast.Name) and n.id == name),
                         statement)
-            reject(name, node)
+            self._reject(name, node)
         for child in table.get_children():
-            # The function name exists when its body runs. Defaults and
-            # decorators run before binding, so never grant it to those
-            # expressions or to a decorator that might call it early.
             delayed = recursive
             if (isinstance(statement, (ast.FunctionDef, ast.AsyncFunctionDef))
                     and not statement.decorator_list
                     and child.get_name() == statement.name):
                 delayed = statement.name
-            check(child, statement, recursive=delayed)
+            self._check_scope(child, statement, later, recursive=delayed)
 
-    def future_bindings(index):
-        """Look ahead only through declarations that cannot call a helper.
-
-        Defaults, annotations, decorators and arbitrary expressions stop the
-        scan. Only the function body gets these names, never its header.
-        """
+    def _future_bindings(self, index):
+        """Find safe forward names for a helper body, not its header."""
         names = set()
-        for item in statements[index + 1:]:
+        for item in self.statements[index + 1:]:
             if isinstance(item, ast.FunctionDef) and not (
                     item.decorator_list or item.returns or item.args.defaults
                     or any(item.args.kw_defaults)
@@ -2109,82 +2084,102 @@ def _check_python(word, env):
                 break
         return names
 
-    # Only simple name assignments preserve our ability to track the VM.
-    # Attribute reads are checked below. Passing the VM to a helper or
-    # packing it into a container could hide a session-dependent lookup.
-    tracked = set()
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Attribute):
-            tracked.add(node.value)
-        elif isinstance(node, ast.Assign) and all(
-                isinstance(t, ast.Name) for t in node.targets):
-            tracked.add(node.value)
-        elif isinstance(node, ast.AnnAssign) and isinstance(node.target,
-                                                          ast.Name):
-            tracked.add(node.value)
-    for node in ast.walk(tree):
-        if (isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load)
-                and node.id in vm_names and node not in tracked):
-            reject(node.id, node)
-
-    statements = _SeparateScopes().visit(tree).body
-    modules = {}
-    safe_methods = {('re', 'compile'), ('codecs', 'lookup')}
-    for index, stmt in enumerate(statements):
-        later = (future_bindings(index)
-                 if isinstance(stmt, ast.FunctionDef) else set())
-        for node in ast.walk(stmt):
-            if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store):
-                modules.pop(node.id, None)
-            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                modules.pop(node.name, None)
-            if isinstance(node, ast.alias):
-                modules.pop(node.asname or node.name.split('.')[0], None)
-        if isinstance(stmt, ast.Import):
-            for item in stmt.names:
-                modules[item.asname or item.name] = item.name
-        for node in ast.walk(stmt):
-            if isinstance(node, ast.NamedExpr):
-                reject(node.target.id, node)
-            if (isinstance(node, ast.Name) and node.id in dynamic
-                    and isinstance(node.ctx, ast.Store)):
-                reject(node.id, node)
+    def _check_vm_aliases(self):
+        """Reject VM aliases passed where their use cannot be tracked."""
+        tracked = set()
+        for node in ast.walk(self.tree):
             if isinstance(node, ast.Attribute):
-                # A method can be captured from an alias before it is
-                # called. Check attribute reads, including bound methods.
-                direct = (isinstance(node.value, ast.Name)
-                          and node.value.id in vm_names)
-                if (isinstance(node.value, ast.Name)
-                        and node.value.id in builtin_modules
-                        and (node.attr == 'vars'
-                             or not original_builtin(node.attr))):
-                    reject(node.attr, node)
-                if isinstance(node.value, ast.Name) and not direct:
-                    module = modules.get(node.value.id)
-                    if (isinstance(stmt, ast.Expr) and
-                            (module, node.attr) in safe_methods):
-                        continue
-                if (node.attr in dynamic or node.attr.startswith('__')
-                        or node.attr == 'vars' and not direct
-                        or node.attr in untracked
-                        or direct and node.attr not in known_vm):
-                    reject(node.attr, node)
+                tracked.add(node.value)
+            elif isinstance(node, ast.Assign) and all(
+                    isinstance(target, ast.Name) for target in node.targets):
+                tracked.add(node.value)
+            elif (isinstance(node, ast.AnnAssign)
+                  and isinstance(node.target, ast.Name)):
+                tracked.add(node.value)
+
+        for node in ast.walk(self.tree):
+            if (isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load)
+                    and node.id in self.vm_names and node not in tracked):
+                self._reject(node.id, node)
+
+    def _check_attribute(self, statement, node):
+        """Check attribute reads, including methods captured before calls."""
+        direct_vm = (isinstance(node.value, ast.Name)
+                     and node.value.id in self.vm_names)
+        if (isinstance(node.value, ast.Name)
+                and node.value.id in self.builtin_modules
+                and (node.attr == 'vars'
+                     or not self._original_builtin(node.attr))):
+            self._reject(node.attr, node)
+
+        if isinstance(node.value, ast.Name) and not direct_vm:
+            module = self.modules.get(node.value.id)
+            if (isinstance(statement, ast.Expr)
+                    and (module, node.attr) in self.safe_methods):
+                return
+
+        if (node.attr in self.dynamic or node.attr.startswith('__')
+                or node.attr == 'vars' and not direct_vm
+                or node.attr in self.untracked
+                or direct_vm and node.attr not in self.known_vm):
+            self._reject(node.attr, node)
+
+    def _check_nodes(self, statement):
+        """Reject dynamic syntax and attribute access in one statement."""
+        for node in ast.walk(statement):
+            if isinstance(node, ast.NamedExpr):
+                self._reject(node.target.id, node)
+            if (isinstance(node, ast.Name) and node.id in self.dynamic
+                    and isinstance(node.ctx, ast.Store)):
+                self._reject(node.id, node)
+            if isinstance(node, ast.Attribute):
+                self._check_attribute(statement, node)
             if isinstance(node, (ast.Global, ast.Delete, ast.ClassDef)):
-                reject(type(node).__name__, node)
+                self._reject(type(node).__name__, node)
             if isinstance(node, ast.ImportFrom) and node.module == 'builtins':
                 for item in node.names:
-                    if item.name == 'vars' or not original_builtin(item.name):
-                        reject(item.name, node)
-            if isinstance(node, ast.alias) and node.name in dynamic | {'*'}:
-                reject(node.name, node)
+                    if (item.name == 'vars'
+                            or not self._original_builtin(item.name)):
+                        self._reject(item.name, node)
+            if (isinstance(node, ast.alias)
+                    and node.name in self.dynamic | {'*'}):
+                self._reject(node.name, node)
+
+    def _update_modules(self, stmt):
+        for n in ast.walk(stmt):
+            if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store):
+                self.modules.pop(n.id, None)
+            if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                self.modules.pop(n.name, None)
+            if isinstance(n, ast.alias):
+                self.modules.pop(n.asname or n.name.split('.')[0], None)
+        if isinstance(stmt, ast.Import):
+            for item in stmt.names:
+                self.modules[item.asname or item.name] = item.name
+
+    def _check_statement(self, index, stmt):
+        self._update_modules(stmt)
+        self._check_nodes(stmt)
         table = symtable.symtable(ast.unparse(stmt), '<save>', 'exec')
-        check(table, stmt, module=True)
-        if (isinstance(stmt, (ast.Assign, ast.Import, ast.ImportFrom,
-                              ast.FunctionDef, ast.AsyncFunctionDef))
-                or isinstance(stmt, ast.AnnAssign) and stmt.value is not None):
-            for sym in table.get_symbols():
-                if sym.is_imported() or sym.is_assigned():
-                    known.add(sym.get_name())
+        later = (self._future_bindings(index)
+                 if isinstance(stmt, ast.FunctionDef) else set())
+        self._check_scope(table, stmt, later, module=True)
+        binds = (isinstance(stmt, (ast.Assign, ast.Import, ast.ImportFrom,
+                                   ast.FunctionDef, ast.AsyncFunctionDef))
+                 or isinstance(stmt, ast.AnnAssign) and stmt.value is not None)
+        if binds:
+            self.known.update(sym.get_name() for sym in table.get_symbols()
+                              if sym.is_imported() or sym.is_assigned())
+
+    def check(self):
+        self._check_vm_aliases()
+        for i, stmt in enumerate(self.statements):
+            self._check_statement(i, stmt)
+
+
+def _check_python(word, env):
+    """Check portability of named Python code without running its body."""
+    _PythonSourceChecker(word, env).check()
 
 
 # ----------------------------------------------------------------------
