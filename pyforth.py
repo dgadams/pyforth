@@ -2285,6 +2285,13 @@ def _portable_literal(raw):
 # Managed records and handwritten destination bindings
 # ----------------------------------------------------------------------
 
+def _valid_py_header(parts):
+    """Accept bare, named, or named Python headers with a stack diagram."""
+    return (len(parts) in (1, 2) or
+            (len(parts) >= 5 and parts[2] == '(' and parts[-1] == ')'
+             and '--' in parts[3:-1]))
+
+
 def _record_name(rows, saved=(), manual=()):
     """Verify a managed record and return its normalized binding name.
 
@@ -2295,7 +2302,7 @@ def _record_name(rows, saved=(), manual=()):
     """
     header = rows[0].lower().split()
     if header[:1] == ['py:']:
-        if (len(header) != 2 or rows[-1].strip().lower() != ';py'
+        if (not _valid_py_header(header) or rows[-1].strip().lower() != ';py'
                 or any(r.strip().lower() == ';py' for r in rows[1:-1])):
             raise ValueError
         compile(textwrap.dedent('\n'.join(rows[1:-1])), '<library>', 'exec')
@@ -2482,9 +2489,9 @@ class Library:
                 header = line.lower().split()
                 if header[:1] == ['py:']:
                     _index_manual(tokens, manual, aliases, saved)
-                    if len(header) > 2:
+                    if not _valid_py_header(header):
                         raise ValueError("Save conflict: invalid PY: header")
-                    if len(header) == 2:
+                    if len(header) >= 2:
                         manual.add(header[1])
                         aliases[header[1]] = None
                     for row in lines:
@@ -2742,10 +2749,10 @@ class Forth(Terminal):
             elif self._mode() != 'INTERP':
                 self._cancel_input()
                 raise SyntaxError("PY: cannot be inside a definition or block")
-            elif len(parts) > 2:
-                raise SyntaxError("Expected PY: or PY: name")
+            elif not _valid_py_header(parts):
+                raise SyntaxError("Expected PY:, PY: name, or PY: name ( inputs -- outputs )")
             else:
-                if len(parts) == 2:
+                if len(parts) >= 2:
                     self._check_binding(parts[1])
                 # Keep the header with the body so cancellation drops both.
                 self.py_lines = [line]
@@ -3727,7 +3734,9 @@ class Forth(Terminal):
             # A detached synonym must display its own callable spelling.
             if word.kind == 'python':
                 _, _, body = word.source_text.partition('\n')
-                return f"py: {name}\n{body}"
+                header = word.source_text.splitlines()[0].split()
+                diagram = f" {' '.join(header[2:])}" if len(header) > 2 else ''
+                return f"py: {name}{diagram}\n{body}"
             return f"{word.source_text.rsplit(None, 1)[0]} {name}"
         if word.kind == 'constant':
             return f"{word.source[0]} constant {name}"

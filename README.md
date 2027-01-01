@@ -252,7 +252,10 @@ uncertain, select a separate managed file. A failed save leaves the file
 and pending names unchanged.
 
 Bare `py:` executes at `;py`. A named block runs on each call with a fresh
-copy of the Python namespace. Import modules inside the word, including
+copy of the Python namespace. Named headers may include a documentation-only
+stack diagram, such as `py: square ( n -- n )`; it is preserved by `see`,
+`help`, and managed saves but does not check stack behavior. Import modules
+inside the word, including
 `math` and `os`. Session globals and dynamic calls can prevent saving.
 Use the original Python builtins and the supplied stack helpers. The saver
 checks for session dependencies, including indirect VM lookups. A helper

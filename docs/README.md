@@ -21,19 +21,77 @@ the distribution folder.
 
 ## Building the reference PDF
 
-On macOS or Linux, run from the project root
+The reference is generated from the sources in `docs/content/`, the word
+metadata in `pyforth.py` and `pfsh.py`, `docs/extensions.md`, and the root
+`LICENSE`. Build it after changing any of those sources. The process refreshes
+generated vocabulary files and page links before rendering the PDF.
+
+### Manual rebuild on macOS or Linux
+
+1. Open a terminal and change to the repository root, the directory containing
+   `pyforth.py` and `docs/`.
+2. Confirm Python 3.9 or newer is available:
+
+   ~~~sh
+   python3 --version
+   ~~~
+
+3. Check whether ReportLab is installed:
+
+   ~~~sh
+   python3 -c 'from reportlab.pdfgen import canvas'
+   ~~~
+
+   If this command fails, create and activate a documentation environment,
+   then install ReportLab:
+
+   ~~~sh
+   python3 -m venv .venv-docs
+   . .venv-docs/bin/activate
+   python -m pip install reportlab
+   ~~~
+
+4. Refresh generated indexes, the vocabulary guide, README page links, and
+   the combined source listing:
+
+   ~~~sh
+   python3 docs/manual.py --update-index
+   ~~~
+
+5. Check that the generated files match the current sources:
+
+   ~~~sh
+   python3 docs/manual.py --check-index
+   ~~~
+
+6. Render the reference PDF:
+
+   ~~~sh
+   python3 docs/manual.py
+   ~~~
+
+   This replaces `docs/pyforth-reference.pdf`. To render a preview instead,
+   pass an output path:
+
+   ~~~sh
+   python3 docs/manual.py --output /path/to/preview.pdf
+   ~~~
+
+7. Open the PDF and check the contents links, word-reference links, page
+   numbers, and any section you changed. The Extensions appendix is generated
+   from `docs/extensions.md`.
+8. If you activated `.venv-docs`, leave it with `deactivate` when finished.
+
+The repository script runs the same steps automatically. From the repository
+root, use
 
 ~~~sh
 ./docs/build-reference.sh
 ~~~
 
-The script checks Python and ReportLab. If ReportLab is missing, it installs
-it in a local `.venv-docs` environment, which requires internet access.
-It measures the vocabulary without personal configuration, refreshes the
-marked table and manual page links in the root README, updates `docs/vocabulary.md` and
-`docs/word-index.json`, refreshes the combined source listing in
-`docs/pyforth_sources.txt`, and builds
-[`docs/pyforth-reference.pdf`](pyforth-reference.pdf).
+It checks Python and ReportLab, installing ReportLab in `.venv-docs` if
+needed. That installation requires internet access. It then runs the update,
+check, and build commands above.
 
 For a preview at another path
 
@@ -41,18 +99,31 @@ For a preview at another path
 ./docs/build-reference.sh --output /path/to/preview.pdf
 ~~~
 
-This also updates the JSON index and [vocabulary guide](vocabulary.md). On Windows, install ReportLab in a virtual
-environment and run the builder directly from the project root
+The script also accepts `--output /path/to/preview.pdf`. It still refreshes
+generated indexes and documentation before writing the PDF to that path.
+
+### Manual rebuild on Windows
+
+From PowerShell, change to the repository root, then create and activate a
+virtual environment and install ReportLab:
 
 ~~~powershell
 py -m venv .venv-docs
 .venv-docs\Scripts\Activate.ps1
 python -m pip install reportlab
+~~~
+
+Refresh and check generated files, build the PDF, and deactivate the
+environment:
+
+~~~powershell
 python docs/manual.py --update-index
 python docs/manual.py --check-index
 python docs/manual.py
 deactivate
 ~~~
+
+For a preview, add `--output C:\path\to\preview.pdf` to the final command.
 
 ### Editing the reference
 

@@ -4,8 +4,13 @@
 
 Feed each line of a trusted block through `vm.feed_line` or use `load_file`.
 
+A named header can include a documentation-only stack diagram, such as
+`py: hypotenuse ( a b -- length )`. `help`, `see` and managed saves preserve
+it; PyForth does not check the declared effect. The shorter `py: hypotenuse`
+form remains valid.
+
 ```forth
-py: hypotenuse
+py: hypotenuse ( a b -- length )
     import math
     b, a = pop(), pop()
     push(math.hypot(a, b))

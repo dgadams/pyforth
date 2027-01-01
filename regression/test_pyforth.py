@@ -57,6 +57,24 @@ class TestSaving(unittest.TestCase):
             self.assertEqual(vm.py_env['calls'], [2, 3, 4, 5])
             self.assertNotIn('n', vm.py_env)
 
+    def test_python_stack_diagram(self):
+        """Optional stack diagrams are retained in Python word source."""
+        vm = self.vm
+        block = 'py: double ( n -- n )\npush(pop())\n;py'
+        vm.load_stream(io.StringIO(block))
+        vm.feed_line('see double help double 3 double')
+        self.assertEqual(vm.pop(), 3)
+        self.assertIn('py: double ( n -- n )', vm.lookup('double').source_text)
+        self.assertIn('py: double ( n -- n )', vm._definition_text('double', vm.lookup('double')))
+        vm.feed_line(f'"{self.path.as_posix()}" to save-file save-word double')
+        fresh = Forth()
+        fresh.load_file(self.path)
+        self.assertIn('py: double ( n -- n )', fresh._definition_text('double', fresh.lookup('double')))
+        for bad in ('py: broken ( n -- ) extra', 'py: broken n -- )',
+                    'py: broken ( n -> n )'):
+            with self.assertRaises(SyntaxError):
+                Forth().feed_line(bad)
+
     def test_python_recovery(self):
         """Incomplete or invalid replacements must leave the old token intact."""
         vm = self.vm
@@ -293,10 +311,10 @@ class TestSaving(unittest.TestCase):
         vm.feed_line('occupied')
         self.assertIn('$ echo hello', vm.pop())
         self.assertEqual(vm._mode(), 'INTERP')
-        for header in ('py:', 'py: occupied'):
+        for header in ('py:', 'py: occupied', 'py: occupied ( n -- n )'):
             data = block.replace('py: occupied', header).encode()
             _, manual, _ = pyforth.Library._index(data)
-            self.assertEqual(manual, set(header.split()[1:]))
+            self.assertEqual(manual, set() if header == 'py:' else {header.split()[1]})
             with self.assertRaisesRegex(ValueError, 'unclosed'):
                 pyforth.Library._index(data[:-4])
         for source in [block, '3 constant occupied']:

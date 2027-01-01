@@ -246,11 +246,11 @@
     "sections": [
       {
         "heading": "Define and save four words",
-        "description": "Bare PY: runs at ;PY. Named blocks run on each call. Expect 25, 50 and four names.",
+        "description": "Named headers may add a documentation-only stack diagram, e.g. PY: square ( n -- n ). HELP and SEE display it; no stack checking occurs.",
         "code": [
           "\"./math.fs\" to save-file",
           "checkpoint",
-          "py: square",
+          "py: square ( n -- n )",
           "    n = pop()",
           "    push(n * n)",
           ";py",

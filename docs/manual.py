@@ -26,6 +26,7 @@ lessons = PRIMER + guides
 chapters = load_content('chapters.json')
 PREFACE = load_content('preface.json')
 LICENSE = (ROOT / 'LICENSE').read_text(encoding='utf-8').strip().split('\n\n')
+EXTENSION_SOURCE = (ROOT / 'docs' / 'extensions.md').read_text(encoding='utf-8')
 from pyforth import VERSION, DOCS, Forth
 from pfsh import SHELL_DOCS, Shell
 
@@ -361,6 +362,28 @@ def chapter_key(name):
     return 'pfsh' if name == 'PFSH' else f'chapter{chapter_pages[name]}'
 
 
+def extension_sections():
+    sections = []
+    title = 'Extensions'
+    body = []
+    for line_text in EXTENSION_SOURCE.splitlines():
+        if line_text.startswith('## '):
+            if body:
+                sections.append((title, body))
+            title, body = line_text[3:].strip(), []
+        elif line_text.startswith('# '):
+            continue
+        else:
+            body.append(line_text)
+    if body:
+        sections.append((title, body))
+    return sections
+
+
+EXTENSION_SECTIONS = extension_sections()
+extensions_page = 1  # Set after calculating the license page.
+
+
 def contents(license_page):
     dest('contents', 'Contents')
     frame(3, 'Contents', 'Navigation')
@@ -383,7 +406,8 @@ def contents(license_page):
     txt(x, y, 'Lookup and license', 'Helvetica-Bold', 13, teal)
     for title, n, key in [('Word reference', reference_page, 'reference'),
                           ('Alphabetical word index', index_start, 'index'),
-                          (LICENSE[0], license_page, 'license')]:
+                          (LICENSE[0], license_page, 'license'),
+                          ('Extensions', extensions_page, 'extensions')]:
         y -= 23
         if y < 54:
             raise ValueError('Contents links exceed page height')
@@ -539,7 +563,10 @@ def render_reference_row(row, y):
 
 def build(output):
     """Render the task-based reference to a PDF."""
-    global c
+    global c, extensions_page
+    per = 111
+    license_page = index_entries + (len(data) + per - 1) // per
+    extensions_page = license_page + 2
     c = canvas.Canvas(str(output), pagesize=(W, H), pageCompression=1, invariant=1)
     c.setTitle(f'PyForth {VERSION} | Reference')
     c.setAuthor('dgadams')
@@ -563,7 +590,8 @@ def build(output):
             ('contents', 'Contents', 3),
             ('pfsh', 'PFSH', shell_page),
             ('reference', 'Word reference', reference_page),
-            ('index', 'Alphabetical word index', index_start)]):
+            ('index', 'Alphabetical word index', index_start),
+            ('extensions', 'Extensions', extensions_page)]):
         y = 314 - 38 * j
         txt(44, y, title, 'Helvetica', 13, '#ffffff')
         txt(307, y, str(n), 'Helvetica-Bold', 12, '#a9d9d7')
@@ -578,8 +606,6 @@ def build(output):
     if y <= 60:
         raise ValueError('Preface exceeds one page')
     end()
-    per = 111
-    license_page = index_entries + (len(data) + per - 1) // per
     contents(license_page)
     render_lessons()
     reference_contents()
@@ -676,6 +702,7 @@ def build(output):
     nav_row(42, 207, 528, 'Contents', 3, 'contents')
     nav_row(42, 173, 528, 'Word reference', reference_page, 'reference')
     nav_row(42, 139, 528, 'Alphabetical word index', index_start, 'index')
+    nav_row(42, 105, 528, 'Extensions', extensions_page, 'extensions')
     end()
     dest('license-text', 'License text', 1)
     frame(license_page + 1, LICENSE[0], 'Redistribution')
@@ -686,7 +713,65 @@ def build(output):
     if y < 48:
         raise ValueError('License exceeds one page')
     end()
+    render_extensions()
     c.save()
+
+
+def render_extensions():
+    """Render docs/extensions.md as linked pages in the PDF appendix."""
+    dest('extensions', 'Extensions')
+    part_header(extensions_page, 8, 'Extensions',
+                f'{len(EXTENSION_SECTIONS)} topics    /    Embedding and customization')
+    txt(42, 548, 'Extension topics', 'Helvetica-Bold', 16, navy)
+    for i, (title, _) in enumerate(EXTENSION_SECTIONS):
+        nav_row(42, 514 - 31 * i, 528, title, extensions_page + i + 1,
+                f'extension{i}')
+    end()
+    for i, (title, lines) in enumerate(EXTENSION_SECTIONS):
+        page_number = extensions_page + i + 1
+        dest(f'extension{i}', title, 1)
+        frame(page_number, title, 'Extensions')
+        y = 646
+        in_code = False
+        code = []
+        for source_line in lines:
+            line_text = source_line.rstrip()
+            if line_text.startswith('```'):
+                if in_code:
+                    y -= 5
+                    for row in code:
+                        txt(48, y, row, 'Courier', 8.5, navy)
+                        y -= 11
+                    code = []
+                in_code = not in_code
+                continue
+            if in_code:
+                code.append(line_text)
+                continue
+            if not line_text:
+                y -= 7
+                continue
+            if line_text.startswith('|'):
+                line_text = '  '.join(part.strip().strip('`')
+                                      for part in line_text.strip('|').split('|'))
+                if set(line_text.replace(' ', '')) <= {'-', '|', ':'}:
+                    continue
+            line_text = re.sub(r'`([^`]+)`', r'\1', line_text)
+            line_text = re.sub(r'\[([^]]+)\]\([^)]+\)', r'\1', line_text)
+            if line_text.startswith('- '):
+                line_text = '- ' + line_text[2:]
+            wrapped = wrap(line_text, 'Helvetica', 9.5, 520)
+            if y - 13 * len(wrapped) < 52:
+                raise ValueError(f'Extension topic exceeds one page: {title}')
+            for row in wrapped:
+                txt(42, y, row, size=9.5, fill=ink)
+                y -= 13
+            y -= 3
+        if in_code:
+            for row in code:
+                txt(48, y, row, 'Courier', 8.5, navy)
+                y -= 11
+        end()
 
 def vocabulary_guide():
     """Show exactly which names each distribution file contributes."""
