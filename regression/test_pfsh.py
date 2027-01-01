@@ -1160,7 +1160,8 @@ readline.add_history('42 2 /')
                 unittest.mock.patch.object(f, '_shell') as child:
             f.feed_line(r'''$ tool "one two" '' a\ b 'x|y' \*''')
             direct.assert_called_once_with(
-                [['tool', 'one two', '', 'a b', 'x|y', '*']], False, False)
+                [['tool', 'one two', '', 'a b', 'x|y', '*']], False, False,
+                redirects=None, environments=None)
             for cmd in ('eval true', 'echo `pwd`'):
                 f.feed_line('$ ' + cmd)
                 child.assert_called_with(cmd)
@@ -1269,7 +1270,8 @@ $ jobs
             f.feed_line(r"""$ echo "$SAMPLE" 'a|b' a\|b|cat|sort""")
             run.assert_called_once_with(
                 [['echo', 'a | b', 'a|b', 'a|b'], ['cat'], ['sort']],
-                False, False)
+                False, False,
+                redirects=None, environments=None)
             f.feed_line('$ echo $SAMPLE >out && cat <out; true')
             self.assertEqual(run.call_count, 4)
             shell.assert_not_called()

@@ -21,45 +21,114 @@ import subprocess
 import sys
 import tempfile
 import time
+from typing import NamedTuple
 
-from pyforth import Forth, cli_session, main as run_cli, readline, termios
+from pyforth import (Forth, WordSpec, _method, cli_session, main as run_cli,
+                     readline, termios)
 
 
-# The same descriptions drive HELP, the printed glossary and its index.
-SHELL_DOCS = {
-    'cd': '( path -- ) Change directory and update PWD and OLDPWD',
-    'pwd': '( -- ) Print the current directory and a newline',
-    'glob': '( pattern -- list ) Return sorted matching paths, expanding ~',
-    'which': '( name -- path ) Find an executable on PATH or return ""',
-    'env': '( -- dict ) Copy the current environment',
-    'pushd': '( path -- ) Change directory and save the previous directory',
-    'popd': '( -- ) Return to the most recently saved directory',
-    'dirs': '( -- list ) Current directory, then saved paths newest first',
-    'history-clear': '( -- ) Clear readline history for this session',
-    'history': '( -- list ) Input history, oldest first, or [] if unavailable',
-    'pipe': '( stages -- status ) Run argument lists as a native pipeline',
-    'pipe>': '( stages -- text status ) Capture the final stage as UTF-8 text',
-    'run': '( argv -- status ) Run a program with literal string arguments',
-    'capture': '( argv -- text status ) Capture stdout, keeping final newlines',
-    'spawn': '( argv -- id ) Start a background process (POSIX)',
-    'pipe&': '( stages -- id ) Start a background pipeline (POSIX)',
-    'jobs': '( -- ) Print tracked jobs and their current states',
-    '$!': '( -- id ) Most recently assigned job number, initially zero',
-    'wait': '( id -- status ) Wait for a job to stop or finish (POSIX)',
-    'fg': '( id -- status ) Resume a job in the foreground and wait (POSIX)',
-    'bg': '( id -- ) Resume a job in the background (POSIX)',
-    'signal': '( id name -- ) Send a named signal to a job group (POSIX)',
-    'kill': '( id -- ) Request termination of a job group with TERM (POSIX)',
-    'pid': '( -- n ) Process ID of this interpreter',
+# Words without a binding are defined in shell.fs.
+_SHELL_VOCABULARY = {
+    'cd': WordSpec(
+        '( path -- ) Change directory and update PWD and OLDPWD',
+        bind=lambda vm: lambda: vm._cd(vm.pop())),
+    'glob': WordSpec(
+        '( pattern -- list ) Return sorted matching paths, expanding ~',
+        bind=_method('_glob')),
+    'which': WordSpec(
+        '( name -- path ) Find an executable on PATH or return ""',
+        bind=lambda vm: lambda: vm.push(shutil.which(vm.pop()) or '')),
+    'env': WordSpec(
+        '( -- dict ) Copy the current environment',
+        bind=lambda vm: lambda: vm.push(dict(os.environ))),
+    'pushd': WordSpec(
+        '( path -- ) Change directory and save the previous directory',
+        bind=_method('_pushd')),
+    'popd': WordSpec(
+        '( -- ) Return to the most recently saved directory',
+        bind=_method('_popd')),
+    'dirs': WordSpec(
+        '( -- list ) Current directory, then saved paths newest first',
+        bind=lambda vm: lambda: vm.push([os.getcwd(), *reversed(vm._dirs)])),
+    'history': WordSpec(
+        '( -- list ) Input history, oldest first, or [] if unavailable',
+        bind=_method('_history')),
+    'history-clear': WordSpec(
+        '( -- ) Clear readline history for this session',
+        bind=lambda vm: lambda: readline and readline.clear_history()),
+    'pipe': WordSpec(
+        '( stages -- status ) Run argument lists as a native pipeline',
+        bind=lambda vm: lambda: vm.push(vm._pipeline(vm.pop(), False))),
+    'pipe>': WordSpec(
+        '( stages -- text status ) Capture the final stage as UTF-8 text',
+        bind=lambda vm: lambda: vm.push(vm._pipeline(vm.pop(), True))),
+    'pipe&': WordSpec(
+        '( stages -- id ) Start a background pipeline (POSIX)',
+        bind=lambda vm: lambda: vm.push(vm._pipeline(vm.pop(), False, True))),
+    'jobs': WordSpec(
+        '( -- ) Print tracked jobs and their current states',
+        bind=_method('jobs.show')),
+    '$!': WordSpec(
+        '( -- id ) Most recently assigned job number, initially zero',
+        bind=lambda vm: lambda: vm.push(vm.jobs.latest)),
+    'wait': WordSpec(
+        '( id -- status ) Wait for a job to stop or finish (POSIX)',
+        bind=_method('_wait_word')),
+    'fg': WordSpec(
+        '( id -- status ) Resume a job in the foreground and wait (POSIX)',
+        bind=lambda vm: lambda: vm._wait_word(foreground=True)),
+    'signal': WordSpec(
+        '( id name -- ) Send a named signal to a job group (POSIX)',
+        bind=lambda vm: lambda: vm.jobs.send(*vm._take(2))),
+    'pid': WordSpec(
+        '( -- n ) Process ID of this interpreter',
+        bind=lambda vm: lambda: vm.push(os.getpid())),
+    'pwd': WordSpec(
+        '( -- ) Print the current directory and a newline'),
+    'run': WordSpec(
+        '( argv -- status ) Run a program with literal string arguments'),
+    'capture': WordSpec(
+        '( argv -- text status ) Capture stdout, keeping final newlines'),
+    'spawn': WordSpec(
+        '( argv -- id ) Start a background process (POSIX)'),
+    'bg': WordSpec(
+        '( id -- ) Resume a job in the background (POSIX)'),
+    'kill': WordSpec(
+        '( id -- ) Request termination of a job group with TERM (POSIX)'),
+}
+SHELL_DOCS = {name: spec.doc for name, spec in _SHELL_VOCABULARY.items()}
+
+
+class _Builtin(NamedTuple):
+    """Name a Shell handler and whether it requires the current session."""
+
+    handler: str
+    foreground_only: bool = False
+
+
+_BUILTINS = {
+    'cd': _Builtin('_change_directory'),
+    'pwd': _Builtin('_print_directory'),
+    'export': _Builtin('_environment'),
+    'unset': _Builtin('_environment'),
+    'alias': _Builtin('_alias', foreground_only=True),
+    'unalias': _Builtin('_alias', foreground_only=True),
+    'jobs': _Builtin('_list_jobs', foreground_only=True),
+    'fg': _Builtin('_job_command', foreground_only=True),
+    'bg': _Builtin('_job_command', foreground_only=True),
+    'wait': _Builtin('_job_command', foreground_only=True),
+    'kill': _Builtin('_job_command', foreground_only=True),
+    'type': _Builtin('_describe'),
+    'which': _Builtin('_describe'),
+    'source': _Builtin('_source_command'),
+    'umask': _Builtin('_umask_command'),
+    'exec': _Builtin('_exec'),
+    'exit': _Builtin('_exit_command'),
 }
 
 
 # Parse only the simple POSIX subset. Keep quoted spans separate until
 # wildcard expansion so "*.txt", \*.txt and *.txt stay distinguishable.
-_BUILTINS = frozenset('''
-    cd pwd export unset alias unalias jobs fg bg wait kill
-    type which source umask exec exit
-'''.split())
 _SHELL_WORDS = frozenset("""
     ! . : break case command continue do done elif else esac eval
     fi for getopts hash if in local read readonly
@@ -626,6 +695,7 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
         """
         self.strict = strict
         self.trace = trace
+        self._history_limit = None
         self._worker = False
         self._capturing = False
         self._shell_ready = False
@@ -657,28 +727,9 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
 
     def _install_words(self):
         """Bind OS operations to this interpreter. shell.fs composes them."""
-        actions = {
-            'cd': lambda: self._cd(self.pop()),
-            'glob': self._glob,
-            'which': lambda: self.push(shutil.which(self.pop()) or ''),
-            'env': lambda: self.push(dict(os.environ)),
-            'pushd': self._pushd,
-            'popd': self._popd,
-            'dirs': lambda: self.push([os.getcwd(), *reversed(self._dirs)]),
-            'history': self._history,
-            'history-clear': lambda: readline and readline.clear_history(),
-            'pipe': lambda: self.push(self._pipeline(self.pop(), False)),
-            'pipe>': lambda: self.push(self._pipeline(self.pop(), True)),
-            'pipe&': lambda: self.push(self._pipeline(self.pop(), False, True)),
-            'jobs': self.jobs.show,
-            '$!': lambda: self.push(self.jobs.latest),
-            'wait': self._wait_word,
-            'fg': lambda: self._wait_word(foreground=True),
-            'signal': lambda: self.jobs.send(*self._take(2)),
-            'pid': lambda: self.push(os.getpid()),
-        }
-        for name, action in actions.items():
-            self._define(name, action, kind='builtin')
+        for name, spec in _SHELL_VOCABULARY.items():
+            if spec.bind is not None:
+                self._define(name, spec.bind(self), kind='builtin')
 
     def _original_cd(self):
         """Check that CD still points to the original directory action."""
@@ -773,7 +824,7 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
 
     def _remember_line(self, line):
         """Record interactive input according to the shell history policy."""
-        if readline is None or not hasattr(self, '_history_limit'):
+        if readline is None or self._history_limit is None:
             return
         count = readline.get_current_history_length()
         if (line.strip() and hasattr(readline, 'set_auto_history')
@@ -830,7 +881,7 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
                 ('/', '.', '~', '"', "'", '$')):
             options = set(_executables(text))
             if native:
-                options.update(w + ' ' for w in _BUILTINS.union(self.aliases)
+                options.update(w + ' ' for w in _BUILTINS.keys() | self.aliases.keys()
                                if w.startswith(text))
             if not shell:
                 options.update(super()._completion_options(text))
@@ -1082,17 +1133,18 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
         if name in _BUILTINS and len(commands) == 1 and not background:
             self._route('builtin', shlex.join(commands[0]))
             with contextlib.ExitStack() as stack:
+                handler = getattr(self, _BUILTINS[name].handler)
                 if name == 'exec':
                     streams = _redirect_files(stack, redirects[0], None, None,
                                               self._substitute)
-                    return self._exec(args, streams)
+                    return handler(args, streams)
                 _, out, err = _redirect_files(stack, redirects[0], None,
                                               sys.stdout, self._substitute)
                 stack.enter_context(contextlib.redirect_stdout(out))
                 if err is not None:
                     stack.enter_context(contextlib.redirect_stderr(err))
                 try:
-                    self.status = self._builtin(name, args)
+                    self.status = handler(name, args)
                 except (OSError, ValueError) as exc:
                     self.status = 1
                     self._err(f'pfsh: {name}: {exc}\n')
@@ -1100,9 +1152,10 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
         self._route('pipeline' if len(commands) > 1 else 'direct',
                     ' | '.join(map(shlex.join, commands)))
         for index, argv in enumerate(commands):
-            if argv[0] in ('jobs', 'fg', 'bg', 'wait', 'kill', 'alias', 'unalias'):
+            builtin = _BUILTINS.get(argv[0])
+            if builtin and builtin.foreground_only:
                 raise ValueError('job and alias commands require the foreground')
-            if argv[0] in _BUILTINS and argv[0] != 'pwd':
+            if builtin and argv[0] != 'pwd':
                 commands[index], environments[index] = self._child_command(
                     shlex.join(argv))
         self._launch(commands, redirects, background, environments)
@@ -1111,14 +1164,10 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
         """Start the pipeline and report any background job number."""
         # Keep the last status visible while expanding redirection paths.
         try:
-            if any(environments):
-                result = self._pipeline(commands, False, background,
-                                        redirects if any(redirects) else None,
-                                        environments)
-            elif any(redirects):
-                result = self._pipeline(commands, False, background, redirects)
-            else:
-                result = self._pipeline(commands, False, background)
+            result = self._pipeline(
+                commands, False, background,
+                redirects=redirects if any(redirects) else None,
+                environments=environments if any(environments) else None)
         except OSError as err:
             message = (self._unknown(err.filename)
                        if self.status == 127 and err.filename else str(err))
@@ -1172,66 +1221,70 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
                 os.dup2(copy, dest)
             os.execvp(args[0], args)
 
-    def _builtin(self, name, args):
-        """Run a builtin in the current shell and return its exit status."""
-        if name in ('type', 'which'):
-            return self._describe(name, args)
-        if name == 'exit':
-            if len(args) > 1:
-                raise ValueError('expected at most one exit status')
-            raise SystemExit((int(args[0]) if args else self.status) & 255)
-        if name == 'source':
-            if len(args) != 1:
-                raise ValueError('expected one Forth source file')
-            try:
-                self.load_file(args[0])
-            except Exception as err:
-                raise ValueError(str(err)) from err
-            return 0
-        if name == 'umask':
-            if not args:
-                mask = os.umask(0o777)
-                os.umask(mask)
-                self._out(f'{mask:04o}\n')
-            elif len(args) == 1 and re.fullmatch(r'0?[0-7]{1,3}', args[0]):
-                os.umask(int(args[0], 8))
-            else:
-                raise ValueError('expected an octal mask from 000 to 777')
-            return 0
-        if name in ('alias', 'unalias'):
-            self._alias(name, args)
-        elif name == 'cd':
-            if len(args) > 1:
-                raise ValueError('expected at most one directory')
-            path = args[0] if args else os.environ.get('HOME')
-            if path is None:
-                raise ValueError('HOME is not set')
-            previous = path == '-'
-            if previous:
-                path = os.environ.get('OLDPWD')
-                if not path:
-                    raise ValueError('OLDPWD is not set')
-            self._cd(path, expand=False)
-            if previous:
-                self._out(os.getcwd() + '\n')
-        elif name in ('pwd', 'jobs'):
-            if args:
-                raise ValueError('expected no arguments')
-            if name == 'pwd':
-                self._out(os.getcwd() + '\n')
-            else:
-                self.jobs.show()
-        elif name in ('export', 'unset'):
-            self._environment(name, args)
+    def _exit_command(self, name, args):
+        """Exit with an explicit status or the last command status."""
+        if len(args) > 1:
+            raise ValueError('expected at most one exit status')
+        raise SystemExit((int(args[0]) if args else self.status) & 255)
+
+    def _source_command(self, name, args):
+        """Load a Forth file and report loader errors as command failures."""
+        if len(args) != 1:
+            raise ValueError('expected one Forth source file')
+        try:
+            self.load_file(args[0])
+        except Exception as err:
+            raise ValueError(str(err)) from err
+        return 0
+
+    def _umask_command(self, name, args):
+        """Print or set the process file creation mask."""
+        if not args:
+            mask = os.umask(0o777)
+            os.umask(mask)
+            self._out(f'{mask:04o}\n')
+        elif len(args) == 1 and re.fullmatch(r'0?[0-7]{1,3}', args[0]):
+            os.umask(int(args[0], 8))
         else:
-            return self._job_command(name, args)
+            raise ValueError('expected an octal mask from 000 to 777')
+        return 0
+
+    def _change_directory(self, name, args):
+        """Change directory and print the destination for cd -."""
+        if len(args) > 1:
+            raise ValueError('expected at most one directory')
+        path = args[0] if args else os.environ.get('HOME')
+        if path is None:
+            raise ValueError('HOME is not set')
+        previous = path == '-'
+        if previous:
+            path = os.environ.get('OLDPWD')
+            if not path:
+                raise ValueError('OLDPWD is not set')
+        self._cd(path, expand=False)
+        if previous:
+            self._out(os.getcwd() + '\n')
+        return 0
+
+    def _print_directory(self, name, args):
+        """Print the current directory for a standalone pwd command."""
+        if args:
+            raise ValueError('expected no arguments')
+        self._out(os.getcwd() + '\n')
+        return 0
+
+    def _list_jobs(self, name, args):
+        """Refresh and list the current session's jobs."""
+        if args:
+            raise ValueError('expected no arguments')
+        self.jobs.show()
         return 0
 
     def _alias(self, command, args):
         """List, define or remove command aliases in the current session."""
         if command == 'unalias' and args == ['-a']:
             self.aliases.clear()
-            return
+            return 0
         if command == 'unalias' and not args:
             raise ValueError('expected an alias name')
         for item in args or sorted(self.aliases):
@@ -1247,6 +1300,8 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
                 del self.aliases[name]
             else:
                 self._out(f'{name}={shlex.quote(shlex.join(self.aliases[name]))}\n')
+
+        return 0
 
     @staticmethod
     def _environment(name, args):
@@ -1264,6 +1319,7 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
         else:
             for key, _ in changes:
                 os.environ.pop(key, None)
+        return 0
 
     def _job_command(self, name, args):
         """Resolve job numbers and process job control requests."""

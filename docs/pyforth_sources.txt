@@ -131,6 +131,9 @@ class Word:
         self.immediate = False
         self.source = source
         self.context = ''
+        self.dependencies = {}
+        self.absent = set()
+        self.save_issue = None
         self.source_text = None  # Original declaration, independent of SEE.
         self.kind = kind
         self.cell = cell
@@ -174,6 +177,11 @@ class WordSpec:
     group: Optional[str] = None
     names: int = 0
     defines: bool = False
+
+
+def _method(name):
+    """Resolve the bound method on each VM, including subclass overrides."""
+    return operator.attrgetter(name)
 
 
 def _op(arity, fn):
@@ -234,19 +242,19 @@ CORE_VOCABULARY = {
 
     '?dup': WordSpec(
         '( x -- x x | 0 ) Duplicate only if true',
-        bind=lambda vm: vm._qdup),
+        bind=_method('_qdup')),
 
     'clear': WordSpec(
         '( ... -- ) Empty the data stack',
-        bind=lambda vm: vm._clear_stack, group='stack'),
+        bind=_method('_clear_stack'), group='stack'),
 
     'depth': WordSpec(
         '( -- n ) Push current stack item count',
-        bind=lambda vm: vm._depth, group='stack'),
+        bind=_method('_depth'), group='stack'),
 
     '.s': WordSpec(
         '( -- ) Non-destructively display stack contents',
-        bind=lambda vm: vm._dot_s, group='output'),
+        bind=_method('_dot_s'), group='output'),
 
     '>r': WordSpec(
         '( a -- ) Move top item onto return stack',
@@ -283,7 +291,7 @@ CORE_VOCABULARY = {
 
     '/mod': WordSpec(
         '( a b -- rem quot ) Floor division with remainder',
-        bind=lambda vm: vm._divmod),
+        bind=_method('_divmod')),
 
     'mod': WordSpec(
         '( a b -- r ) Remainder',
@@ -291,11 +299,11 @@ CORE_VOCABULARY = {
 
     '*/': WordSpec(
         '( a b c -- a*b//c ) Scale',
-        bind=lambda vm: vm._star_slash),
+        bind=_method('_star_slash')),
 
     '*/mod': WordSpec(
         '( a b c -- rem quot ) Scale with remainder',
-        bind=lambda vm: vm._star_slash_mod),
+        bind=_method('_star_slash_mod')),
 
     '**': WordSpec(
         '( a b -- a**b ) Power',
@@ -385,11 +393,11 @@ CORE_VOCABULARY = {
 
     'base-to': WordSpec(
         '( s base -- n ) Parse an integer in the given base',
-        bind=lambda vm: vm._base_to, group='number'),
+        bind=_method('_base_to'), group='number'),
 
     'to-base': WordSpec(
         '( n base -- s ) Format an integer in the given base',
-        bind=lambda vm: vm._to_base, group='number'),
+        bind=_method('_to_base'), group='number'),
 
     'int': WordSpec(
         '( x -- n ) Convert to integer',
@@ -459,71 +467,71 @@ CORE_VOCABULARY = {
 
     'variable': WordSpec(
         '( -- ) Declare variable initialized to 0: variable <name>',
-        bind=lambda vm: vm._variable, names=1, defines=True, group='memory'),
+        bind=_method('_variable'), names=1, defines=True, group='memory'),
 
     'value': WordSpec(
         '( x -- ) Define mutable value: <val> value <name>',
-        bind=lambda vm: vm._value, names=1, defines=True),
+        bind=_method('_value'), names=1, defines=True),
 
     'constant': WordSpec(
         '( x -- ) Define a constant. Save with a direct literal',
-        bind=lambda vm: vm._constant, names=1, defines=True),
+        bind=_method('_constant'), names=1, defines=True),
 
     'to': WordSpec(
         '( x -- ) Update value: <new> to <name>',
-        bind=lambda vm: vm._to, names=1),
+        bind=_method('_to'), names=1),
 
     '+!': WordSpec(
         '( n addr -- ) Increment a variable by n',
-        bind=lambda vm: vm._add_store, group='memory'),
+        bind=_method('_add_store'), group='memory'),
 
     '!': WordSpec(
         '( val addr -- ) Store into a variable',
-        bind=lambda vm: vm._store, group='memory'),
+        bind=_method('_store'), group='memory'),
 
     '@': WordSpec(
         '( addr -- val ) Fetch a variable',
-        bind=lambda vm: vm._fetch, group='memory'),
+        bind=_method('_fetch'), group='memory'),
 
     '?': WordSpec(
         '( addr -- ) Fetch and print a variable',
-        bind=lambda vm: vm._print_var, group='memory'),
+        bind=_method('_print_var'), group='memory'),
 
     'save-file': WordSpec(
         '( -- path ) Session path, initially empty. Set with TO',
-        bind=lambda vm: vm._get_save_file),
+        bind=_method('_get_save_file')),
 
     'save-word': WordSpec(
         '( -- ) Save a colon word, named Python word or literal constant',
-        bind=lambda vm: vm._save, names=1),
+        bind=_method('_save'), names=1),
 
     'save-words': WordSpec(
         '( -- ) Save pending definitions to SAVE-FILE in order',
-        bind=lambda vm: vm._save),
+        bind=_method('_save')),
 
     'checkpoint': WordSpec(
         '( -- ) Set the baseline for CHANGED without writing',
-        bind=lambda vm: vm._checkpoint),
+        bind=_method('_checkpoint')),
 
     'changed': WordSpec(
         '( -- ) List new and redefined words in definition order',
-        bind=lambda vm: vm._changed),
+        bind=_method('_changed')),
 
     'marker': WordSpec(
         '( -- ) Create rollback checkpoint: marker <name>',
-        bind=lambda vm: vm._marker, names=1),
+        bind=_method('_marker'), names=1),
 
     'defer': WordSpec(
         '( -- ) Declare a forward word; it throws until IS: defer <name>',
-        bind=lambda vm: vm._defer, names=1, defines=True),
+        bind=_method('_defer'), names=1, defines=True),
 
     'is': WordSpec(
         '( xt -- ) Bind execution token to deferred word: <xt> is <name>',
-        bind=lambda vm: vm._is, names=1),
+        bind=_method('_is'), names=1),
 
     'synonym': WordSpec(
         '( -- ) Alias an existing word: synonym <new> <old>',
-        bind=lambda vm: vm._synonym, names=2),
+        bind=_method('_synonym'), names=2),
 
     '{:': WordSpec(
         '( ... -- ) {: a b | c -- :} Name local values in a definition'),
@@ -570,11 +578,11 @@ CORE_VOCABULARY = {
 
     'continue': WordSpec(
         '( -- ) Skip to the next iteration; in +LOOP push the step first',
-        bind=lambda vm: vm._continue),
+        bind=_method('_continue')),
 
     'leave': WordSpec(
         '( -- ) Exit the current loop',
-        bind=lambda vm: vm._leave),
+        bind=_method('_leave')),
 
     'begin': WordSpec(
         '( -- ) Start an until, again or while/repeat loop'),
@@ -605,42 +613,42 @@ CORE_VOCABULARY = {
 
     'exit': WordSpec(
         '( -- ) Return from the current word',
-        bind=lambda vm: vm._exit),
+        bind=_method('_exit')),
 
     # Execution and errors
     "'": WordSpec(
         '( -- xt ) Push execution token of <word>',
-        bind=lambda vm: vm._tick, names=1),
+        bind=_method('_tick'), names=1),
 
     "[']": WordSpec(
         '( -- xt ) Compile execution token of <word> inside : ... ;'),
 
     'execute': WordSpec(
         '( xt -- ) Invoke execution token on top of stack',
-        bind=lambda vm: vm._execute),
+        bind=_method('_execute')),
 
     '>string': WordSpec(
         '( xt -- str ) Run xt and capture standard output as text',
-        bind=lambda vm: vm._to_string, group='output'),
+        bind=_method('_to_string'), group='output'),
 
     'catch': WordSpec(
         '( xt -- 0 | code ) Run xt and trap errors',
-        bind=lambda vm: vm._catch),
+        bind=_method('_catch')),
 
     'throw': WordSpec(
         '( n -- ) Raise error n unless n is 0',
-        bind=lambda vm: vm._throw),
+        bind=_method('_throw')),
 
     'abort': WordSpec(
         '( -- ) Throw -1',
-        bind=lambda vm: vm._abort),
+        bind=_method('_abort')),
 
     'abort"': WordSpec(
         '( flag -- ) If true, throw -2 with a message: abort" msg"'),
 
     'assert': WordSpec(
         '( flag -- ) Throw -256 if the flag is false',
-        bind=lambda vm: vm._assert),
+        bind=_method('_assert')),
 
     '(bye)': WordSpec(
         '( n -- ) Exit with status n',
@@ -816,32 +824,32 @@ CORE_VOCABULARY = {
 
     'sort-by': WordSpec(
         '( seq xt -- list ) Stable sorted copy using xt ( item -- key )',
-        bind=lambda vm: vm._sort_by),
+        bind=_method('_sort_by')),
 
     'each': WordSpec(
         '( list xt -- ) Run xt for side effects on each item in list',
-        bind=lambda vm: vm._each),
+        bind=_method('_each')),
 
     'map': WordSpec(
         '( list xt -- list2 ) Apply xt to each item in list',
-        bind=lambda vm: vm._map),
+        bind=_method('_map')),
 
     'filter': WordSpec(
         '( list xt -- list2 ) Keep items where xt leaves truthy value',
-        bind=lambda vm: vm._filter),
+        bind=_method('_filter')),
 
     'reduce': WordSpec(
         '( list initial xt -- result ) Fold left using xt',
-        bind=lambda vm: vm._reduce),
+        bind=_method('_reduce')),
 
     # Input and output
     '.': WordSpec(
         '( x -- ) Pop and print item followed by a space',
-        bind=lambda vm: vm._dot, group='output'),
+        bind=_method('_dot'), group='output'),
 
     '.r': WordSpec(
         '( x width -- ) Print right-aligned in the current base',
-        bind=lambda vm: vm._dot_r, group='output'),
+        bind=_method('_dot_r'), group='output'),
 
     '."': WordSpec(
         '( -- ) Print the text up to "',
@@ -884,32 +892,32 @@ CORE_VOCABULARY = {
 
     'accept': WordSpec(
         '( -- s ) Read a line of input',
-        bind=lambda vm: vm._accept, group='input'),
+        bind=_method('_accept'), group='input'),
 
     'key': WordSpec(
         '( -- n ) Wait for one keypress',
-        bind=lambda vm: vm._key, group='input'),
+        bind=_method('_key'), group='input'),
 
     'page': WordSpec(
         '( -- ) Clear terminal screen and reset cursor to top',
-        bind=lambda vm: vm._page),
+        bind=_method('_page')),
 
     'typeof': WordSpec(
         '( x -- ) Print Python type name of top item',
-        bind=lambda vm: vm._typeof, group='output'),
+        bind=_method('_typeof'), group='output'),
 
     # Files and paths
     'read-file': WordSpec(
         '( path -- text ) Read a whole file',
-        bind=lambda vm: vm._read_file, group='system'),
+        bind=_method('_read_file'), group='system'),
 
     'write-file': WordSpec(
         '( text path -- ) Replace a file',
-        bind=lambda vm: vm._write_file, group='system'),
+        bind=_method('_write_file'), group='system'),
 
     'append-file': WordSpec(
         '( text path -- ) Append text to a UTF-8 file',
-        bind=lambda vm: vm._append_file, group='system'),
+        bind=_method('_append_file'), group='system'),
 
     'open-file': WordSpec(
         '( path fam -- file ior ) Open an existing UTF-8 text file',
@@ -921,16 +929,16 @@ CORE_VOCABULARY = {
 
     'close-file': WordSpec(
         '( file -- ior ) Close a file',
-        bind=lambda vm: vm._close_file, group='input'),
+        bind=_method('_close_file'), group='input'),
 
     'read-line': WordSpec(
         '( file -- s flag ior ) Read a line without its terminator; flag '
         'is false at EOF',
-        bind=lambda vm: vm._read_line, group='input'),
+        bind=_method('_read_line'), group='input'),
 
     'write-line': WordSpec(
         '( s file -- ior ) Write a line and newline',
-        bind=lambda vm: vm._write_line, group='output'),
+        bind=_method('_write_line'), group='output'),
 
     'r/o': WordSpec(
         '( -- fam ) Read-only file access mode',
@@ -969,16 +977,16 @@ CORE_VOCABULARY = {
 
     'include': WordSpec(
         '( path -- ) Load and execute a Forth file',
-        bind=lambda vm: vm._include, group='input'),
+        bind=_method('_include'), group='input'),
 
     'require': WordSpec(
         '( path -- ) Include a file only once',
-        bind=lambda vm: vm._require, group='input'),
+        bind=_method('_require'), group='input'),
 
     # Date, time and timing
     'time&date': WordSpec(
         '( -- sec min hour day month year ) Current local time and date',
-        bind=lambda vm: vm._time_date, group='system'),
+        bind=_method('_time_date'), group='system'),
 
     'epoch': WordSpec(
         '( -- ms ) Current Unix time in integer milliseconds',
@@ -995,7 +1003,7 @@ CORE_VOCABULARY = {
     # Arguments, environment and commands
     'arg': WordSpec(
         '( n -- s ) Argument n, or an empty string; 0 is the program',
-        bind=lambda vm: vm._arg, group='system'),
+        bind=_method('_arg'), group='system'),
 
     'argc': WordSpec(
         '( -- n ) Argument count, including the program name',
@@ -1003,7 +1011,7 @@ CORE_VOCABULARY = {
 
     'next-arg': WordSpec(
         '( -- s ) Remove and return argument 1, or an empty string',
-        bind=lambda vm: vm._next_arg, group='system'),
+        bind=_method('_next_arg'), group='system'),
 
     'getenv': WordSpec(
         '( name -- s ) Environment variable, or an empty string',
@@ -1012,7 +1020,7 @@ CORE_VOCABULARY = {
 
     'setenv': WordSpec(
         '( value name -- ) Set an environment variable',
-        bind=lambda vm: vm._setenv, group='system'),
+        bind=_method('_setenv'), group='system'),
 
     'unsetenv': WordSpec(
         '( name -- ) Remove an environment variable',
@@ -1026,7 +1034,7 @@ CORE_VOCABULARY = {
 
     'style': WordSpec(
         '( name -- ) Apply a terminal style. Use "reset" to finish',
-        bind=lambda vm: vm._apply_style, group='system'),
+        bind=_method('_apply_style'), group='system'),
 
     'state': WordSpec(
         '( -- flag ) True while compiling, false when interpreting',
@@ -1034,19 +1042,19 @@ CORE_VOCABULARY = {
 
     'immediate': WordSpec(
         '( -- ) Run the last named definition at compile time',
-        bind=lambda vm: vm._immediate, group='compiler'),
+        bind=_method('_immediate'), group='compiler'),
 
     'literal': WordSpec(
         '( x -- ) Compile a value for later use (run time -- x)',
-        bind=lambda vm: vm._compile_top, group='compiler'),
+        bind=_method('_compile_top'), group='compiler'),
 
     '[': WordSpec(
         '( -- ) Pause compilation to interpret source',
-        bind=lambda vm: vm._pause_compilation, group='compiler'),
+        bind=_method('_pause_compilation'), group='compiler'),
 
     ']': WordSpec(
         '( -- ) Resume the current definition after [',
-        bind=lambda vm: vm._resume_compilation, group='compiler'),
+        bind=_method('_resume_compilation'), group='compiler'),
 
     'prompt': WordSpec(
         '( -- text ) Read the prompt template. Set with TO PROMPT',
@@ -1054,7 +1062,7 @@ CORE_VOCABULARY = {
 
     'sh>': WordSpec(
         '( command -- text ) Run a shell command and capture its output',
-        bind=lambda vm: vm._capture, group='system'),
+        bind=_method('_capture'), group='system'),
 
     '$?': WordSpec(
         '( -- n ) Exit status of the last shell command',
@@ -1066,11 +1074,11 @@ CORE_VOCABULARY = {
 
     'status-on': WordSpec(
         '( -- ) Enable inverted bottom stack status bar',
-        bind=lambda vm: vm._status_on),
+        bind=_method('_status_on')),
 
     'status-off': WordSpec(
         '( -- ) Disable bottom stack status bar',
-        bind=lambda vm: vm._status_off),
+        bind=_method('_status_off')),
 
     # Source syntax and discovery
     '(': WordSpec(
@@ -1091,27 +1099,27 @@ CORE_VOCABULARY = {
 
     'help': WordSpec(
         '( -- ) Show stack effect & docs: help <word>',
-        bind=lambda vm: vm._show_help, names=1),
+        bind=_method('_show_help'), names=1),
 
     'see': WordSpec(
         '( -- ) Decompile word definition: see <word>',
-        bind=lambda vm: vm._show_see, names=1),
+        bind=_method('_show_see'), names=1),
 
     'words': WordSpec(
         '( -- ) List all dictionary words in columns',
-        bind=lambda vm: vm._list_words),
+        bind=_method('_list_words')),
 
     'words-in': WordSpec(
         '( -- ) List words in a category: words-in <category>',
-        bind=lambda vm: vm._words_in, names=1),
+        bind=_method('_words_in'), names=1),
 
     'words-like': WordSpec(
         '( -- ) Print words matching substring: words-like <pat>',
-        bind=lambda vm: vm._words_like, names=1),
+        bind=_method('_words_like'), names=1),
 
     'evaluate': WordSpec(
         '( s -- ) Run a string as Forth',
-        bind=lambda vm: vm._evaluate, group='input'),
+        bind=_method('_evaluate'), group='input'),
 
     'py:': WordSpec(
         '( -- ) Start Python. Add a name to define a callable word'),
@@ -1121,11 +1129,11 @@ CORE_VOCABULARY = {
 
     'py-call': WordSpec(
         '( a1..an n fn -- [res] ) Call Python function with n args',
-        bind=lambda vm: vm._py_call),
+        bind=_method('_py_call')),
 
     'py-eval': WordSpec(
         '( expr -- val ) Evaluate Python expression string',
-        bind=lambda vm: vm._py_eval),
+        bind=_method('_py_eval')),
 }
 
 DOCS = {name: spec.doc for name, spec in CORE_VOCABULARY.items()}
@@ -2531,6 +2539,7 @@ class Forth(Terminal):
         # The right end of each list is the top. Data and return stacks
         # hold Python objects. DO and FOR put indices on a separate stack
         # so I and J still work when a word uses >R or R>.
+        self._location = ('<py:>', 0)
         self.stack = []
         self.rstack = []
         self.loops = []
@@ -2672,7 +2681,7 @@ class Forth(Terminal):
                 exec(compile(source, '<py:>', 'exec'), self._py_namespace())
                 return
             name = parts[1]
-            filename, number = getattr(self, '_location', ('<py:>', len(lines)))
+            filename, number = self._location
             # Align tracebacks with the original file, including its header.
             start = max(1, number - len(lines))
             label = f'{filename} (py: {name})'
@@ -4165,7 +4174,7 @@ class Forth(Terminal):
 
     def load_stream(self, stream, name="<stdin>"):
         """Run a text stream and report errors with source locations."""
-        outer = getattr(self, '_location', ('<py:>', 0))
+        outer = self._location
         try:
             self._read_stream(stream, name)
         except KeyboardInterrupt:
@@ -4547,45 +4556,114 @@ import subprocess
 import sys
 import tempfile
 import time
+from typing import NamedTuple
 
-from pyforth import Forth, cli_session, main as run_cli, readline, termios
+from pyforth import (Forth, WordSpec, _method, cli_session, main as run_cli,
+                     readline, termios)
 
 
-# The same descriptions drive HELP, the printed glossary and its index.
-SHELL_DOCS = {
-    'cd': '( path -- ) Change directory and update PWD and OLDPWD',
-    'pwd': '( -- ) Print the current directory and a newline',
-    'glob': '( pattern -- list ) Return sorted matching paths, expanding ~',
-    'which': '( name -- path ) Find an executable on PATH or return ""',
-    'env': '( -- dict ) Copy the current environment',
-    'pushd': '( path -- ) Change directory and save the previous directory',
-    'popd': '( -- ) Return to the most recently saved directory',
-    'dirs': '( -- list ) Current directory, then saved paths newest first',
-    'history-clear': '( -- ) Clear readline history for this session',
-    'history': '( -- list ) Input history, oldest first, or [] if unavailable',
-    'pipe': '( stages -- status ) Run argument lists as a native pipeline',
-    'pipe>': '( stages -- text status ) Capture the final stage as UTF-8 text',
-    'run': '( argv -- status ) Run a program with literal string arguments',
-    'capture': '( argv -- text status ) Capture stdout, keeping final newlines',
-    'spawn': '( argv -- id ) Start a background process (POSIX)',
-    'pipe&': '( stages -- id ) Start a background pipeline (POSIX)',
-    'jobs': '( -- ) Print tracked jobs and their current states',
-    '$!': '( -- id ) Most recently assigned job number, initially zero',
-    'wait': '( id -- status ) Wait for a job to stop or finish (POSIX)',
-    'fg': '( id -- status ) Resume a job in the foreground and wait (POSIX)',
-    'bg': '( id -- ) Resume a job in the background (POSIX)',
-    'signal': '( id name -- ) Send a named signal to a job group (POSIX)',
-    'kill': '( id -- ) Request termination of a job group with TERM (POSIX)',
-    'pid': '( -- n ) Process ID of this interpreter',
+# Words without a binding are defined in shell.fs.
+_SHELL_VOCABULARY = {
+    'cd': WordSpec(
+        '( path -- ) Change directory and update PWD and OLDPWD',
+        bind=lambda vm: lambda: vm._cd(vm.pop())),
+    'glob': WordSpec(
+        '( pattern -- list ) Return sorted matching paths, expanding ~',
+        bind=_method('_glob')),
+    'which': WordSpec(
+        '( name -- path ) Find an executable on PATH or return ""',
+        bind=lambda vm: lambda: vm.push(shutil.which(vm.pop()) or '')),
+    'env': WordSpec(
+        '( -- dict ) Copy the current environment',
+        bind=lambda vm: lambda: vm.push(dict(os.environ))),
+    'pushd': WordSpec(
+        '( path -- ) Change directory and save the previous directory',
+        bind=_method('_pushd')),
+    'popd': WordSpec(
+        '( -- ) Return to the most recently saved directory',
+        bind=_method('_popd')),
+    'dirs': WordSpec(
+        '( -- list ) Current directory, then saved paths newest first',
+        bind=lambda vm: lambda: vm.push([os.getcwd(), *reversed(vm._dirs)])),
+    'history': WordSpec(
+        '( -- list ) Input history, oldest first, or [] if unavailable',
+        bind=_method('_history')),
+    'history-clear': WordSpec(
+        '( -- ) Clear readline history for this session',
+        bind=lambda vm: lambda: readline and readline.clear_history()),
+    'pipe': WordSpec(
+        '( stages -- status ) Run argument lists as a native pipeline',
+        bind=lambda vm: lambda: vm.push(vm._pipeline(vm.pop(), False))),
+    'pipe>': WordSpec(
+        '( stages -- text status ) Capture the final stage as UTF-8 text',
+        bind=lambda vm: lambda: vm.push(vm._pipeline(vm.pop(), True))),
+    'pipe&': WordSpec(
+        '( stages -- id ) Start a background pipeline (POSIX)',
+        bind=lambda vm: lambda: vm.push(vm._pipeline(vm.pop(), False, True))),
+    'jobs': WordSpec(
+        '( -- ) Print tracked jobs and their current states',
+        bind=_method('jobs.show')),
+    '$!': WordSpec(
+        '( -- id ) Most recently assigned job number, initially zero',
+        bind=lambda vm: lambda: vm.push(vm.jobs.latest)),
+    'wait': WordSpec(
+        '( id -- status ) Wait for a job to stop or finish (POSIX)',
+        bind=_method('_wait_word')),
+    'fg': WordSpec(
+        '( id -- status ) Resume a job in the foreground and wait (POSIX)',
+        bind=lambda vm: lambda: vm._wait_word(foreground=True)),
+    'signal': WordSpec(
+        '( id name -- ) Send a named signal to a job group (POSIX)',
+        bind=lambda vm: lambda: vm.jobs.send(*vm._take(2))),
+    'pid': WordSpec(
+        '( -- n ) Process ID of this interpreter',
+        bind=lambda vm: lambda: vm.push(os.getpid())),
+    'pwd': WordSpec(
+        '( -- ) Print the current directory and a newline'),
+    'run': WordSpec(
+        '( argv -- status ) Run a program with literal string arguments'),
+    'capture': WordSpec(
+        '( argv -- text status ) Capture stdout, keeping final newlines'),
+    'spawn': WordSpec(
+        '( argv -- id ) Start a background process (POSIX)'),
+    'bg': WordSpec(
+        '( id -- ) Resume a job in the background (POSIX)'),
+    'kill': WordSpec(
+        '( id -- ) Request termination of a job group with TERM (POSIX)'),
+}
+SHELL_DOCS = {name: spec.doc for name, spec in _SHELL_VOCABULARY.items()}
+
+
+class _Builtin(NamedTuple):
+    """Name a Shell handler and whether it requires the current session."""
+
+    handler: str
+    foreground_only: bool = False
+
+
+_BUILTINS = {
+    'cd': _Builtin('_change_directory'),
+    'pwd': _Builtin('_print_directory'),
+    'export': _Builtin('_environment'),
+    'unset': _Builtin('_environment'),
+    'alias': _Builtin('_alias', foreground_only=True),
+    'unalias': _Builtin('_alias', foreground_only=True),
+    'jobs': _Builtin('_list_jobs', foreground_only=True),
+    'fg': _Builtin('_job_command', foreground_only=True),
+    'bg': _Builtin('_job_command', foreground_only=True),
+    'wait': _Builtin('_job_command', foreground_only=True),
+    'kill': _Builtin('_job_command', foreground_only=True),
+    'type': _Builtin('_describe'),
+    'which': _Builtin('_describe'),
+    'source': _Builtin('_source_command'),
+    'umask': _Builtin('_umask_command'),
+    'exec': _Builtin('_exec'),
+    'exit': _Builtin('_exit_command'),
 }
 
 
 # Parse only the simple POSIX subset. Keep quoted spans separate until
 # wildcard expansion so "*.txt", \*.txt and *.txt stay distinguishable.
-_BUILTINS = frozenset('''
-    cd pwd export unset alias unalias jobs fg bg wait kill
-    type which source umask exec exit
-'''.split())
 _SHELL_WORDS = frozenset("""
     ! . : break case command continue do done elif else esac eval
     fi for getopts hash if in local read readonly
@@ -5152,6 +5230,7 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
         """
         self.strict = strict
         self.trace = trace
+        self._history_limit = None
         self._worker = False
         self._capturing = False
         self._shell_ready = False
@@ -5183,28 +5262,9 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
 
     def _install_words(self):
         """Bind OS operations to this interpreter. shell.fs composes them."""
-        actions = {
-            'cd': lambda: self._cd(self.pop()),
-            'glob': self._glob,
-            'which': lambda: self.push(shutil.which(self.pop()) or ''),
-            'env': lambda: self.push(dict(os.environ)),
-            'pushd': self._pushd,
-            'popd': self._popd,
-            'dirs': lambda: self.push([os.getcwd(), *reversed(self._dirs)]),
-            'history': self._history,
-            'history-clear': lambda: readline and readline.clear_history(),
-            'pipe': lambda: self.push(self._pipeline(self.pop(), False)),
-            'pipe>': lambda: self.push(self._pipeline(self.pop(), True)),
-            'pipe&': lambda: self.push(self._pipeline(self.pop(), False, True)),
-            'jobs': self.jobs.show,
-            '$!': lambda: self.push(self.jobs.latest),
-            'wait': self._wait_word,
-            'fg': lambda: self._wait_word(foreground=True),
-            'signal': lambda: self.jobs.send(*self._take(2)),
-            'pid': lambda: self.push(os.getpid()),
-        }
-        for name, action in actions.items():
-            self._define(name, action, kind='builtin')
+        for name, spec in _SHELL_VOCABULARY.items():
+            if spec.bind is not None:
+                self._define(name, spec.bind(self), kind='builtin')
 
     def _original_cd(self):
         """Check that CD still points to the original directory action."""
@@ -5299,7 +5359,7 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
 
     def _remember_line(self, line):
         """Record interactive input according to the shell history policy."""
-        if readline is None or not hasattr(self, '_history_limit'):
+        if readline is None or self._history_limit is None:
             return
         count = readline.get_current_history_length()
         if (line.strip() and hasattr(readline, 'set_auto_history')
@@ -5356,7 +5416,7 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
                 ('/', '.', '~', '"', "'", '$')):
             options = set(_executables(text))
             if native:
-                options.update(w + ' ' for w in _BUILTINS.union(self.aliases)
+                options.update(w + ' ' for w in _BUILTINS.keys() | self.aliases.keys()
                                if w.startswith(text))
             if not shell:
                 options.update(super()._completion_options(text))
@@ -5608,17 +5668,18 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
         if name in _BUILTINS and len(commands) == 1 and not background:
             self._route('builtin', shlex.join(commands[0]))
             with contextlib.ExitStack() as stack:
+                handler = getattr(self, _BUILTINS[name].handler)
                 if name == 'exec':
                     streams = _redirect_files(stack, redirects[0], None, None,
                                               self._substitute)
-                    return self._exec(args, streams)
+                    return handler(args, streams)
                 _, out, err = _redirect_files(stack, redirects[0], None,
                                               sys.stdout, self._substitute)
                 stack.enter_context(contextlib.redirect_stdout(out))
                 if err is not None:
                     stack.enter_context(contextlib.redirect_stderr(err))
                 try:
-                    self.status = self._builtin(name, args)
+                    self.status = handler(name, args)
                 except (OSError, ValueError) as exc:
                     self.status = 1
                     self._err(f'pfsh: {name}: {exc}\n')
@@ -5626,9 +5687,10 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
         self._route('pipeline' if len(commands) > 1 else 'direct',
                     ' | '.join(map(shlex.join, commands)))
         for index, argv in enumerate(commands):
-            if argv[0] in ('jobs', 'fg', 'bg', 'wait', 'kill', 'alias', 'unalias'):
+            builtin = _BUILTINS.get(argv[0])
+            if builtin and builtin.foreground_only:
                 raise ValueError('job and alias commands require the foreground')
-            if argv[0] in _BUILTINS and argv[0] != 'pwd':
+            if builtin and argv[0] != 'pwd':
                 commands[index], environments[index] = self._child_command(
                     shlex.join(argv))
         self._launch(commands, redirects, background, environments)
@@ -5637,14 +5699,10 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
         """Start the pipeline and report any background job number."""
         # Keep the last status visible while expanding redirection paths.
         try:
-            if any(environments):
-                result = self._pipeline(commands, False, background,
-                                        redirects if any(redirects) else None,
-                                        environments)
-            elif any(redirects):
-                result = self._pipeline(commands, False, background, redirects)
-            else:
-                result = self._pipeline(commands, False, background)
+            result = self._pipeline(
+                commands, False, background,
+                redirects=redirects if any(redirects) else None,
+                environments=environments if any(environments) else None)
         except OSError as err:
             message = (self._unknown(err.filename)
                        if self.status == 127 and err.filename else str(err))
@@ -5698,66 +5756,70 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
                 os.dup2(copy, dest)
             os.execvp(args[0], args)
 
-    def _builtin(self, name, args):
-        """Run a builtin in the current shell and return its exit status."""
-        if name in ('type', 'which'):
-            return self._describe(name, args)
-        if name == 'exit':
-            if len(args) > 1:
-                raise ValueError('expected at most one exit status')
-            raise SystemExit((int(args[0]) if args else self.status) & 255)
-        if name == 'source':
-            if len(args) != 1:
-                raise ValueError('expected one Forth source file')
-            try:
-                self.load_file(args[0])
-            except Exception as err:
-                raise ValueError(str(err)) from err
-            return 0
-        if name == 'umask':
-            if not args:
-                mask = os.umask(0o777)
-                os.umask(mask)
-                self._out(f'{mask:04o}\n')
-            elif len(args) == 1 and re.fullmatch(r'0?[0-7]{1,3}', args[0]):
-                os.umask(int(args[0], 8))
-            else:
-                raise ValueError('expected an octal mask from 000 to 777')
-            return 0
-        if name in ('alias', 'unalias'):
-            self._alias(name, args)
-        elif name == 'cd':
-            if len(args) > 1:
-                raise ValueError('expected at most one directory')
-            path = args[0] if args else os.environ.get('HOME')
-            if path is None:
-                raise ValueError('HOME is not set')
-            previous = path == '-'
-            if previous:
-                path = os.environ.get('OLDPWD')
-                if not path:
-                    raise ValueError('OLDPWD is not set')
-            self._cd(path, expand=False)
-            if previous:
-                self._out(os.getcwd() + '\n')
-        elif name in ('pwd', 'jobs'):
-            if args:
-                raise ValueError('expected no arguments')
-            if name == 'pwd':
-                self._out(os.getcwd() + '\n')
-            else:
-                self.jobs.show()
-        elif name in ('export', 'unset'):
-            self._environment(name, args)
+    def _exit_command(self, name, args):
+        """Exit with an explicit status or the last command status."""
+        if len(args) > 1:
+            raise ValueError('expected at most one exit status')
+        raise SystemExit((int(args[0]) if args else self.status) & 255)
+
+    def _source_command(self, name, args):
+        """Load a Forth file and report loader errors as command failures."""
+        if len(args) != 1:
+            raise ValueError('expected one Forth source file')
+        try:
+            self.load_file(args[0])
+        except Exception as err:
+            raise ValueError(str(err)) from err
+        return 0
+
+    def _umask_command(self, name, args):
+        """Print or set the process file creation mask."""
+        if not args:
+            mask = os.umask(0o777)
+            os.umask(mask)
+            self._out(f'{mask:04o}\n')
+        elif len(args) == 1 and re.fullmatch(r'0?[0-7]{1,3}', args[0]):
+            os.umask(int(args[0], 8))
         else:
-            return self._job_command(name, args)
+            raise ValueError('expected an octal mask from 000 to 777')
+        return 0
+
+    def _change_directory(self, name, args):
+        """Change directory and print the destination for cd -."""
+        if len(args) > 1:
+            raise ValueError('expected at most one directory')
+        path = args[0] if args else os.environ.get('HOME')
+        if path is None:
+            raise ValueError('HOME is not set')
+        previous = path == '-'
+        if previous:
+            path = os.environ.get('OLDPWD')
+            if not path:
+                raise ValueError('OLDPWD is not set')
+        self._cd(path, expand=False)
+        if previous:
+            self._out(os.getcwd() + '\n')
+        return 0
+
+    def _print_directory(self, name, args):
+        """Print the current directory for a standalone pwd command."""
+        if args:
+            raise ValueError('expected no arguments')
+        self._out(os.getcwd() + '\n')
+        return 0
+
+    def _list_jobs(self, name, args):
+        """Refresh and list the current session's jobs."""
+        if args:
+            raise ValueError('expected no arguments')
+        self.jobs.show()
         return 0
 
     def _alias(self, command, args):
         """List, define or remove command aliases in the current session."""
         if command == 'unalias' and args == ['-a']:
             self.aliases.clear()
-            return
+            return 0
         if command == 'unalias' and not args:
             raise ValueError('expected an alias name')
         for item in args or sorted(self.aliases):
@@ -5773,6 +5835,8 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
                 del self.aliases[name]
             else:
                 self._out(f'{name}={shlex.quote(shlex.join(self.aliases[name]))}\n')
+
+        return 0
 
     @staticmethod
     def _environment(name, args):
@@ -5790,6 +5854,7 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
         else:
             for key, _ in changes:
                 os.environ.pop(key, None)
+        return 0
 
     def _job_command(self, name, args):
         """Resolve job numbers and process job control requests."""

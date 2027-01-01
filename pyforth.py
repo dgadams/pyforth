@@ -130,6 +130,9 @@ class Word:
         self.immediate = False
         self.source = source
         self.context = ''
+        self.dependencies = {}
+        self.absent = set()
+        self.save_issue = None
         self.source_text = None  # Original declaration, independent of SEE.
         self.kind = kind
         self.cell = cell
@@ -173,6 +176,11 @@ class WordSpec:
     group: Optional[str] = None
     names: int = 0
     defines: bool = False
+
+
+def _method(name):
+    """Resolve the bound method on each VM, including subclass overrides."""
+    return operator.attrgetter(name)
 
 
 def _op(arity, fn):
@@ -233,19 +241,19 @@ CORE_VOCABULARY = {
 
     '?dup': WordSpec(
         '( x -- x x | 0 ) Duplicate only if true',
-        bind=lambda vm: vm._qdup),
+        bind=_method('_qdup')),
 
     'clear': WordSpec(
         '( ... -- ) Empty the data stack',
-        bind=lambda vm: vm._clear_stack, group='stack'),
+        bind=_method('_clear_stack'), group='stack'),
 
     'depth': WordSpec(
         '( -- n ) Push current stack item count',
-        bind=lambda vm: vm._depth, group='stack'),
+        bind=_method('_depth'), group='stack'),
 
     '.s': WordSpec(
         '( -- ) Non-destructively display stack contents',
-        bind=lambda vm: vm._dot_s, group='output'),
+        bind=_method('_dot_s'), group='output'),
 
     '>r': WordSpec(
         '( a -- ) Move top item onto return stack',
@@ -282,7 +290,7 @@ CORE_VOCABULARY = {
 
     '/mod': WordSpec(
         '( a b -- rem quot ) Floor division with remainder',
-        bind=lambda vm: vm._divmod),
+        bind=_method('_divmod')),
 
     'mod': WordSpec(
         '( a b -- r ) Remainder',
@@ -290,11 +298,11 @@ CORE_VOCABULARY = {
 
     '*/': WordSpec(
         '( a b c -- a*b//c ) Scale',
-        bind=lambda vm: vm._star_slash),
+        bind=_method('_star_slash')),
 
     '*/mod': WordSpec(
         '( a b c -- rem quot ) Scale with remainder',
-        bind=lambda vm: vm._star_slash_mod),
+        bind=_method('_star_slash_mod')),
 
     '**': WordSpec(
         '( a b -- a**b ) Power',
@@ -384,11 +392,11 @@ CORE_VOCABULARY = {
 
     'base-to': WordSpec(
         '( s base -- n ) Parse an integer in the given base',
-        bind=lambda vm: vm._base_to, group='number'),
+        bind=_method('_base_to'), group='number'),
 
     'to-base': WordSpec(
         '( n base -- s ) Format an integer in the given base',
-        bind=lambda vm: vm._to_base, group='number'),
+        bind=_method('_to_base'), group='number'),
 
     'int': WordSpec(
         '( x -- n ) Convert to integer',
@@ -458,71 +466,71 @@ CORE_VOCABULARY = {
 
     'variable': WordSpec(
         '( -- ) Declare variable initialized to 0: variable <name>',
-        bind=lambda vm: vm._variable, names=1, defines=True, group='memory'),
+        bind=_method('_variable'), names=1, defines=True, group='memory'),
 
     'value': WordSpec(
         '( x -- ) Define mutable value: <val> value <name>',
-        bind=lambda vm: vm._value, names=1, defines=True),
+        bind=_method('_value'), names=1, defines=True),
 
     'constant': WordSpec(
         '( x -- ) Define a constant. Save with a direct literal',
-        bind=lambda vm: vm._constant, names=1, defines=True),
+        bind=_method('_constant'), names=1, defines=True),
 
     'to': WordSpec(
         '( x -- ) Update value: <new> to <name>',
-        bind=lambda vm: vm._to, names=1),
+        bind=_method('_to'), names=1),
 
     '+!': WordSpec(
         '( n addr -- ) Increment a variable by n',
-        bind=lambda vm: vm._add_store, group='memory'),
+        bind=_method('_add_store'), group='memory'),
 
     '!': WordSpec(
         '( val addr -- ) Store into a variable',
-        bind=lambda vm: vm._store, group='memory'),
+        bind=_method('_store'), group='memory'),
 
     '@': WordSpec(
         '( addr -- val ) Fetch a variable',
-        bind=lambda vm: vm._fetch, group='memory'),
+        bind=_method('_fetch'), group='memory'),
 
     '?': WordSpec(
         '( addr -- ) Fetch and print a variable',
-        bind=lambda vm: vm._print_var, group='memory'),
+        bind=_method('_print_var'), group='memory'),
 
     'save-file': WordSpec(
         '( -- path ) Session path, initially empty. Set with TO',
-        bind=lambda vm: vm._get_save_file),
+        bind=_method('_get_save_file')),
 
     'save-word': WordSpec(
         '( -- ) Save a colon word, named Python word or literal constant',
-        bind=lambda vm: vm._save, names=1),
+        bind=_method('_save'), names=1),
 
     'save-words': WordSpec(
         '( -- ) Save pending definitions to SAVE-FILE in order',
-        bind=lambda vm: vm._save),
+        bind=_method('_save')),
 
     'checkpoint': WordSpec(
         '( -- ) Set the baseline for CHANGED without writing',
-        bind=lambda vm: vm._checkpoint),
+        bind=_method('_checkpoint')),
 
     'changed': WordSpec(
         '( -- ) List new and redefined words in definition order',
-        bind=lambda vm: vm._changed),
+        bind=_method('_changed')),
 
     'marker': WordSpec(
         '( -- ) Create rollback checkpoint: marker <name>',
-        bind=lambda vm: vm._marker, names=1),
+        bind=_method('_marker'), names=1),
 
     'defer': WordSpec(
         '( -- ) Declare a forward word; it throws until IS: defer <name>',
-        bind=lambda vm: vm._defer, names=1, defines=True),
+        bind=_method('_defer'), names=1, defines=True),
 
     'is': WordSpec(
         '( xt -- ) Bind execution token to deferred word: <xt> is <name>',
-        bind=lambda vm: vm._is, names=1),
+        bind=_method('_is'), names=1),
 
     'synonym': WordSpec(
         '( -- ) Alias an existing word: synonym <new> <old>',
-        bind=lambda vm: vm._synonym, names=2),
+        bind=_method('_synonym'), names=2),
 
     '{:': WordSpec(
         '( ... -- ) {: a b | c -- :} Name local values in a definition'),
@@ -569,11 +577,11 @@ CORE_VOCABULARY = {
 
     'continue': WordSpec(
         '( -- ) Skip to the next iteration; in +LOOP push the step first',
-        bind=lambda vm: vm._continue),
+        bind=_method('_continue')),
 
     'leave': WordSpec(
         '( -- ) Exit the current loop',
-        bind=lambda vm: vm._leave),
+        bind=_method('_leave')),
 
     'begin': WordSpec(
         '( -- ) Start an until, again or while/repeat loop'),
@@ -604,42 +612,42 @@ CORE_VOCABULARY = {
 
     'exit': WordSpec(
         '( -- ) Return from the current word',
-        bind=lambda vm: vm._exit),
+        bind=_method('_exit')),
 
     # Execution and errors
     "'": WordSpec(
         '( -- xt ) Push execution token of <word>',
-        bind=lambda vm: vm._tick, names=1),
+        bind=_method('_tick'), names=1),
 
     "[']": WordSpec(
         '( -- xt ) Compile execution token of <word> inside : ... ;'),
 
     'execute': WordSpec(
         '( xt -- ) Invoke execution token on top of stack',
-        bind=lambda vm: vm._execute),
+        bind=_method('_execute')),
 
     '>string': WordSpec(
         '( xt -- str ) Run xt and capture standard output as text',
-        bind=lambda vm: vm._to_string, group='output'),
+        bind=_method('_to_string'), group='output'),
 
     'catch': WordSpec(
         '( xt -- 0 | code ) Run xt and trap errors',
-        bind=lambda vm: vm._catch),
+        bind=_method('_catch')),
 
     'throw': WordSpec(
         '( n -- ) Raise error n unless n is 0',
-        bind=lambda vm: vm._throw),
+        bind=_method('_throw')),
 
     'abort': WordSpec(
         '( -- ) Throw -1',
-        bind=lambda vm: vm._abort),
+        bind=_method('_abort')),
 
     'abort"': WordSpec(
         '( flag -- ) If true, throw -2 with a message: abort" msg"'),
 
     'assert': WordSpec(
         '( flag -- ) Throw -256 if the flag is false',
-        bind=lambda vm: vm._assert),
+        bind=_method('_assert')),
 
     '(bye)': WordSpec(
         '( n -- ) Exit with status n',
@@ -815,32 +823,32 @@ CORE_VOCABULARY = {
 
     'sort-by': WordSpec(
         '( seq xt -- list ) Stable sorted copy using xt ( item -- key )',
-        bind=lambda vm: vm._sort_by),
+        bind=_method('_sort_by')),
 
     'each': WordSpec(
         '( list xt -- ) Run xt for side effects on each item in list',
-        bind=lambda vm: vm._each),
+        bind=_method('_each')),
 
     'map': WordSpec(
         '( list xt -- list2 ) Apply xt to each item in list',
-        bind=lambda vm: vm._map),
+        bind=_method('_map')),
 
     'filter': WordSpec(
         '( list xt -- list2 ) Keep items where xt leaves truthy value',
-        bind=lambda vm: vm._filter),
+        bind=_method('_filter')),
 
     'reduce': WordSpec(
         '( list initial xt -- result ) Fold left using xt',
-        bind=lambda vm: vm._reduce),
+        bind=_method('_reduce')),
 
     # Input and output
     '.': WordSpec(
         '( x -- ) Pop and print item followed by a space',
-        bind=lambda vm: vm._dot, group='output'),
+        bind=_method('_dot'), group='output'),
 
     '.r': WordSpec(
         '( x width -- ) Print right-aligned in the current base',
-        bind=lambda vm: vm._dot_r, group='output'),
+        bind=_method('_dot_r'), group='output'),
 
     '."': WordSpec(
         '( -- ) Print the text up to "',
@@ -883,32 +891,32 @@ CORE_VOCABULARY = {
 
     'accept': WordSpec(
         '( -- s ) Read a line of input',
-        bind=lambda vm: vm._accept, group='input'),
+        bind=_method('_accept'), group='input'),
 
     'key': WordSpec(
         '( -- n ) Wait for one keypress',
-        bind=lambda vm: vm._key, group='input'),
+        bind=_method('_key'), group='input'),
 
     'page': WordSpec(
         '( -- ) Clear terminal screen and reset cursor to top',
-        bind=lambda vm: vm._page),
+        bind=_method('_page')),
 
     'typeof': WordSpec(
         '( x -- ) Print Python type name of top item',
-        bind=lambda vm: vm._typeof, group='output'),
+        bind=_method('_typeof'), group='output'),
 
     # Files and paths
     'read-file': WordSpec(
         '( path -- text ) Read a whole file',
-        bind=lambda vm: vm._read_file, group='system'),
+        bind=_method('_read_file'), group='system'),
 
     'write-file': WordSpec(
         '( text path -- ) Replace a file',
-        bind=lambda vm: vm._write_file, group='system'),
+        bind=_method('_write_file'), group='system'),
 
     'append-file': WordSpec(
         '( text path -- ) Append text to a UTF-8 file',
-        bind=lambda vm: vm._append_file, group='system'),
+        bind=_method('_append_file'), group='system'),
 
     'open-file': WordSpec(
         '( path fam -- file ior ) Open an existing UTF-8 text file',
@@ -920,16 +928,16 @@ CORE_VOCABULARY = {
 
     'close-file': WordSpec(
         '( file -- ior ) Close a file',
-        bind=lambda vm: vm._close_file, group='input'),
+        bind=_method('_close_file'), group='input'),
 
     'read-line': WordSpec(
         '( file -- s flag ior ) Read a line without its terminator; flag '
         'is false at EOF',
-        bind=lambda vm: vm._read_line, group='input'),
+        bind=_method('_read_line'), group='input'),
 
     'write-line': WordSpec(
         '( s file -- ior ) Write a line and newline',
-        bind=lambda vm: vm._write_line, group='output'),
+        bind=_method('_write_line'), group='output'),
 
     'r/o': WordSpec(
         '( -- fam ) Read-only file access mode',
@@ -968,16 +976,16 @@ CORE_VOCABULARY = {
 
     'include': WordSpec(
         '( path -- ) Load and execute a Forth file',
-        bind=lambda vm: vm._include, group='input'),
+        bind=_method('_include'), group='input'),
 
     'require': WordSpec(
         '( path -- ) Include a file only once',
-        bind=lambda vm: vm._require, group='input'),
+        bind=_method('_require'), group='input'),
 
     # Date, time and timing
     'time&date': WordSpec(
         '( -- sec min hour day month year ) Current local time and date',
-        bind=lambda vm: vm._time_date, group='system'),
+        bind=_method('_time_date'), group='system'),
 
     'epoch': WordSpec(
         '( -- ms ) Current Unix time in integer milliseconds',
@@ -994,7 +1002,7 @@ CORE_VOCABULARY = {
     # Arguments, environment and commands
     'arg': WordSpec(
         '( n -- s ) Argument n, or an empty string; 0 is the program',
-        bind=lambda vm: vm._arg, group='system'),
+        bind=_method('_arg'), group='system'),
 
     'argc': WordSpec(
         '( -- n ) Argument count, including the program name',
@@ -1002,7 +1010,7 @@ CORE_VOCABULARY = {
 
     'next-arg': WordSpec(
         '( -- s ) Remove and return argument 1, or an empty string',
-        bind=lambda vm: vm._next_arg, group='system'),
+        bind=_method('_next_arg'), group='system'),
 
     'getenv': WordSpec(
         '( name -- s ) Environment variable, or an empty string',
@@ -1011,7 +1019,7 @@ CORE_VOCABULARY = {
 
     'setenv': WordSpec(
         '( value name -- ) Set an environment variable',
-        bind=lambda vm: vm._setenv, group='system'),
+        bind=_method('_setenv'), group='system'),
 
     'unsetenv': WordSpec(
         '( name -- ) Remove an environment variable',
@@ -1025,7 +1033,7 @@ CORE_VOCABULARY = {
 
     'style': WordSpec(
         '( name -- ) Apply a terminal style. Use "reset" to finish',
-        bind=lambda vm: vm._apply_style, group='system'),
+        bind=_method('_apply_style'), group='system'),
 
     'state': WordSpec(
         '( -- flag ) True while compiling, false when interpreting',
@@ -1033,19 +1041,19 @@ CORE_VOCABULARY = {
 
     'immediate': WordSpec(
         '( -- ) Run the last named definition at compile time',
-        bind=lambda vm: vm._immediate, group='compiler'),
+        bind=_method('_immediate'), group='compiler'),
 
     'literal': WordSpec(
         '( x -- ) Compile a value for later use (run time -- x)',
-        bind=lambda vm: vm._compile_top, group='compiler'),
+        bind=_method('_compile_top'), group='compiler'),
 
     '[': WordSpec(
         '( -- ) Pause compilation to interpret source',
-        bind=lambda vm: vm._pause_compilation, group='compiler'),
+        bind=_method('_pause_compilation'), group='compiler'),
 
     ']': WordSpec(
         '( -- ) Resume the current definition after [',
-        bind=lambda vm: vm._resume_compilation, group='compiler'),
+        bind=_method('_resume_compilation'), group='compiler'),
 
     'prompt': WordSpec(
         '( -- text ) Read the prompt template. Set with TO PROMPT',
@@ -1053,7 +1061,7 @@ CORE_VOCABULARY = {
 
     'sh>': WordSpec(
         '( command -- text ) Run a shell command and capture its output',
-        bind=lambda vm: vm._capture, group='system'),
+        bind=_method('_capture'), group='system'),
 
     '$?': WordSpec(
         '( -- n ) Exit status of the last shell command',
@@ -1065,11 +1073,11 @@ CORE_VOCABULARY = {
 
     'status-on': WordSpec(
         '( -- ) Enable inverted bottom stack status bar',
-        bind=lambda vm: vm._status_on),
+        bind=_method('_status_on')),
 
     'status-off': WordSpec(
         '( -- ) Disable bottom stack status bar',
-        bind=lambda vm: vm._status_off),
+        bind=_method('_status_off')),
 
     # Source syntax and discovery
     '(': WordSpec(
@@ -1090,27 +1098,27 @@ CORE_VOCABULARY = {
 
     'help': WordSpec(
         '( -- ) Show stack effect & docs: help <word>',
-        bind=lambda vm: vm._show_help, names=1),
+        bind=_method('_show_help'), names=1),
 
     'see': WordSpec(
         '( -- ) Decompile word definition: see <word>',
-        bind=lambda vm: vm._show_see, names=1),
+        bind=_method('_show_see'), names=1),
 
     'words': WordSpec(
         '( -- ) List all dictionary words in columns',
-        bind=lambda vm: vm._list_words),
+        bind=_method('_list_words')),
 
     'words-in': WordSpec(
         '( -- ) List words in a category: words-in <category>',
-        bind=lambda vm: vm._words_in, names=1),
+        bind=_method('_words_in'), names=1),
 
     'words-like': WordSpec(
         '( -- ) Print words matching substring: words-like <pat>',
-        bind=lambda vm: vm._words_like, names=1),
+        bind=_method('_words_like'), names=1),
 
     'evaluate': WordSpec(
         '( s -- ) Run a string as Forth',
-        bind=lambda vm: vm._evaluate, group='input'),
+        bind=_method('_evaluate'), group='input'),
 
     'py:': WordSpec(
         '( -- ) Start Python. Add a name to define a callable word'),
@@ -1120,11 +1128,11 @@ CORE_VOCABULARY = {
 
     'py-call': WordSpec(
         '( a1..an n fn -- [res] ) Call Python function with n args',
-        bind=lambda vm: vm._py_call),
+        bind=_method('_py_call')),
 
     'py-eval': WordSpec(
         '( expr -- val ) Evaluate Python expression string',
-        bind=lambda vm: vm._py_eval),
+        bind=_method('_py_eval')),
 }
 
 DOCS = {name: spec.doc for name, spec in CORE_VOCABULARY.items()}
@@ -2530,6 +2538,7 @@ class Forth(Terminal):
         # The right end of each list is the top. Data and return stacks
         # hold Python objects. DO and FOR put indices on a separate stack
         # so I and J still work when a word uses >R or R>.
+        self._location = ('<py:>', 0)
         self.stack = []
         self.rstack = []
         self.loops = []
@@ -2671,7 +2680,7 @@ class Forth(Terminal):
                 exec(compile(source, '<py:>', 'exec'), self._py_namespace())
                 return
             name = parts[1]
-            filename, number = getattr(self, '_location', ('<py:>', len(lines)))
+            filename, number = self._location
             # Align tracebacks with the original file, including its header.
             start = max(1, number - len(lines))
             label = f'{filename} (py: {name})'
@@ -4164,7 +4173,7 @@ class Forth(Terminal):
 
     def load_stream(self, stream, name="<stdin>"):
         """Run a text stream and report errors with source locations."""
-        outer = getattr(self, '_location', ('<py:>', 0))
+        outer = self._location
         try:
             self._read_stream(stream, name)
         except KeyboardInterrupt:
