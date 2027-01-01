@@ -934,6 +934,36 @@ pipe> . dup 0 get . strip len . $? . cr
                 with unittest.mock.patch('os.getcwd', side_effect=OSError):
                     self.assertEqual(f._prompt_str(), '? | ?')
 
+    def test_completion_prompt_width(self):
+        """Keep ANSI out of libedit and mark only styling on GNU readline."""
+        shell = Shell()
+        colored = '\033[1;32mhost\033[0m \033[97mpfsh> \033[0m'
+        mock = unittest.mock
+        with contextlib.ExitStack() as stack:
+            patch = stack.enter_context
+            editor = patch(mock.patch.object(pyforth, 'readline'))
+            patch(mock.patch.object(sys.stdin, 'isatty', return_value=True))
+            patch(mock.patch.object(sys.stdout, 'isatty', return_value=True))
+            render = patch(mock.patch.object(shell, '_prompt_str'))
+            output = patch(mock.patch.object(shell, '_out'))
+            read = patch(mock.patch('builtins.input', return_value='words'))
+            editor.__doc__ = 'libedit readline'
+            render.return_value = colored
+            self.assertEqual(shell._read_line_input(), 'words')
+            read.assert_called_once_with('pfsh> ')
+            output.assert_called_once_with('\033[1;32mhost\033[0m\n')
+            output.reset_mock()
+            render.return_value = 'host pfsh> '
+            shell._read_line_input()
+            read.assert_called_with('host pfsh> ')
+            output.assert_not_called()
+            editor.__doc__ = 'GNU readline'
+            render.return_value = colored
+            shell._read_line_input()
+            read.assert_called_with('\001\033[1;32m\002host\001\033[0m\002 '
+                                    '\001\033[97m\002pfsh> \001\033[0m\002')
+            output.assert_not_called()
+
     def test_prompt_template(self):
         for f, default in ((Forth(), '=> '), (Shell(), 'pfsh> ')):
             if isinstance(f, Shell):

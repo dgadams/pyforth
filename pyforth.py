@@ -59,7 +59,7 @@ except ImportError:
     termios = tty = None
     import msvcrt
 
-VERSION = "2.7.1"
+VERSION = "2.7.2"
 
 _COLORS = "black red green yellow blue magenta cyan white".split()
 _STYLES = dict(reset=0, bold=1, dim=2, underline=4, reverse=7)
@@ -1465,10 +1465,22 @@ class Terminal:
         """Read a line while keeping ANSI styling out of cursor calculations."""
         prompt = self._prompt_str()
         if readline and sys.stdin.isatty() and sys.stdout.isatty():
-            # GNU readline counts only visible columns between redraws.
+            sgr = r'\033\[[\d;]*m'
             if 'libedit' not in (readline.__doc__ or ''):
-                prompt = re.sub(
-                    r'\033\[\d+m', lambda m: '\001' + m[0] + '\002', prompt)
+                prompt = re.sub(sgr, lambda m: '\001' + m[0] + '\002', prompt)
+            elif re.search(sgr, prompt):
+                # Apple libedit emits marked escapes before the visible
+                # prompt, losing the colors. Print details outside the editor
+                # and start editing at column one with a plain, redrawable cue.
+                label = re.sub(r'(?:' + sgr + r'|\s)+$', '', prompt)
+                header, _, tail = label.rpartition(' ')
+                cue = re.sub(sgr, '', tail)
+                if not header or not cue:
+                    header, cue = prompt, '>'
+                if not header.endswith('\033[0m'):
+                    header += '\033[0m'
+                self._out(header + '\n')
+                prompt = cue + ' '
         return input(prompt)
 
     def _on_resize(self, _signum, _frame):

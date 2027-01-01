@@ -1,4 +1,4 @@
-# PyForth 2.7.1
+# PyForth 2.7.2
 
 PyForth is a Forth-inspired interpreter written in Python. It runs interactively
 or executes `.fs` scripts. It uses Python objects on the data stack and does
@@ -62,7 +62,7 @@ python3 pyforth.py -e '7 dup * . cr' --no-repl
 python3 pyforth.py
 ~~~
 
-The version commands should print `pyforth 2.7.1` and `pfsh 2.7.1`.
+The version commands should print `pyforth 2.7.2` and `pfsh 2.7.2`.
 The calculation prints `49`. At the `=>` prompt, type `bye` to exit.
 Use `python3 pfsh.py` for the shell. On Windows use `py` instead of
 `python3`. For full POSIX shell features use WSL.
@@ -323,6 +323,11 @@ printf '2 3 + . cr\n' | python3 pyforth.py -
 
 Start the optional shell with `python3 pfsh.py` or `./pfsh.py`. Type `bye` at
 the shell prompt (default `pfsh>`) to exit. Use Linux, macOS or WSL for full shell support.
+
+With libedit, colored prompt details appear above a plain input cue so
+Tab completion can redraw wrapped commands correctly. Set `NO_COLOR=1`
+to keep the uncolored single-line prompt.
+
 Windows has limited `cmd.exe` support.
 
 ### PFSH startup order

@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.7.2
+
+- Prevent Tab completion from overwriting colored prompts under libedit.
+  Colored details now appear above a plain input cue. Uncolored prompts
+  stay on one line. GNU readline also handles combined ANSI styles.
+
 ## 2.7.1
 
 This maintenance release improves the reliability and portability of saved
