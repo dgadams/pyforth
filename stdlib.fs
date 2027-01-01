@@ -99,6 +99,6 @@
   system 0== ;
 
 \ push current pyforth version
-py: version
+py: version ( -- str )
     push(vm._py_namespace.__globals__["VERSION"])
 ;py

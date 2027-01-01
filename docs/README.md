@@ -1,12 +1,14 @@
 # PyForth documentation
 
+## Documentation workflow
+
 - [Language reference (PDF)](pyforth-reference.pdf)
 - [Release notes](../CHANGELOG.md)
 
 Run the commands below from the repository root. Only the manual build
 requires ReportLab. The interpreter and test suite use the standard library.
 
-## Creating a portable copy
+### Creating a portable copy
 
 Run `python3 tools/make_portable.py` from the repository root after
 refreshing the manual. On Windows use `py tools/make_portable.py`.
@@ -19,14 +21,14 @@ If the folder has changed since your last build, choose a new destination
 with `--output /path/to/new/builds`. Keep your own Forth libraries outside
 the distribution folder.
 
-## Building the reference PDF
+### Building the reference PDF
 
 The reference is generated from the sources in `docs/content/`, the word
 metadata in `pyforth.py` and `pfsh.py`, `docs/extensions.md`, and the root
 `LICENSE`. Build it after changing any of those sources. The process refreshes
 generated vocabulary files and page links before rendering the PDF.
 
-### Manual rebuild on macOS or Linux
+#### Manual rebuild on macOS or Linux
 
 1. Open a terminal and change to the repository root, the directory containing
    `pyforth.py` and `docs/`.
@@ -102,7 +104,7 @@ For a preview at another path
 The script also accepts `--output /path/to/preview.pdf`. It still refreshes
 generated indexes and documentation before writing the PDF to that path.
 
-### Manual rebuild on Windows
+#### Manual rebuild on Windows
 
 From PowerShell, change to the repository root, then create and activate a
 virtual environment and install ReportLab:
@@ -125,7 +127,7 @@ deactivate
 
 For a preview, add `--output C:\path\to\preview.pdf` to the final command.
 
-### Editing the reference
+### Editing the reference sources
 
 Documentation sources live in `docs/content/`.
 
@@ -159,6 +161,10 @@ writing it, run `python3 docs/manual.py --check-index`.
 
 The PDF includes the [project license](../LICENSE) from the repository root.
 Rebuild it after changing the license or interpreter version.
+
+### Adding material to the Extensions appendix
+
+Add extension guidance to `docs/extensions.md`. Keep that file's single `## Extending PyForth` heading as its appendix topic; use `###` headings for sections and `####` headings for smaller subsections. The reference builder preserves those headings inside one topic and paginates longer topics automatically. Keep prose, examples, and tables in Markdown supported by the builder. Rebuild the reference with the commands above and check the Extensions contents links and page breaks.
 
 Guide descriptions in `content/guides.json` can use `@builtin@`, `@library@`,
 `@configured@`, `@shared@`, `@shell@`, `@extras@` and `@total@` for vocabulary counts.

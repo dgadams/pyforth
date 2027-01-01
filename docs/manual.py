@@ -27,6 +27,7 @@ chapters = load_content('chapters.json')
 PREFACE = load_content('preface.json')
 LICENSE = (ROOT / 'LICENSE').read_text(encoding='utf-8').strip().split('\n\n')
 EXTENSION_SOURCE = (ROOT / 'docs' / 'extensions.md').read_text(encoding='utf-8')
+DOCS_README_SOURCE = (ROOT / 'docs' / 'README.md').read_text(encoding='utf-8')
 from pyforth import VERSION, DOCS, Forth
 from pfsh import SHELL_DOCS, Shell
 
@@ -362,26 +363,94 @@ def chapter_key(name):
     return 'pfsh' if name == 'PFSH' else f'chapter{chapter_pages[name]}'
 
 
-def extension_sections():
+def extension_sections(source):
     sections = []
     title = 'Extensions'
     body = []
-    for line_text in EXTENSION_SOURCE.splitlines():
+    for line_text in source.splitlines():
         if line_text.startswith('## '):
-            if body:
+            if any(item.strip() for item in body):
                 sections.append((title, body))
-            title, body = line_text[3:].strip(), []
+            title, body = line_text.lstrip('#').strip(), []
         elif line_text.startswith('# '):
             continue
         else:
             body.append(line_text)
-    if body:
+    if any(item.strip() for item in body):
         sections.append((title, body))
     return sections
 
 
-EXTENSION_SECTIONS = extension_sections()
+EXTENSION_SECTIONS = extension_sections(EXTENSION_SOURCE)
+EXTENSION_SECTIONS += [
+    (title, body)
+    for title, body in extension_sections(DOCS_README_SOURCE)
+]
 extensions_page = 1  # Set after calculating the license page.
+
+
+def extension_operations(lines):
+    """Convert a Markdown topic to simple text, code and spacing operations."""
+    operations = []
+    in_code = False
+    code = []
+    for source_line in lines:
+        line_text = source_line.rstrip()
+        if line_text.lstrip().startswith(('```', '~~~')):
+            if in_code:
+                operations.append(('code', code))
+                code = []
+            in_code = not in_code
+            continue
+        if in_code:
+            code.append(line_text)
+            continue
+        if not line_text:
+            operations.append(('gap', 7))
+            continue
+        if line_text.startswith(('### ', '#### ', '##### ', '###### ')):
+            depth = len(line_text) - len(line_text.lstrip('#'))
+            operations.append(('heading', (depth, line_text[depth:].strip())))
+            continue
+        if line_text.startswith('|'):
+            line_text = '  '.join(part.strip().strip('`')
+                                  for part in line_text.strip('|').split('|'))
+            if set(line_text.replace(' ', '')) <= {'-', '|', ':'}:
+                continue
+        line_text = re.sub(r'`([^`]+)`', r'\1', line_text)
+        line_text = re.sub(r'\[([^]]+)\]\([^)]+\)', r'\1', line_text)
+        if line_text.startswith('- '):
+            line_text = '- ' + line_text[2:]
+        operations.append(('text', wrap(line_text, 'Helvetica', 9.5, 520)))
+    if code:
+        operations.append(('code', code))
+    return operations
+
+
+def paginate_extension(lines):
+    """Split one topic into page-sized operation lists and return its start."""
+    pages = [[]]
+    y = 646
+    for operation in extension_operations(lines):
+        kind, value = operation
+        height = (7 if kind == 'gap' else
+                  (24 if kind == 'heading' else
+                  (5 + 11 * len(value) if kind == 'code' else 3 + 13 * len(value)))
+                  )
+        if y - height < 52 and pages[-1]:
+            pages.append([])
+            y = 646
+        pages[-1].append(operation)
+        y -= height
+    return pages
+
+
+EXTENSION_PAGES = [paginate_extension(lines) for _, lines in EXTENSION_SECTIONS]
+EXTENSION_STARTS = []
+_extension_next = 1
+for _pages in EXTENSION_PAGES:
+    EXTENSION_STARTS.append(_extension_next)
+    _extension_next += len(_pages)
 
 
 def contents(license_page):
@@ -724,54 +793,37 @@ def render_extensions():
                 f'{len(EXTENSION_SECTIONS)} topics    /    Embedding and customization')
     txt(42, 548, 'Extension topics', 'Helvetica-Bold', 16, navy)
     for i, (title, _) in enumerate(EXTENSION_SECTIONS):
-        nav_row(42, 514 - 31 * i, 528, title, extensions_page + i + 1,
+        nav_row(42, 514 - 26 * i, 528, title, extensions_page + EXTENSION_STARTS[i],
                 f'extension{i}')
     end()
-    for i, (title, lines) in enumerate(EXTENSION_SECTIONS):
-        page_number = extensions_page + i + 1
+    for i, (title, _) in enumerate(EXTENSION_SECTIONS):
+        pages = EXTENSION_PAGES[i]
+        start_page = extensions_page + EXTENSION_STARTS[i]
         dest(f'extension{i}', title, 1)
-        frame(page_number, title, 'Extensions')
-        y = 646
-        in_code = False
-        code = []
-        for source_line in lines:
-            line_text = source_line.rstrip()
-            if line_text.startswith('```'):
-                if in_code:
+        for page_index, operations in enumerate(pages):
+            page_number = start_page + page_index
+            frame(page_number, title, 'Extensions' +
+                  ('  /  continued' if page_index else ''))
+            y = 646
+            for kind, value in operations:
+                if kind == 'gap':
+                    y -= value
+                elif kind == 'heading':
+                    depth, heading = value
+                    y -= 3
+                    txt(42, y, heading, 'Helvetica-Bold', 12 if depth == 3 else 10.5, navy)
+                    y -= 21
+                elif kind == 'code':
                     y -= 5
-                    for row in code:
+                    for row in value:
                         txt(48, y, row, 'Courier', 8.5, navy)
                         y -= 11
-                    code = []
-                in_code = not in_code
-                continue
-            if in_code:
-                code.append(line_text)
-                continue
-            if not line_text:
-                y -= 7
-                continue
-            if line_text.startswith('|'):
-                line_text = '  '.join(part.strip().strip('`')
-                                      for part in line_text.strip('|').split('|'))
-                if set(line_text.replace(' ', '')) <= {'-', '|', ':'}:
-                    continue
-            line_text = re.sub(r'`([^`]+)`', r'\1', line_text)
-            line_text = re.sub(r'\[([^]]+)\]\([^)]+\)', r'\1', line_text)
-            if line_text.startswith('- '):
-                line_text = '- ' + line_text[2:]
-            wrapped = wrap(line_text, 'Helvetica', 9.5, 520)
-            if y - 13 * len(wrapped) < 52:
-                raise ValueError(f'Extension topic exceeds one page: {title}')
-            for row in wrapped:
-                txt(42, y, row, size=9.5, fill=ink)
-                y -= 13
-            y -= 3
-        if in_code:
-            for row in code:
-                txt(48, y, row, 'Courier', 8.5, navy)
-                y -= 11
-        end()
+                else:
+                    for row in value:
+                        txt(42, y, row, size=9.5, fill=ink)
+                        y -= 13
+                    y -= 3
+            end()
 
 def vocabulary_guide():
     """Show exactly which names each distribution file contributes."""

@@ -42,7 +42,7 @@ endobj
 endobj
 9 0 obj
 <<
-/Border [ 0 0 0 ] /Contents () /Dest [ 793 0 R /Fit ] /Rect [ 44 154 332 178 ] /Subtype /Link /Type /Annot
+/Border [ 0 0 0 ] /Contents () /Dest [ 789 0 R /Fit ] /Rect [ 44 154 332 178 ] /Subtype /Link /Type /Annot
 >>
 endobj
 10 0 obj
@@ -302,7 +302,7 @@ endobj
 endobj
 59 0 obj
 <<
-/Border [ 0 0 0 ] /Contents () /Dest [ 793 0 R /Fit ] /Rect [ 324 110 576 128 ] /Subtype /Link /Type /Annot
+/Border [ 0 0 0 ] /Contents () /Dest [ 789 0 R /Fit ] /Rect [ 324 110 576 128 ] /Subtype /Link /Type /Annot
 >>
 endobj
 60 0 obj
@@ -4375,7 +4375,7 @@ endobj
 endobj
 778 0 obj
 <<
-/Border [ 0 0 0 ] /Contents () /Dest [ 793 0 R /Fit ] /Rect [ 42 100 570 118 ] /Subtype /Link /Type /Annot
+/Border [ 0 0 0 ] /Contents () /Dest [ 789 0 R /Fit ] /Rect [ 42 100 570 118 ] /Subtype /Link /Type /Annot
 >>
 endobj
 779 0 obj
@@ -4430,37 +4430,42 @@ endobj
 endobj
 787 0 obj
 <<
-/Border [ 0 0 0 ] /Contents () /Dest [ 797 0 R /Fit ] /Rect [ 42 509 570 527 ] /Subtype /Link /Type /Annot
+/Border [ 0 0 0 ] /Contents () /Dest [ 793 0 R /Fit ] /Rect [ 42 509 570 527 ] /Subtype /Link /Type /Annot
 >>
 endobj
 788 0 obj
 <<
-/Border [ 0 0 0 ] /Contents () /Dest [ 801 0 R /Fit ] /Rect [ 42 478 570 496 ] /Subtype /Link /Type /Annot
+/Border [ 0 0 0 ] /Contents () /Dest [ 809 0 R /Fit ] /Rect [ 42 483 570 501 ] /Subtype /Link /Type /Annot
 >>
 endobj
 789 0 obj
 <<
-/Border [ 0 0 0 ] /Contents () /Dest [ 805 0 R /Fit ] /Rect [ 42 447 570 465 ] /Subtype /Link /Type /Annot
+/Annots [ 784 0 R 785 0 R 786 0 R 787 0 R 788 0 R ] /Contents 986 0 R /MediaBox [ 0 0 612 792 ] /Parent 893 0 R /Resources <<
+/Font 1 0 R /ProcSet [ /PDF /Text /ImageB /ImageC /ImageI ]
+>> /Rotate 0 
+  /Trans <<
+
+>> /Type /Page
 >>
 endobj
 790 0 obj
 <<
-/Border [ 0 0 0 ] /Contents () /Dest [ 809 0 R /Fit ] /Rect [ 42 416 570 434 ] /Subtype /Link /Type /Annot
+/Border [ 0 0 0 ] /Contents () /Dest [ 274 0 R /Fit ] /Rect [ 357 19 405 36 ] /Subtype /Link /Type /Annot
 >>
 endobj
 791 0 obj
 <<
-/Border [ 0 0 0 ] /Contents () /Dest [ 813 0 R /Fit ] /Rect [ 42 385 570 403 ] /Subtype /Link /Type /Annot
+/Border [ 0 0 0 ] /Contents () /Dest [ 464 0 R /Fit ] /Rect [ 439 19 487 36 ] /Subtype /Link /Type /Annot
 >>
 endobj
 792 0 obj
 <<
-/Border [ 0 0 0 ] /Contents () /Dest [ 817 0 R /Fit ] /Rect [ 42 354 570 372 ] /Subtype /Link /Type /Annot
+/Border [ 0 0 0 ] /Contents () /Dest [ 60 0 R /Fit ] /Rect [ 496 20 535 35 ] /Subtype /Link /Type /Annot
 >>
 endobj
 793 0 obj
 <<
-/Annots [ 784 0 R 785 0 R 786 0 R 787 0 R 788 0 R 789 0 R 790 0 R 791 0 R 792 0 R ] /Contents 986 0 R /MediaBox [ 0 0 612 792 ] /Parent 893 0 R /Resources <<
+/Annots [ 790 0 R 791 0 R 792 0 R ] /Contents 987 0 R /MediaBox [ 0 0 612 792 ] /Parent 893 0 R /Resources <<
 /Font 1 0 R /ProcSet [ /PDF /Text /ImageB /ImageC /ImageI ]
 >> /Rotate 0 
   /Trans <<
@@ -4485,7 +4490,7 @@ endobj
 endobj
 797 0 obj
 <<
-/Annots [ 794 0 R 795 0 R 796 0 R ] /Contents 987 0 R /MediaBox [ 0 0 612 792 ] /Parent 893 0 R /Resources <<
+/Annots [ 794 0 R 795 0 R 796 0 R ] /Contents 988 0 R /MediaBox [ 0 0 612 792 ] /Parent 893 0 R /Resources <<
 /Font 1 0 R /ProcSet [ /PDF /Text /ImageB /ImageC /ImageI ]
 >> /Rotate 0 
   /Trans <<
@@ -4510,7 +4515,7 @@ endobj
 endobj
 801 0 obj
 <<
-/Annots [ 798 0 R 799 0 R 800 0 R ] /Contents 988 0 R /MediaBox [ 0 0 612 792 ] /Parent 893 0 R /Resources <<
+/Annots [ 798 0 R 799 0 R 800 0 R ] /Contents 989 0 R /MediaBox [ 0 0 612 792 ] /Parent 893 0 R /Resources <<
 /Font 1 0 R /ProcSet [ /PDF /Text /ImageB /ImageC /ImageI ]
 >> /Rotate 0 
   /Trans <<
@@ -4535,7 +4540,7 @@ endobj
 endobj
 805 0 obj
 <<
-/Annots [ 802 0 R 803 0 R 804 0 R ] /Contents 989 0 R /MediaBox [ 0 0 612 792 ] /Parent 893 0 R /Resources <<
+/Annots [ 802 0 R 803 0 R 804 0 R ] /Contents 990 0 R /MediaBox [ 0 0 612 792 ] /Parent 893 0 R /Resources <<
 /Font 1 0 R /ProcSet [ /PDF /Text /ImageB /ImageC /ImageI ]
 >> /Rotate 0 
   /Trans <<
@@ -4560,7 +4565,7 @@ endobj
 endobj
 809 0 obj
 <<
-/Annots [ 806 0 R 807 0 R 808 0 R ] /Contents 990 0 R /MediaBox [ 0 0 612 792 ] /Parent 893 0 R /Resources <<
+/Annots [ 806 0 R 807 0 R 808 0 R ] /Contents 991 0 R /MediaBox [ 0 0 612 792 ] /Parent 893 0 R /Resources <<
 /Font 1 0 R /ProcSet [ /PDF /Text /ImageB /ImageC /ImageI ]
 >> /Rotate 0 
   /Trans <<
@@ -4585,7 +4590,7 @@ endobj
 endobj
 813 0 obj
 <<
-/Annots [ 810 0 R 811 0 R 812 0 R ] /Contents 991 0 R /MediaBox [ 0 0 612 792 ] /Parent 893 0 R /Resources <<
+/Annots [ 810 0 R 811 0 R 812 0 R ] /Contents 992 0 R /MediaBox [ 0 0 612 792 ] /Parent 893 0 R /Resources <<
 /Font 1 0 R /ProcSet [ /PDF /Text /ImageB /ImageC /ImageI ]
 >> /Rotate 0 
   /Trans <<
@@ -4610,7 +4615,7 @@ endobj
 endobj
 817 0 obj
 <<
-/Annots [ 814 0 R 815 0 R 816 0 R ] /Contents 992 0 R /MediaBox [ 0 0 612 792 ] /Parent 893 0 R /Resources <<
+/Annots [ 814 0 R 815 0 R 816 0 R ] /Contents 993 0 R /MediaBox [ 0 0 612 792 ] /Parent 893 0 R /Resources <<
 /Font 1 0 R /ProcSet [ /PDF /Text /ImageB /ImageC /ImageI ]
 >> /Rotate 0 
   /Trans <<
@@ -4620,390 +4625,395 @@ endobj
 endobj
 818 0 obj
 <<
-/Outlines 820 0 R /PageMode /UseNone /Pages 893 0 R /Type /Catalog
+/Border [ 0 0 0 ] /Contents () /Dest [ 274 0 R /Fit ] /Rect [ 357 19 405 36 ] /Subtype /Link /Type /Annot
 >>
 endobj
 819 0 obj
+<<
+/Border [ 0 0 0 ] /Contents () /Dest [ 464 0 R /Fit ] /Rect [ 439 19 487 36 ] /Subtype /Link /Type /Annot
+>>
+endobj
+820 0 obj
+<<
+/Border [ 0 0 0 ] /Contents () /Dest [ 60 0 R /Fit ] /Rect [ 496 20 535 35 ] /Subtype /Link /Type /Annot
+>>
+endobj
+821 0 obj
+<<
+/Annots [ 818 0 R 819 0 R 820 0 R ] /Contents 994 0 R /MediaBox [ 0 0 612 792 ] /Parent 893 0 R /Resources <<
+/Font 1 0 R /ProcSet [ /PDF /Text /ImageB /ImageC /ImageI ]
+>> /Rotate 0 
+  /Trans <<
+
+>> /Type /Page
+>>
+endobj
+822 0 obj
+<<
+/Outlines 824 0 R /PageMode /UseNone /Pages 893 0 R /Type /Catalog
+>>
+endobj
+823 0 obj
 <<
 /Author (dgadams) /CreationDate (D:20000101000000+00'00') /Creator (PyForth documentation builder) /Keywords () /ModDate (D:20000101000000+00'00') /Producer (ReportLab PDF Library - \(opensource\)) 
   /Subject (Language guide, word reference and MIT License) /Title (PyForth 2.7.4 | Reference) /Trapped /False
 >>
 endobj
-820 0 obj
-<<
-/Count 79 /First 821 0 R /Last 886 0 R /Type /Outlines
->>
-endobj
-821 0 obj
-<<
-/Dest [ 10 0 R /Fit ] /Next 822 0 R /Parent 820 0 R /Title (PyForth reference)
->>
-endobj
-822 0 obj
-<<
-/Dest [ 14 0 R /Fit ] /Next 823 0 R /Parent 820 0 R /Prev 821 0 R /Title (Author Preface)
->>
-endobj
-823 0 obj
-<<
-/Dest [ 60 0 R /Fit ] /Next 824 0 R /Parent 820 0 R /Prev 822 0 R /Title (Contents)
->>
-endobj
 824 0 obj
 <<
-/Count 8 /Dest [ 74 0 R /Fit ] /First 825 0 R /Last 832 0 R /Next 833 0 R /Parent 820 0 R 
-  /Prev 823 0 R /Title (Learning PyForth)
+/Count 75 /First 825 0 R /Last 890 0 R /Type /Outlines
 >>
 endobj
 825 0 obj
 <<
-/Dest [ 79 0 R /Fit ] /Next 826 0 R /Parent 824 0 R /Title (Your first PyForth session)
+/Dest [ 10 0 R /Fit ] /Next 826 0 R /Parent 824 0 R /Title (PyForth reference)
 >>
 endobj
 826 0 obj
 <<
-/Dest [ 83 0 R /Fit ] /Next 827 0 R /Parent 824 0 R /Prev 825 0 R /Title (Windows startup and exit)
+/Dest [ 14 0 R /Fit ] /Next 827 0 R /Parent 824 0 R /Prev 825 0 R /Title (Author Preface)
 >>
 endobj
 827 0 obj
 <<
-/Dest [ 87 0 R /Fit ] /Next 828 0 R /Parent 824 0 R /Prev 826 0 R /Title (The data stack)
+/Dest [ 60 0 R /Fit ] /Next 828 0 R /Parent 824 0 R /Prev 826 0 R /Title (Contents)
 >>
 endobj
 828 0 obj
 <<
-/Dest [ 91 0 R /Fit ] /Next 829 0 R /Parent 824 0 R /Prev 827 0 R /Title (Printing values, text, spaces and newlines)
+/Count 8 /Dest [ 74 0 R /Fit ] /First 829 0 R /Last 836 0 R /Next 837 0 R /Parent 824 0 R 
+  /Prev 827 0 R /Title (Learning PyForth)
 >>
 endobj
 829 0 obj
 <<
-/Dest [ 95 0 R /Fit ] /Next 830 0 R /Parent 824 0 R /Prev 828 0 R /Title (Words and control flow)
+/Dest [ 79 0 R /Fit ] /Next 830 0 R /Parent 828 0 R /Title (Your first PyForth session)
 >>
 endobj
 830 0 obj
 <<
-/Dest [ 99 0 R /Fit ] /Next 831 0 R /Parent 824 0 R /Prev 829 0 R /Title (Flags and numeric types)
+/Dest [ 83 0 R /Fit ] /Next 831 0 R /Parent 828 0 R /Prev 829 0 R /Title (Windows startup and exit)
 >>
 endobj
 831 0 obj
 <<
-/Dest [ 103 0 R /Fit ] /Next 832 0 R /Parent 824 0 R /Prev 830 0 R /Title (Strings and collections)
+/Dest [ 87 0 R /Fit ] /Next 832 0 R /Parent 828 0 R /Prev 830 0 R /Title (The data stack)
 >>
 endobj
 832 0 obj
 <<
-/Dest [ 107 0 R /Fit ] /Parent 824 0 R /Prev 831 0 R /Title (A pocket temperature converter)
+/Dest [ 91 0 R /Fit ] /Next 833 0 R /Parent 828 0 R /Prev 831 0 R /Title (Printing values, text, spaces and newlines)
 >>
 endobj
 833 0 obj
 <<
-/Count 11 /Dest [ 122 0 R /Fit ] /First 834 0 R /Last 844 0 R /Next 845 0 R /Parent 820 0 R 
-  /Prev 824 0 R /Title (Writing programs)
+/Dest [ 95 0 R /Fit ] /Next 834 0 R /Parent 828 0 R /Prev 832 0 R /Title (Words and control flow)
 >>
 endobj
 834 0 obj
 <<
-/Dest [ 126 0 R /Fit ] /Next 835 0 R /Parent 833 0 R /Title (From the prompt to a script)
+/Dest [ 99 0 R /Fit ] /Next 835 0 R /Parent 828 0 R /Prev 833 0 R /Title (Flags and numeric types)
 >>
 endobj
 835 0 obj
 <<
-/Dest [ 130 0 R /Fit ] /Next 836 0 R /Parent 833 0 R /Prev 834 0 R /Title (Multiple files and arguments)
+/Dest [ 103 0 R /Fit ] /Next 836 0 R /Parent 828 0 R /Prev 834 0 R /Title (Strings and collections)
 >>
 endobj
 836 0 obj
 <<
-/Dest [ 134 0 R /Fit ] /Next 837 0 R /Parent 833 0 R /Prev 835 0 R /Title (INCLUDE and REQUIRE)
+/Dest [ 107 0 R /Fit ] /Parent 828 0 R /Prev 835 0 R /Title (A pocket temperature converter)
 >>
 endobj
 837 0 obj
 <<
-/Dest [ 138 0 R /Fit ] /Next 838 0 R /Parent 833 0 R /Prev 836 0 R /Title (Following a load from file to file)
+/Count 11 /Dest [ 122 0 R /Fit ] /First 838 0 R /Last 848 0 R /Next 849 0 R /Parent 824 0 R 
+  /Prev 828 0 R /Title (Writing programs)
 >>
 endobj
 838 0 obj
 <<
-/Dest [ 142 0 R /Fit ] /Next 839 0 R /Parent 833 0 R /Prev 837 0 R /Title (Paths in startup files and definitions)
+/Dest [ 126 0 R /Fit ] /Next 839 0 R /Parent 837 0 R /Title (From the prompt to a script)
 >>
 endobj
 839 0 obj
 <<
-/Dest [ 146 0 R /Fit ] /Next 840 0 R /Parent 833 0 R /Prev 838 0 R /Title (Saving interactive definitions)
+/Dest [ 130 0 R /Fit ] /Next 840 0 R /Parent 837 0 R /Prev 838 0 R /Title (Multiple files and arguments)
 >>
 endobj
 840 0 obj
 <<
-/Dest [ 150 0 R /Fit ] /Next 841 0 R /Parent 833 0 R /Prev 839 0 R /Title (Saving a mixed library)
+/Dest [ 134 0 R /Fit ] /Next 841 0 R /Parent 837 0 R /Prev 839 0 R /Title (INCLUDE and REQUIRE)
 >>
 endobj
 841 0 obj
 <<
-/Dest [ 154 0 R /Fit ] /Next 842 0 R /Parent 833 0 R /Prev 840 0 R /Title (When a save needs another word)
+/Dest [ 138 0 R /Fit ] /Next 842 0 R /Parent 837 0 R /Prev 840 0 R /Title (Following a load from file to file)
 >>
 endobj
 842 0 obj
 <<
-/Dest [ 158 0 R /Fit ] /Next 843 0 R /Parent 833 0 R /Prev 841 0 R /Title (Practical examples)
+/Dest [ 142 0 R /Fit ] /Next 843 0 R /Parent 837 0 R /Prev 841 0 R /Title (Paths in startup files and definitions)
 >>
 endobj
 843 0 obj
 <<
-/Dest [ 162 0 R /Fit ] /Next 844 0 R /Parent 833 0 R /Prev 842 0 R /Title (Prompt fields and color)
+/Dest [ 146 0 R /Fit ] /Next 844 0 R /Parent 837 0 R /Prev 842 0 R /Title (Saving interactive definitions)
 >>
 endobj
 844 0 obj
 <<
-/Dest [ 166 0 R /Fit ] /Parent 833 0 R /Prev 843 0 R /Title (A notebook in three lines)
+/Dest [ 150 0 R /Fit ] /Next 845 0 R /Parent 837 0 R /Prev 843 0 R /Title (Saving a mixed library)
 >>
 endobj
 845 0 obj
 <<
-/Count 3 /Dest [ 173 0 R /Fit ] /First 846 0 R /Last 848 0 R /Next 849 0 R /Parent 820 0 R 
-  /Prev 833 0 R /Title (Extending the compiler)
+/Dest [ 154 0 R /Fit ] /Next 846 0 R /Parent 837 0 R /Prev 844 0 R /Title (When a save needs another word)
 >>
 endobj
 846 0 obj
 <<
-/Dest [ 177 0 R /Fit ] /Next 847 0 R /Parent 845 0 R /Title (What runs during compilation?)
+/Dest [ 158 0 R /Fit ] /Next 847 0 R /Parent 837 0 R /Prev 845 0 R /Title (Practical examples)
 >>
 endobj
 847 0 obj
 <<
-/Dest [ 181 0 R /Fit ] /Next 848 0 R /Parent 845 0 R /Prev 846 0 R /Title (Compiler extensions in Python)
+/Dest [ 162 0 R /Fit ] /Next 848 0 R /Parent 837 0 R /Prev 846 0 R /Title (Prompt fields and color)
 >>
 endobj
 848 0 obj
 <<
-/Dest [ 185 0 R /Fit ] /Parent 845 0 R /Prev 847 0 R /Title (What did the compiler remember?)
+/Dest [ 166 0 R /Fit ] /Parent 837 0 R /Prev 847 0 R /Title (A notebook in three lines)
 >>
 endobj
 849 0 obj
 <<
-/Count 12 /Dest [ 201 0 R /Fit ] /First 850 0 R /Last 861 0 R /Next 862 0 R /Parent 820 0 R 
-  /Prev 845 0 R /Title (PFSH)
+/Count 3 /Dest [ 173 0 R /Fit ] /First 850 0 R /Last 852 0 R /Next 853 0 R /Parent 824 0 R 
+  /Prev 837 0 R /Title (Extending the compiler)
 >>
 endobj
 850 0 obj
 <<
-/Dest [ 205 0 R /Fit ] /Next 851 0 R /Parent 849 0 R /Title (PyForth or PFSH?)
+/Dest [ 177 0 R /Fit ] /Next 851 0 R /Parent 849 0 R /Title (What runs during compilation?)
 >>
 endobj
 851 0 obj
 <<
-/Dest [ 209 0 R /Fit ] /Next 852 0 R /Parent 849 0 R /Prev 850 0 R /Title (PFSH startup order)
+/Dest [ 181 0 R /Fit ] /Next 852 0 R /Parent 849 0 R /Prev 850 0 R /Title (Compiler extensions in Python)
 >>
 endobj
 852 0 obj
 <<
-/Dest [ 213 0 R /Fit ] /Next 853 0 R /Parent 849 0 R /Prev 851 0 R /Title (Your first PFSH command)
+/Dest [ 185 0 R /Fit ] /Parent 849 0 R /Prev 851 0 R /Title (What did the compiler remember?)
 >>
 endobj
 853 0 obj
 <<
-/Dest [ 217 0 R /Fit ] /Next 854 0 R /Parent 849 0 R /Prev 852 0 R /Title (Interactive shell features)
+/Count 12 /Dest [ 201 0 R /Fit ] /First 854 0 R /Last 865 0 R /Next 866 0 R /Parent 824 0 R 
+  /Prev 849 0 R /Title (PFSH)
 >>
 endobj
 854 0 obj
 <<
-/Dest [ 221 0 R /Fit ] /Next 855 0 R /Parent 849 0 R /Prev 853 0 R /Title (Choosing how to run a command)
+/Dest [ 205 0 R /Fit ] /Next 855 0 R /Parent 853 0 R /Title (PyForth or PFSH?)
 >>
 endobj
 855 0 obj
 <<
-/Dest [ 225 0 R /Fit ] /Next 856 0 R /Parent 849 0 R /Prev 854 0 R /Title (PFSH command routing)
+/Dest [ 209 0 R /Fit ] /Next 856 0 R /Parent 853 0 R /Prev 854 0 R /Title (PFSH startup order)
 >>
 endobj
 856 0 obj
 <<
-/Dest [ 229 0 R /Fit ] /Next 857 0 R /Parent 849 0 R /Prev 855 0 R /Title (Native command lines)
+/Dest [ 213 0 R /Fit ] /Next 857 0 R /Parent 853 0 R /Prev 855 0 R /Title (Your first PFSH command)
 >>
 endobj
 857 0 obj
 <<
-/Dest [ 233 0 R /Fit ] /Next 858 0 R /Parent 849 0 R /Prev 856 0 R /Title (Shell expansion and aliases)
+/Dest [ 217 0 R /Fit ] /Next 858 0 R /Parent 853 0 R /Prev 856 0 R /Title (Interactive shell features)
 >>
 endobj
 858 0 obj
 <<
-/Dest [ 237 0 R /Fit ] /Next 859 0 R /Parent 849 0 R /Prev 857 0 R /Title (Forth inside PFSH commands)
+/Dest [ 221 0 R /Fit ] /Next 859 0 R /Parent 853 0 R /Prev 857 0 R /Title (Choosing how to run a command)
 >>
 endobj
 859 0 obj
 <<
-/Dest [ 241 0 R /Fit ] /Next 860 0 R /Parent 849 0 R /Prev 858 0 R /Title (Direct execution and native pipelines)
+/Dest [ 225 0 R /Fit ] /Next 860 0 R /Parent 853 0 R /Prev 858 0 R /Title (PFSH command routing)
 >>
 endobj
 860 0 obj
 <<
-/Dest [ 245 0 R /Fit ] /Next 861 0 R /Parent 849 0 R /Prev 859 0 R /Title (Background jobs and signals)
+/Dest [ 229 0 R /Fit ] /Next 861 0 R /Parent 853 0 R /Prev 859 0 R /Title (Native command lines)
 >>
 endobj
 861 0 obj
 <<
-/Dest [ 249 0 R /Fit ] /Parent 849 0 R /Prev 860 0 R /Title (A small directory report)
+/Dest [ 233 0 R /Fit ] /Next 862 0 R /Parent 853 0 R /Prev 860 0 R /Title (Shell expansion and aliases)
 >>
 endobj
 862 0 obj
 <<
-/Count 20 /Dest [ 274 0 R /Fit ] /First 863 0 R /Last 882 0 R /Next 883 0 R /Parent 820 0 R 
-  /Prev 849 0 R /Title (Word reference)
+/Dest [ 237 0 R /Fit ] /Next 863 0 R /Parent 853 0 R /Prev 861 0 R /Title (Forth inside PFSH commands)
 >>
 endobj
 863 0 obj
 <<
-/Dest [ 278 0 R /Fit ] /Next 864 0 R /Parent 862 0 R /Title (Stack and values)
+/Dest [ 241 0 R /Fit ] /Next 864 0 R /Parent 853 0 R /Prev 862 0 R /Title (Direct execution and native pipelines)
 >>
 endobj
 864 0 obj
 <<
-/Dest [ 290 0 R /Fit ] /Next 865 0 R /Parent 862 0 R /Prev 863 0 R /Title (Compiler extensions)
+/Dest [ 245 0 R /Fit ] /Next 865 0 R /Parent 853 0 R /Prev 863 0 R /Title (Background jobs and signals)
 >>
 endobj
 865 0 obj
 <<
-/Dest [ 294 0 R /Fit ] /Next 866 0 R /Parent 862 0 R /Prev 864 0 R /Title (Numbers and arithmetic)
+/Dest [ 249 0 R /Fit ] /Parent 853 0 R /Prev 864 0 R /Title (A small directory report)
 >>
 endobj
 866 0 obj
 <<
-/Dest [ 302 0 R /Fit ] /Next 867 0 R /Parent 862 0 R /Prev 865 0 R /Title (Comparisons and logic)
+/Count 20 /Dest [ 274 0 R /Fit ] /First 867 0 R /Last 886 0 R /Next 887 0 R /Parent 824 0 R 
+  /Prev 853 0 R /Title (Word reference)
 >>
 endobj
 867 0 obj
 <<
-/Dest [ 310 0 R /Fit ] /Next 868 0 R /Parent 862 0 R /Prev 866 0 R /Title (Math and number formats)
+/Dest [ 278 0 R /Fit ] /Next 868 0 R /Parent 866 0 R /Title (Stack and values)
 >>
 endobj
 868 0 obj
 <<
-/Dest [ 322 0 R /Fit ] /Next 869 0 R /Parent 862 0 R /Prev 867 0 R /Title (Definitions and storage)
+/Dest [ 290 0 R /Fit ] /Next 869 0 R /Parent 866 0 R /Prev 867 0 R /Title (Compiler extensions)
 >>
 endobj
 869 0 obj
 <<
-/Dest [ 334 0 R /Fit ] /Next 870 0 R /Parent 862 0 R /Prev 868 0 R /Title (Control flow)
+/Dest [ 294 0 R /Fit ] /Next 870 0 R /Parent 866 0 R /Prev 868 0 R /Title (Numbers and arithmetic)
 >>
 endobj
 870 0 obj
 <<
-/Dest [ 346 0 R /Fit ] /Next 871 0 R /Parent 862 0 R /Prev 869 0 R /Title (Execution and errors)
+/Dest [ 302 0 R /Fit ] /Next 871 0 R /Parent 866 0 R /Prev 869 0 R /Title (Comparisons and logic)
 >>
 endobj
 871 0 obj
 <<
-/Dest [ 354 0 R /Fit ] /Next 872 0 R /Parent 862 0 R /Prev 870 0 R /Title (Strings and text)
+/Dest [ 310 0 R /Fit ] /Next 872 0 R /Parent 866 0 R /Prev 870 0 R /Title (Math and number formats)
 >>
 endobj
 872 0 obj
 <<
-/Dest [ 366 0 R /Fit ] /Next 873 0 R /Parent 862 0 R /Prev 871 0 R /Title (Lists and dictionaries)
+/Dest [ 322 0 R /Fit ] /Next 873 0 R /Parent 866 0 R /Prev 871 0 R /Title (Definitions and storage)
 >>
 endobj
 873 0 obj
 <<
-/Dest [ 387 0 R /Fit ] /Next 874 0 R /Parent 862 0 R /Prev 872 0 R /Title (Input and output)
+/Dest [ 334 0 R /Fit ] /Next 874 0 R /Parent 866 0 R /Prev 872 0 R /Title (Control flow)
 >>
 endobj
 874 0 obj
 <<
-/Dest [ 400 0 R /Fit ] /Next 875 0 R /Parent 862 0 R /Prev 873 0 R /Title (Files and paths)
+/Dest [ 346 0 R /Fit ] /Next 875 0 R /Parent 866 0 R /Prev 873 0 R /Title (Execution and errors)
 >>
 endobj
 875 0 obj
 <<
-/Dest [ 413 0 R /Fit ] /Next 876 0 R /Parent 862 0 R /Prev 874 0 R /Title (Loading source with INCLUDE and REQUIRE)
+/Dest [ 354 0 R /Fit ] /Next 876 0 R /Parent 866 0 R /Prev 874 0 R /Title (Strings and text)
 >>
 endobj
 876 0 obj
 <<
-/Dest [ 417 0 R /Fit ] /Next 877 0 R /Parent 862 0 R /Prev 875 0 R /Title (Date, time and timing)
+/Dest [ 366 0 R /Fit ] /Next 877 0 R /Parent 866 0 R /Prev 875 0 R /Title (Lists and dictionaries)
 >>
 endobj
 877 0 obj
 <<
-/Dest [ 421 0 R /Fit ] /Next 878 0 R /Parent 862 0 R /Prev 876 0 R /Title (Arguments, environment and commands)
+/Dest [ 387 0 R /Fit ] /Next 878 0 R /Parent 866 0 R /Prev 876 0 R /Title (Input and output)
 >>
 endobj
 878 0 obj
 <<
-/Dest [ 433 0 R /Fit ] /Next 879 0 R /Parent 862 0 R /Prev 877 0 R /Title (Source syntax and discovery)
+/Dest [ 400 0 R /Fit ] /Next 879 0 R /Parent 866 0 R /Prev 877 0 R /Title (Files and paths)
 >>
 endobj
 879 0 obj
 <<
-/Dest [ 441 0 R /Fit ] /Next 880 0 R /Parent 862 0 R /Prev 878 0 R /Title (PFSH only / Files and directories)
+/Dest [ 413 0 R /Fit ] /Next 880 0 R /Parent 866 0 R /Prev 878 0 R /Title (Loading source with INCLUDE and REQUIRE)
 >>
 endobj
 880 0 obj
 <<
-/Dest [ 445 0 R /Fit ] /Next 881 0 R /Parent 862 0 R /Prev 879 0 R /Title (PFSH only / Session and commands)
+/Dest [ 417 0 R /Fit ] /Next 881 0 R /Parent 866 0 R /Prev 879 0 R /Title (Date, time and timing)
 >>
 endobj
 881 0 obj
 <<
-/Dest [ 449 0 R /Fit ] /Next 882 0 R /Parent 862 0 R /Prev 880 0 R /Title (PFSH only / Managing jobs)
+/Dest [ 421 0 R /Fit ] /Next 882 0 R /Parent 866 0 R /Prev 880 0 R /Title (Arguments, environment and commands)
 >>
 endobj
 882 0 obj
 <<
-/Dest [ 453 0 R /Fit ] /Parent 862 0 R /Prev 881 0 R /Title (PFSH only / Foreground and signals)
+/Dest [ 433 0 R /Fit ] /Next 883 0 R /Parent 866 0 R /Prev 881 0 R /Title (Source syntax and discovery)
 >>
 endobj
 883 0 obj
 <<
-/Dest [ 464 0 R /Fit ] /Next 884 0 R /Parent 820 0 R /Prev 862 0 R /Title (Alphabetical word index)
+/Dest [ 441 0 R /Fit ] /Next 884 0 R /Parent 866 0 R /Prev 882 0 R /Title (PFSH only / Files and directories)
 >>
 endobj
 884 0 obj
 <<
-/Count 1 /Dest [ 779 0 R /Fit ] /First 885 0 R /Last 885 0 R /Next 886 0 R /Parent 820 0 R 
-  /Prev 883 0 R /Title (MIT License)
+/Dest [ 445 0 R /Fit ] /Next 885 0 R /Parent 866 0 R /Prev 883 0 R /Title (PFSH only / Session and commands)
 >>
 endobj
 885 0 obj
 <<
-/Dest [ 783 0 R /Fit ] /Parent 884 0 R /Title (License text)
+/Dest [ 449 0 R /Fit ] /Next 886 0 R /Parent 866 0 R /Prev 884 0 R /Title (PFSH only / Managing jobs)
 >>
 endobj
 886 0 obj
 <<
-/Count 6 /Dest [ 793 0 R /Fit ] /First 887 0 R /Last 892 0 R /Parent 820 0 R /Prev 884 0 R 
-  /Title (Extensions)
+/Dest [ 453 0 R /Fit ] /Parent 866 0 R /Prev 885 0 R /Title (PFSH only / Foreground and signals)
 >>
 endobj
 887 0 obj
 <<
-/Dest [ 797 0 R /Fit ] /Next 888 0 R /Parent 886 0 R /Title (Extensions)
+/Dest [ 464 0 R /Fit ] /Next 888 0 R /Parent 824 0 R /Prev 866 0 R /Title (Alphabetical word index)
 >>
 endobj
 888 0 obj
 <<
-/Dest [ 801 0 R /Fit ] /Next 889 0 R /Parent 886 0 R /Prev 887 0 R /Title (Named Python words)
+/Count 1 /Dest [ 779 0 R /Fit ] /First 889 0 R /Last 889 0 R /Next 890 0 R /Parent 824 0 R 
+  /Prev 887 0 R /Title (MIT License)
 >>
 endobj
 889 0 obj
 <<
-/Dest [ 805 0 R /Fit ] /Next 890 0 R /Parent 886 0 R /Prev 888 0 R /Title (Registering words)
+/Dest [ 783 0 R /Fit ] /Parent 888 0 R /Title (License text)
 >>
 endobj
 890 0 obj
 <<
-/Dest [ 809 0 R /Fit ] /Next 891 0 R /Parent 886 0 R /Prev 889 0 R /Title (Execution and terminal access)
+/Count 2 /Dest [ 789 0 R /Fit ] /First 891 0 R /Last 892 0 R /Parent 824 0 R /Prev 888 0 R 
+  /Title (Extensions)
 >>
 endobj
 891 0 obj
 <<
-/Dest [ 813 0 R /Fit ] /Next 892 0 R /Parent 886 0 R /Prev 890 0 R /Title (Terminal host requirements)
+/Dest [ 793 0 R /Fit ] /Next 892 0 R /Parent 890 0 R /Title (Extending PyForth)
 >>
 endobj
 892 0 obj
 <<
-/Dest [ 817 0 R /Fit ] /Parent 886 0 R /Prev 891 0 R /Title (Private PyForth dependencies used by PFSH)
+/Dest [ 809 0 R /Fit ] /Parent 890 0 R /Prev 891 0 R /Title (Documentation workflow)
 >>
 endobj
 893 0 obj
 <<
-/Count 99 /Kids [ 10 0 R 14 0 R 60 0 R 74 0 R 79 0 R 83 0 R 87 0 R 91 0 R 95 0 R 99 0 R 
+/Count 101 /Kids [ 10 0 R 14 0 R 60 0 R 74 0 R 79 0 R 83 0 R 87 0 R 91 0 R 95 0 R 99 0 R 
   103 0 R 107 0 R 122 0 R 126 0 R 130 0 R 134 0 R 138 0 R 142 0 R 146 0 R 150 0 R 
   154 0 R 158 0 R 162 0 R 166 0 R 173 0 R 177 0 R 181 0 R 185 0 R 201 0 R 205 0 R 
   209 0 R 213 0 R 217 0 R 221 0 R 225 0 R 229 0 R 233 0 R 237 0 R 241 0 R 245 0 R 
@@ -5012,7 +5022,8 @@ endobj
   350 0 R 354 0 R 358 0 R 362 0 R 366 0 R 370 0 R 374 0 R 378 0 R 382 0 R 387 0 R 
   392 0 R 396 0 R 400 0 R 404 0 R 408 0 R 413 0 R 417 0 R 421 0 R 425 0 R 429 0 R 
   433 0 R 437 0 R 441 0 R 445 0 R 449 0 R 453 0 R 464 0 R 579 0 R 694 0 R 770 0 R 
-  779 0 R 783 0 R 793 0 R 797 0 R 801 0 R 805 0 R 809 0 R 813 0 R 817 0 R ] /Type /Pages
+  779 0 R 783 0 R 789 0 R 793 0 R 797 0 R 801 0 R 805 0 R 809 0 R 813 0 R 817 0 R 
+  821 0 R ] /Type /Pages
 >>
 endobj
 894 0 obj
@@ -5661,55 +5672,69 @@ Gatn%?#Q3)&;KZP.n7'a.Ra'=Tm+F]a/aj/>1UrTPT($HS&tpCE-(U=cg3t2VbMM;*TY/\Ia("Hc4$c\
 endobj
 986 0 obj
 <<
-/Filter [ /ASCII85Decode /FlateDecode ] /Length 802
+/Filter [ /ASCII85Decode /FlateDecode ] /Length 631
 >>
 stream
-Gau0B95iNL&AI`dk1Jh#g%XO\.O::Z((jno,k`R)(#,^)Ra>F!fk&F'10"lb7PFo@HgT$0$n,F5^?66HV[P2U$lFcd!LP,FZEJ549aGm)0aiZpb?6;7[#^ChT2JF8`qu/[d!BrHQk6C1OU?nEeDVWQ$78HV5GI2?1nsSpNSh#e6ZOm/5utgWg"l;t4M(X("Q730q%9nSOBk73S.!:V&>?J]!f2e/>6\R>K+gY6E#8]2W^oJD%P$2PCC;>\9JHaf&V3E)X1-s;?.m``Y!-@*66F.>/1SObF*`b(4<d7f7Kj.GJJHQioZ^$sG5s?&J?.tl(I_Ik_P/Y*?ZpirQ+n+u$J=IL_JuG-HAb(G%KH?P6Bm('>W<uo(DS>3MeBPjOK_Cuf*qmV6^>&@K%GR6a[IJh:33k42JrI.V-Ygu_FK`0s57*gkC-JT%:!?#;Hp+Xp&"OJ5^70[M+JuV06Q72c31337e,Z=`d[1HRcSMT**d:n9'ch`g7UL3VfZ`SLXFQ_d#mkW;pt)XFm?a9_.-]U#VQ\(1O44Y`]&[&kJ#3X@]s_>SNLd,Ji%6&1sf@DEB(e5Zm#kQ[]"QSZW7$Y;8+r*EG!)jO&JOf%bopqE2ZMiXE^2Ta0P#Z)g81[iA].DICrpd#JXB3m$G'.aZa'dh)B4oBY5h\`A9(9giqrTSg^-ihE+YgGH=R40&6<eb6GFO:"SFYs)V>O^A;Vh4+m'Sce5(Q$S.G2:n;E-V8"?oq.nB)(s]b1^N_jnlFca0/3BBsq\@>P[l7sF+jiAqHk,pEaoSQ)"&/[oo*dVo~>endstream
+Gatn#95i9U&;BlX'k[hYgtqd8$R>l^M(3c!AVlrjW,:TT9&\AXSiDQO\Yp7*,Nm4\rm$pQB<36?;LDhP^q1T<Es8D&YFqu$a?O1#B0mrG<.rWj92V.2p*$L$/XIG>m8ka0/[;n0K_IN0#8*M#oLcJ[RF(D83c1-Uf)qM6WkjG?#W<j0nE0F^rah4A"KhbWK!90Us$2%PDR;;s-OAa[oEN1<dRbV#?6L3F-T"/?O,cY>*)W\O\kWgS2U)q&'1"B^p=,B#B&1t+Z+gjWUH1de>LN6F.esaIF::[t-4Lmg?Bs^m?1VjFg]3iH0WVpQ7Bs!;E*jD`DDtj"XoI1#A72J\:"%0_oT=_\8,^D$-Chu6%ZU[jM@)!*iXoNRd3"RLF!JR\8/L=-n352J]0t*E1iIliS$r4><c>G4U1BIGE`KPZ]e%2.AZsW+gsB)>0E!XhGn@VFg/8OcqGU[a:D^l/H$&tuWMs79ZY"JHG)aFW,"8#p\g')#1T+0HH5Jfk^a,e4ce3R"eO0AM$r:`B(iQ"`.so-S(Cr)Ri_P%KrZ2"fP"70SPY(Rk1XS:KObZ9oMPoGulEtURkD*Z[Xm"D_:9eTgT<$"EGM/]$=t.1sBH-V@FMI+!7eRX^#$^E~>endstream
 endobj
 987 0 obj
 <<
-/Filter [ /ASCII85Decode /FlateDecode ] /Length 406
+/Filter [ /ASCII85Decode /FlateDecode ] /Length 1645
 >>
 stream
-Gatn!bt\<p'SZ;Q'PFBr8oK2kg8tR@`.3CkFD7Br7S5FD`4,J=7KNmXR#j4il#c?;c93aFnt>oN/:b?_G*bH$@0SL(+?ZA3$6d)+EY+,+G>`e;DaiZcar$B@^N$1sB!$ZcH15]`.1g'Vk0b9.^JcAX92m5+06$OTdN+@b"4.7:W._]MpcrN[e2?J_6^YlIje]6f,!Kd5iD+0MbSm&8cl%f>_nl*RI]Bf1X3;?\g_k(q)Xq>ZdqZTjX$a,??;V$fSC3_ZHV'g@*VBbJ/\X5/7Mpg_CmA?k0eS.9ou>Ae;b?<1h@@A=h0;eg1rDaBaIhn+?GGYGHXHAY`+tfN'PF\2BbLFXlX`6T-[9L8i?T=`5>C2#8m!V<Npi<kcYIrN=Qa2/Ge:'5;uP[?7I^ac:qTg~>endstream
+Gatm;gMYb8&:O:SbbH3")dXhj5p)UdDM9ul@&l4O5d2G6i[,q;h'M1HmsB5EEpV:I?'LX`d,K*.bflJ2_iOqI6MEFBM-dCLj^gtk7&qnn#tnt)$S>C,/=7enQk>8G43rM':3q-4i2KkBckPZ,N3o8FM\A44&+2J_&VZpb(#r/0$f?_lgNZ>s.IPf0qX2\Ql^QF#6naB@2IjiHXZk+sL%cXDnLQ#Q$n,$O)l4(8bajfFAP`1/"6X1aa(fU:]=bkhI:W8Tcj%*Z@LYi\<t%m2_=4?t1kfaho^6[tFB:Z5T>gCMS.a#N-r(Am4:(*UqW>g3QDSbZ/Ab9t;,-<!>uYom_I=T2._q3MOCm0/WfStDC<i\P@_tJbT,rg3kE!;-"S&@^)mL,]1qEAlg&8@oi95,rdg7caQsM\)pb\/e1q6'RK5+5kc9/K3osB44A8-@.Fe1^^>lX#nLXAUK75:p\.pe,8`9KtFd%/V(,JXdB!(S/3?l_7R4\3P^V9Vg12)fd&]"&OE,'[El,o]-b9:S'!RgreD.[>LZY10K/Q*daJ(5LfEF..D"W)C9Q^Qk'lUOl,pT@=6`>S]rJ$_]$4%ETs#H:r$'<8Q4T,k%ODc;dd`aE/DP$d!U]f+To&_W'V</Y10-[.`u0Q%rCk8i@:I;]sf@q)MHLfqAGuB+2#F(+=iS_O<E2LL:PJ$U_$37d.N&(EA+JJs5#kUEh!WnCFOunkuu4$7\GMEGb$Uh28jT[)/0,`,R'uEF@hDMe<OV<p:N4UZSj:[-*]*f^kOZVJL2`4>g1oN7-XpjVc6O1A?brplT]W,bi_J8&>3\T?ZfKD^L;"HYQQm5$adTNYeJ$RSE6V[Cn$@V`#+Kd^VL&'ABP67eAV34oVHEN+Oh>SB7.]LW*njlVVqt$kiLW:#u.>pE26[#dHXf>`Y<$FdU]4e+-`t3f9>,eQgWVFE:],8g;$;.*Q2!3=_F?7LTk=!Ndh@$`j!p&g1?aFg-,^?=Sq<T)ha-72G[HGkncue(tG=ea!Me5b!V*S-'4(1V+3:"E"#_\,(!4Mur4AW8c%qY!LFAO`$LAW0B#Wf@\bc*$F.i`kjlHj<8Z)hY)Ef!;Q-H[6*NF)&M0]Eqm:B"$j'aE\BssXYbP<gHipj&qtY?>33WRi?J"=f1q]QkAm);FhPK`D/oRPp!"F?;ufVb)O.jt^sdLnG)`W/`,&S&9a%:V@f.)VT@up"ZE"Jq1+\IG0,S<Ob8!M"RY!dQX3DEWZHuWEdA)E,ZRskRW^GfUX$MptnA(?U=5s>j]oimn_CdWH!qs(e\6B:Wr@C?pou/YWl[rtN@hj]]+6Id9[fDJ:gKp!%b$#e[GHt^'3/AO4CFfh--6PBnDZTV,_]<qpM[s2DfuWrcZH)mDa/B!5@4d."]?onjXuUZNLb7MAmbl6skHa(d=ins)*Y+K,=:NNmhTG%`j(&9LPQiGkN=0]-%Rn&CL#_+1]-UnA3Qf$Y-/G415fp(Qj1sd1`e8FehnEC/=^J0Fj7[ATpn;74E240@YE%@?@3KsD5\+ZNkdKAV98&Z@bU\Cl-LunjCAV[LE3UKi%:1_RGY"C:CTO2oY&D^uJ+`LMdhZ&[i0rhhIN)/T]i=irgZ-&_H:>`5\e.#c6YK]>0AjG+jDSHUCJ4~>endstream
 endobj
 988 0 obj
 <<
-/Filter [ /ASCII85Decode /FlateDecode ] /Length 1595
+/Filter [ /ASCII85Decode /FlateDecode ] /Length 2121
 >>
 stream
-Gatm;gMYb*&:Ml+b[XO1XKK"E`BL)%VebWG.2)(Y0Mp+/D6]?oQ'@g8n+Vp.;g4?>>sNB@-l+[]B'.=*;+L^OU&1>27'B\aniER#U=GRHKI+#%SJJ7^(<hsrb_S^_SS(5N-bVTWnC0!\BSuCQ7U"14`>P8e#Bu`@Lr.NlMXdXSL$upqD*4ZJ'_cB(J+q:^h>QV?U6e7[S$D%+<Zc#J_L%?]GSUrc"r&NcNRAIfF6=cUg%.DE_"h+1]is2T/FRHu^,#[mBS5+hZ%f%?)ht8Y2giea;:)pB=/purPqL:[K.NTaiKRH17<+25k!:sseG!n-=IRY_dKicC6oCesG>Zc*)2ip%-iltQ6(2@\YX6J`W]?P4$ORETKH@:]mRihm\%O<qnYVt+Yn^G!\bI92rP$&)k\t@e#r46&?8dN44HeASGXD=dC-'aa?PVn]C&]g/de(ZH4?^+8be[V=RKo-iY50M:k:Caf_l%*.bs=`r&CR#\(8.&QGtF9;"K<tml?$r*I(cLYrfOciX+"-u^1LRhIdbTslA_H/n`'LJ<e?;=%_T7.Y,H=l:^UM79f[,_2L3hWekr.3^.+]>-WP5eRd*/8irE=T^=0`dOQd>m2rd44HuHHKT;XlZ$C/&V=J#]CL+Y-Y'$UpbZ+aUr?*up@I#ldiiB%0Ppg+eP[4jr9`Mh_C/90TYpPOuj=t"W2<(D3_>Vu[",-SMbFl.(*hD&3m92jh0P5KH1j2.9t%c17N)R<[jfbiH78f$d6PV]1QE"P41q\U)_ntY:ac"#fRM=;bU(.goj]5fb"@J45\1I2^>;leXFq>+Q@]GSmn0RIijp82)egH_-!j8,9ABX>DicW`1!4oVHEN+Oj:;AiDR>'rfM*gOdfe0jN=R`P/[mQkC?&Rp;V\K3Q'lS,AHVWG?rF;-O7Wk#-6kiTD7Pb`co;&GWpEuZk]NS#@5"LP0G/Zd[\97U\%eA:.hH]9K/I/uGJ(Kp)tj5jK'4,fA[fBW_g5b!V*S-'4(1V+<="E"#_\,(!4Mur4QW']CR#!p^-2AVZGV2UPK`m,@[!;X&](@D2J&#j&\e,-r`i6.I2m[/oE>^Sj(n9LQ/J6q^+?BEN;B`K/S_ibra$MA5Cb([+<7IEIESM9*Lj`jm$+0PTJ>lJkis2GQa!)pQ8jW5`;oUVga@r!VM>F&S/6)fn^Itko)[Z\2fWl)=TMl4[H(hV=A'h6lFJj:`bbnd1^crNcdUP4$$/_S=I6fVXV6'E_d^m:9firVoeOq0ps/i-T2p9s4q>7)5G-:Edb`A*tMK54@p'nqhnk)Yt?!0;N^?BF3i=r^$Bi3<k6`/X7D(56*/O<(sBJG]6&N]X,W#;DBYA:.>/A,a_\>_'^q#`!Ssg%ATkXP+4i^(oJ?Q#Fu[`Ab)cS_#tD/<R.TRYSSAd3$BM#\YUq9"l5\i342YH6Wd;_5hcQ_RafQHgOG:5qdbO[pR.+bI*<9l!E6%/D_q]<f:sE2k'Q9AJ9$Y'DAVigK@r.HI+ofCWGY4hdB*1Qjh1hL!:t8L8eqbBO#Mol["1"$kOIXV]Hd-W4M;!FRH'`^&cph9,(Y&gsL$b9"pWaT-fH@rWW)'4\l~>endstream
+GauHL?#SIe&:F5UfJbmC_h_Y4Pp-`Q@OD31`3<7K79p0Hnmo!PH-G)A[ef;OHUk).iY3u]'Jca#;R^_RZa4ucBnAk=roZ/dpBu:n*`<j&@SL8D,dd>tc5&pdA=eH_7R;^BGrCNBUi283Hu##n1r]Db7U"7:nI`Kp#HkYG+pp]H<fF6Y[IAIoLQ/2gS)S`g-PsOh^V=$d+aQ`p"g]=s7#O9Cn^p?m_fuqqORsr!]T(?l+EJ?/&nDNn#U_7Efe88iG?8_?^UnMp?G:ouGl-p,ZWA6&H>'(%PUPKE;>,\te#X($De2k3bmdtFcBYi-_tC?\*edN"Z7Ll3ChZ'>kFgc(ohggJF9bRG;A)i$l--i>kisRPrJ$Gq+IPsP/DHp,.:Z3G@/:umI*&YZJ[fR3m`IkZBF;>8CT1m/bQ#BN5KB6%!QSM-!>GF[Djs)MO0i^afctsF)PkWH_j.u1q`d\*:%t^6dsiaJR'Ik%=+$Z;:gMPg(Wop^RbHTOjg2$m4O[pmql2odPOU%oKl`#p>LRX(o(qGDd:bcmR9TVbklU0hl_'@*ZB<`da+`eZPrq7,9%9n.4QD?:B+R8$a6nq%)%&UJJs4JmHT4<bE^2\"5,!_&4JA^IlUUSW=4sm]G-otc]i2tH7F%c[7om46.2raLmmZ&aL!dc]dQX/:>0:;WH*3deLJAPp6R_N<%o;('O3$`Gq'=XY;R[[PGe=POAiP&,Q]dbaQHZc%oQW41lMci\`o3"RNjQIHWb]jtq`)>8k[>cc)k*PL]I'2n+&_8k<pbH'H)p'6(`g%FhHl@j2?<5I'9BYH2B155pG23=>k1Y(Onb-.pCgto7!JI]0'W1Qb_Cm]>_>G"N%i4E31QIN%XRTVNtq(qahq5J)cP):$Of[OUDacU/b*AjXYeNU')JK+\M4?]PEAfn;(U=1L"s*<rT"QJ:Qt;(KrT0iL#*!n6L5*NKs`,^^t`r883!,KD5DESGi5nI3FHe>ek-"7gg=rq2Q@A>\F:]7/[^jIA$c>80?EJuea.$+)kk(mj764p.f,Qm"nu]`<[*mC(YT-^V)>(:RW61:UN\;l."i<9]bFN(..C_L[0C^j99#n?&nP41#,$,>>C]aLXkf4h"Y@,dir?O!NVgS%C&."%=k9u38t`g\@9BG@,54^Q<S]ukRW;8*/!8]noW$B1?@TrYicJFi1[ikR]XLP7DIqk.0isA!QoNKTK!q>^dfCNf%qLO^qID+V:?$.oF+OS+pT2Y[+f9]J(rA'hSj7s8Ptf)gq*VI1aYE7kB&u&(9BM0jfa;S`8p7[`n\r4*B_e>P?+,(!$rAg@ZD^bnOd-++Q10sSSHSudM"oZFq%FHNg`I-]`1;Cn-'5(Z<MmiYC!<OQN\[5n-Zm?cjL<-hY0/CR^,5>d>JkK-7daqe(2/m:ogZ>=A3cJ%4IMH>Nu6ImU8cItQ$es-k@C>IKg"*a2]1M=C)p$667U%Y%d6(MnBs?L*P`[3>!E0W+h=Z_FU`-:C`nkGBfkWg_-a>@b[`k1G=1-b)Sj<GY'WUBGHY)EZRBdJqNn-8%L]J%g-O]h^0IjQNr%oS"NLsb_)2L4Z]T)MA&TKCduGuoa?/###c6/`I<($hhD,T9H`P\_>8K5GK@8,Ch,.mN2q*m\Rg^%JVE`QtKd88Imc1?6?m#Z5Jo+lOpc$!6UIFS')p3>'FC@*&'Y#p3WZWYC+[PD]A&Xj@X/]Vq4#>5Epo5eC7+ShfggU_*^*47m?S5PX%uTlYUEZ7e$A<G`jK@,k"s^lO<M4HP<hMJD\T%"]Y)(*BDOA`Gls<7Fj9nsbPtRLWlmkuoAT$<QJVUX2ZE#/!VH`-sp(EJe&W[eM(LI+l:>'G/6k1HHr`m;q'ItRQZi,?+j9`;fHYZKQl2Tssa6R@MaJ(-%aGhtAJ%6K[DN'<E_&<]+`b(5VRP\1Q2oqH@j9FQ\L0b=M8d!@;T&-pu+&'Bi@"6PH[1kfu+13W>,act%Q=Rmb.pUNY5&```A>RPE!KIM*mL-sTD-N9CW#ZdF+`lgdG8gikBc_qLa/Za6]D05&_([.eK6]?[JYN:9q82XUmfh=i)8AU+?jaO7gBO)rAgD)k*>c[eF4[=uD#%U]EIRRm8GiKL3r064?WuO~>endstream
 endobj
 989 0 obj
 <<
-/Filter [ /ASCII85Decode /FlateDecode ] /Length 1316
+/Filter [ /ASCII85Decode /FlateDecode ] /Length 2182
 >>
 stream
-GauHK?#SIU'Rf_Z\8QPBK[mQ.%XH.,Uasg"7H.bqk/!]:g?'TA.Rh>H^Y^=d]5HdG)o)pj/Ba4%3B[%g2^&<KK_D`g!.LHSMq\f[#\GRm'9^/t/_nQ>,Ueg0b^i1W=6)YPJ6J!:^,8UtaRK!N#K:(n5/Of!^q1@4JhXQ60tuqWnFpmpNAHr6Ge\gOLYm%-hp$TSGQAA<.7qfmp(tru*IAdGdhkV2W(?G68rlLMb7Tj61e/BbNgnp<2t-1l]RP/*"o,'n%Cf8EJ><#[i%0)fGAPMcbnLt0fLf.da7spb6t$9Fc_EJ=72/$ii1f[HO%>_V(0s>(,_?6KWVo`4rJ8C0M&68V9S51J&#qt;NMqG>-T0jUf$E0S<-i'QI,4CO!>Q@)Yn^22PjCWEqea&T:Zr`Y5plm#2kjbWSm^%*T_OcdRL/p]Yb&?&Rn8pC#LjspGKCRe:=9156tp$lAT;/k=%YBtmT)6;]P6mE2RqV"U=^$&JMO>02*X!<j[@BAo.t;O"4o(tN?S:26RoP(K$>\'9(pGsNA$s%c*F&sc-<]cO?S8;HQcT<`>lVQUd]6a6Rl65V"&g6!\Q,L&hlP&?i!st[bei@#C7o@hO(4[B4e.<RL;L.SnQTI$f5R&I#'+P0ifl@kOhLCeC.%_8-R<5rTT*B7sEGH=2D&9I-<;Birctj\g2V\R)qRE\WXYsB60UB0@>`AI5DD^@]a1uG(1KVr^>2p9):_0LYd>O)FUL/F2R;:-pd6LI#3mOQg&E?8J1@o\5j8i`#_AU`+DfHlnr"7Q$fLj:GUNtB\+uo>s>_j\@TOkn<h45OLRYI35l#TcH\49HZ(WXKnnp_QjY:\e@B`3+*MrT"jg.g4DFZ-3Y2q&>5+$0QjJ0,(t=^LM\WEM[OoJsj:$rB!Hl!^e9n6og(D(4LP!1iR[+n/DP\(9X\QIE8^FClj.>,3]`pQ,/K(QuLYFCZSJ8I).kc"lP)i9c*:;+OCZoq.MHp>?L+;iCk]3eYf'o_S/GP05D,!Z8ecHfE!S8@5XmdhnYQ[4)R&1VKPe\fLfik+7g15&UG'+]+D=B'AA]6_F[6q26g1isT2r*1SQWqGudr0'_Ts.4*\`mP=Rtao_<R)s]f#<`5LJ040dpi;*-tus?C&($PVqqp\mZ,PM$bn/If;f(%dL.WKR'>+C9%!=O3%@1&DILOjm,_[U6aLGhT01Q5BD=<!9RnSECQk<<,pmLhf[Cd\S:O5EjJ"EZk"!eHVIS:0AMVTCcAcH`-X3U^rVoT@ou1fq;!_-,D6sMf3`IDYe6&d&,0_UiEpP*m.lg?c)#Xm]UWc1~>endstream
+Gau0Dmr.5E')eE:@Lag59p)HA/H>Qc.!jXDRmWYJM$mR>!!4b"()r+[O]!1nYJ3"AmCM\nBMfeU862%pH(9.uk0YVPn<<_+AP;[!219J.;OZ!Z951!Y[/QAof,)P>Q)El0Opq@kbK4ipG'BYMefrFSNp$![=\7Ao0(:cJE7_:Y;4@?hVKau"L!S3bFulP?*;<Z`p[H)FrT!_Vd2,2RZ:OOZ>5q.ZcU.8<3aGE.aWlZ\0!j56OHkk]8X:HZO\U:_li4&in"+Fcn"+oop\/mtgUlpX^]$[#O)6^Ca`7lT/Uo.lHl9i7ohnj`n*&_L@r,MEYJ6U1Z?/j`Eg]X7f[=MtY)n7UD_@4+N:t=A<m!45Bt!O2C$=e*R>)0G*_F)5ba-EcWg&eXC6d"-M?ts3linS]gYWF>OsG-<O)cbQe><'N\c1W6P@MD5Qd1_M\Fco+jP*5Kc6apWmu9fiH?[*on#-*p.6!`e<aEtrfCR0o]aQcj0Ze_8c]G;mR9qj8.ITA()9qc`?a_g?iS^LVeN5O59q@PRp#aG4AVX_Vg0!qjECY.r:,j^tg[]c,Xg'MSZ`O1$1\_]\/?jRTD6($WW&Cd`LAqb+b4aF)rS&3WXg2;g;qN%sl:pMr^'_^4cuk>bVY_8`aY]"1ZPm'$f;<RP8$3ZA*#I6OP\)/L#+Z;EQ^4C%L<&V8D\IF82J"*Q=3YP1#ZBn*O7iEMRuE71h1bBHi/G%Kh+10\baqRdMt@lGk]Gd9G1O$+?hCYk)C51Th=Dr(9g;bIo.aqSetEMXU@9Gn_9#;Y<id!8W*VJd[#pq$*q-jj=OX<aL=!Q@U1ll4;8,kF=9[aQK3LM4;9>pWRN<`[@$rqLo)P$Q22'P:dZ^1O.^T4e9.rn=$/N?_BA@4u)AEY9A#NrjoM58-*RcfbiUI[n#K=lQ/'mk(+oA#)62ejR8A.Bb3Kp+HJ*IL5C#3d0bZ;i_EoTL1UPM"\0f?,4n>O-h\))00c.EIW.LeXu7ZnOs!%-W=7=V`V"raZ^pI<etO[`=eSUb%H.o''A)Go@L\hN6(T%g?aoqB/1M!BD*N!gq4\f2bV'.7[S+f"ZPH=_1lE'iIBffPt*h[H;`p?HeUhNZ?ad0>,T3e/,/:O*M#!Eg1bA#k2Sk'SnU\/cZi6ip<k\d*NbV/n[:alsW[cSX:sXd#*Sb4@^pqi\,>A3':R9qj1oG$kIdVa&[g*uc(j)SA=d%$\%HI%89)/"MW`pG^J<[n8/PUGW6<W0cG*@@YsNHAqKWlGP=Q&gXo1J=i'TJ'9Q1kK.cp^-(htVGY=A>4kKElDLBc$`V+BOhTYRm3&Z0#d^b&559f1Ic]*V[&W,-o>S5\NiM2,ieOb3)ppX5S;k99E"U3Fr^)sHC@L&m;@\]^i'I>a`54^kHPdfC5ldih$*aArUFX^U8q;P5n:u;Im>S?u?:d(6X?6p)Y>r^B&b\JL0eYo7AN^#q5en0$/<=5&47]/N2GGK7YZU6F`l49u_<-0^D]:.mCUdYiR]9n%:*i-lql_[C=KZj/$/C$7lBPj"%p5+XWITU3gJ=CXZoQLNc-qGF1Qa9[,D!X9!P@Tj[mYA_Mi5LWX11LZR,CUg'Z%3=/rf/Td,U5+ED)SA6E/?%3")Ei%@]hP5J-EEH"B.u:8:'gV9<JL4Pe]DosHZpY%B=?/N:aj\W4S:#P_9AVP,WPnpYM)FEWq0HUdODZU)b'gLEWen3s1jE!,iPjcZ,O(Kn??aK2I^JFZ<crY/1dE2rFT=mh@m'R;@!j,=;)Xt!o@H@E=d4n<t\0"ac['$(Oe:X;NO0(,uSb#`71$B_U0VlOE?pR&th=aY@BJr^X!N'>3U[c6gD>4)M4.<91D.aWf4!b!(GkTa@h\7cjV2_M[ect3QA;kI\>7^Spd^@]_6kM#^;H16co=<.B300XR1o&XTLKO2V,^kF96'@i*s+q8YZC8=>kELQL(RM?DX2e(-F4YF*UBVrfqJQk?1CHSUt]YoI#O&079U3HjBfOCB)`$bR%3Eq]?_XG@XRD0`I0]o.M=9Tuc3+R>fb)R@`ood)\VoX@:\f"J"^@NfMbcO>t\.'F'ipV;UWOu<2k3:%7!OYq((uJ@IU<=&gPtu8*+1c^006s5cbp\U2'2eZC#WroO*PZhZk[(oQBhGm+qd<gF(^8C'QK:bP0YX9\ND[uF65TY(?R[58~>endstream
 endobj
 990 0 obj
 <<
-/Filter [ /ASCII85Decode /FlateDecode ] /Length 1317
+/Filter [ /ASCII85Decode /FlateDecode ] /Length 1389
 >>
 stream
-Gatm9D3*[7&H9tYR#ekWD(`#RoOD,!m\K19C8"NU+g"EnJ@gi4g(#\.lT;NW#L_I#<?i&!ON]h9?=jh+l';%i\cqk?$1I<r85`Q-+N^AuQChU"S4%@^-V4VA9(/d=ZO6>J,3c(0T#6f\cV)UjRs,NlRU5WiYE_G;pf\Ou)J[[gaj;r8_JDjE[rCs6fDWV9nftqsJ2E]`q(4/tL?6%o4\N(`##RRW.-NE</t,bR7i[e4pIJcNA,bY3rakWaiQL5\pfg6-lDD*BS<i%]4=u?*Y?:Ob.g\m-?r=C<1'+JZd?r*`AQGYL'V_m,Z[rZd`CWK$4FNSb70*X&PcEjpZr#!E(BKFcP_J.\)Gr\VMm>Gi9V?J-X(_>V5'k:kHb<G6mQ@s#HJY<Mq1K^:-u8_k9`MV0HtkWal("+X8q3!5^5c1$LsLm,<RRVK=(6TMp)b3U.*bhnfk!<RNp<I:H0bt&e\=@Q7>3CaS9&nr5mgQ]VCVNWbR(D+""-t?D:E:6B,7,!AbCsah5kLDL5f4cn4"O>GAjD,4jg86,C&K"=S79oJ<Jq:9J_aV@bW?VoFW!Rfc?%VgM;'>6E/8":T0]`&cbGk+9>i["hVBu4"dmbk+U=aHmoKrEl01^4)Cj,f38bYUTo\?4;+Ldf&o$.oJ^k?)_STB=c:\+pkgO0_V]V*-4+[9#6\$$[eNI:GUP2X\Ck8,%=uo])]QVVck;t&'WuZDYgOD8EGan=O)Pk>]uCM$"9R95;;nHWPFaE;#:EJSm0TTiWPHkceD)*r)^Uk5f>sa&VaUGkn=0_L,!@m?FFkN#)OOPgdE'*HhhDNU\^dbjm%%b^\ENLF#*$Qd)-fUBZ98Mi%bH^s[8oUR6@3dJQ,o^TC.\*%V"u.Q%;V)\6n"D9)ET;WL%19C"8>J#Tu7_Janl0M#GkcU'bh[sB3_[KpdSKodE(T"ae8&'m7As'L#C9T=WA'Rl"b.@Gntd%,DW%`C*^4Of<q9X6nkP2\@oPm;;pV:a9.bj,a6\"Z$du()mV=]^:+diO6QukZTH%`I+g>.=#[mLXh;7<1m9M%_fR[e_HD["e(_TZ7bU]QkHP;k\)R`UVJ10<XkM@2knZZpR/C^?&8.MW'VauDFZV4kBh1dsOTe%Ses0m2R*e;QTQGp(]]f>7F?aNB[(.0,j2/u,6;69Z_AV[oVJ*4-6gh0Gns-)#$G(GiH^[0J%Y,JQ0K4Y6j0T6^\B(reNBk9e3=0bN8WgdtIiT:0XjqoIN`I-*/CrPBIHYp20'`1hO!j24KpRI+3'5MMF3G4,l6%ab"^9+b-=H!&`Bi8e?nhBm,HY:U~>endstream
+Gau0Bmr.2T&H0m]0ctI6c=\(8bh"3&MGtl6TkZ)HU5M1MhQ;9@]dBG&IGaH2Ng"K2<H870@*d-2H1Tm[LdJ`upR.@9^T?YJI7-q+X"?b3OO38OR]f1H3(otoUEIR'QA+?:l.r;TWG.OB"S#&QRV@+3_J-Z%fB%l=MHm;=Nr!"j*qa*b':M[8^SIp.^[<21X'^]I&]MRC83YDc$a$R[ol2g[N[[MF'IeLNks^`&Wt>Qhq_b+peX6BIRQinf*ZptZRG5c;e`,Q^q;$7khJ9L%&gt+]SGf,),jWXd)6O<LmHEeZ?Yd!_bb'l-EAX@3bMmN!Q=aP^!sQloUEE:q'q?IH&lVBde9t3d4:9*B@E]reVI>p)B2fIS(=Xn&]Sd)O*4m8JC\r0#$RS^c[,`fSY&aLP>lVHCGUb[pl3'fQW>ARNDZch1__^<,]#*)nH^X]M[/X*GBmS&cRpP5ul&[R<bX3m92uO,[ZQOC)UU0PE3J_C49O-;Z&RY@q.^-J,]R6C,4m-1Oi!(F_n@"&bS%<=8"NsOXfdI86n%-q*G_88!\2CXY\i%=.!6<puldo;Vl[lUOio9("&ga/i*pR!H3[OE\A<j4@=f"8^7_C`ak&o2m!MlW"FPRfRPLjB&J9G>A;;r`,V*&RP[XG[fi9.7We<*q%LC5SBDId$Ui"fr9fgQR);VUS^i"[C;6VM-\LKN+24(*sJUQjLXR6?2AVDAA#$jZE,!V#)W2.&OE_n))jdF?E2`<TGnmTHM&T`]qk@Lj*n?`jgP6('[=B!"kDkRT8)?ThWD[<nog>ma"[?lK)uKbV/!#),'Jg1YA,+7/(7&I%KO;,;L.TirZtYDqYF'$AULa,5)6PtkDs[5:c0q2_b$-F(N1C=tRt8urT+]>i2=9rd/$:4%2Y@+VJ;$X:P"@ZL8&PQ\$+d5#\b*@+;O?FH_cBR;gd%HJN^Q@0hW_]8E2Jmkp1Ck6`b3+&2PYXA`-,6(cfJPm9Ag&#Fj-Z0&F"hp>)GIEQ6M7=W&3I5)c;=?9`le2u`G0Y.#/ocjRfrNW1(6N`GhJ#+6%&AbUc&#gU"+a`ti;^o6@;e"nLj]cC`HXc%f-d.C[%$N\.R&1Hpl4mj.i6(d)G?j[*8SD@-<]f<>VqhTfB>@%95_&4pA?p6)E2F_/+4o;Jc8VggA1[O(`;9ir&/LUdV$a#Y]b]Y;cGh$d(I=Ag-_?:l:jpZh64#<@!WRE@hu:I8jEbO\RM8;F5]0]3O,?Rdl+5P@p@!V3EXsJ`hu!1gJg4V9j,n@&&nipB`J^jHYbBYr&^Q5&*]Q%lnGMaGL.iMg<QXGX]dA!9L1,QLYie;^F<23hfMt-3A<D759cK.$`Q<tX5Zoj91$$Drk=ngZ58YXGI\@RG7pe#^SXeV0)~>endstream
 endobj
 991 0 obj
 <<
-/Filter [ /ASCII85Decode /FlateDecode ] /Length 1425
+/Filter [ /ASCII85Decode /FlateDecode ] /Length 1614
 >>
 stream
-Gau0Bd;Iu&&:F4Rlsk',Fcn</nmd#@/ci+HOLRO`">FM'*OCl!Q(ha"?f*$+(qqnP5QMT0*)!#lZa2I"9IRn.n_[nFo[Ase?6ti3[+nK@72[\ld,f9\`JZ9=$AqaZ/W+ea+S.]mG\`m^1rK0k+N(S^0YuN=i2Md&;NgfW;nO#XiI3Ou4.XcHL?B#:h>_qHpTV:WqFHi?o-c\ujWCl-&9aZme+o6&Cd=-C1<iTQ=nk/>W-EfQ,kcRirjKJPID!,&IJbSiH`7Hoe'%tjMf/`i'd<(09d>q%Bra<'*rbN&iJ*Wb:,aZ"M_pi!<#"RR7lH8b=WmTsc]]d'Ba6[21/"U?I-uL6oJh])+]jmPb3!\M'M!BS'b9%DR_9(=06q";=5)</-h_U7.jgr>HJf5O<[IbNR_QUEr3kS:TeeAWKYC:ummd_Sa%+(?['K]_f!fAnY1iIE(j/]G`q/.#01F,qV`%o\';UO7pL08\ktX60Ba/!pV)?qgTLS@GMWi*R]WQ2->&m,V$SUeVeiTk&WF<Eh<TabI=^cS\@-Q/C>Ot=Z"b9-%DHDVPiUZt@7$%;XX@:_AR,1Z$UJtGKZYibVNJf.oVS%)21u,1cd'_`XOgs6KO`o5Ko-3dq[RN3X?!2(!)FQf\4e9K+[PuA#d4=(_-j*Nb<h^XqXCu"\Yc'n]b20p%QL5j_I^rh6X/PpRgl88uNn0qP+fg_p2f9].d#KX5Lq^;/Ob(Z><^-_[jKB";]@(m_=&GYJ+<,WhWf$$.Q&Td3`blsITKNOfg^<_u5.NUu`[uS0#NJ,0ji`?ZHJa:%;>ErbD5p`%K4r:N,\a7-:%RKTXEOCLQ.\^2X);I(K8Egg3b_jGb+jPpp==!_Xf1P)<#U8s23SZ_!%-W=KK[Gp!?J<_m^4_n,9:%&C'FN5>r\Q^=[N6,e?Z+D@qG<@Wt*a:'ct.iT=.pITu9j:4m])%GuLHV9%=;"[2K=2kZ=k!eV\c1Y\%V2laXVW+"%$d!@h%Le@7VLncYOlbLK@WC?8(=q-lP!G'oqq"NUpj&+U'&GBDF&kSP2`]^U/(ba#BSe!^5"Voq5i^%H+QA_B#UF!*L>6`o.LOg3-Y^^V,/\R,)[#2L6dG`]RfLt9(u8p4FG`de<e'!>a^-`2Y@#Penu6l%rhM%(61Q0e*`qSEVblnpZ54E=b\Mf4ie;Uk9@2]Jo%M07(Wh(;@Ia:lQu),).-EDjR@DHJd%EcepOEKRrFedW6VKJd%l]&W!br3\hK+;=_^?&krAGP=^QBZp\lo)CC:4:c'A2rK8g:qI?JXWPYE+7']o&[hg%(^L)2%fC<9Rc/)-h8lgtM_OdPQDN&k0F+VcId('<ecUF+"R_(g_IJto*ViRBeTJhX*3n;p@U+<P0\H<6i89NYG$B]&N`23bj/@(#IK/sd5%T["IfjMI\c`~>endstream
+Gatm<gMZ%0&:Ml+bhHG8bG$VteApB>[R&A:O;R0b$P]s9fk_p3,q1qTq[Q3ndTpLJ!e^ZnQHYaQ1M>!l66O8aEUQm4n6l@HCB>c470=fn10E>Ke`%d1bD_MaU'1M=,#1d-WsaKVk#hmEr-_Ur@aMd&^si(q]?XFYKK*0b*qcu23Z6bN1RQMXIKsf[s1#di=SrR]"\>A5PeD^ghlq@o]r*-HV\!DaMB'AXq2(<`q1tg*]FPW:+'631Y.d$TgjOJGO7@:bNHUN0)GZ/+%*o9!plhe6NX8&^QNFTn4Z0@sSiS=K1*JH0MBYW5N22D(M31#M^52>"[[9ZDQR1!E5'J)PGeAi1+"*?tb3!\M'F/:S$B)!EAnQ\R+d^^7[8^c*P59I^2$5=CG[LtZ9N:A.V"i"0ik<7VVDHH7B_k3JloC0\4?ane.##L[ku5bYVu;BEbO^A:Z8f8Tbb;]QCE?]W\a#e0/Yh*h-&74:bs;Ce,c*@[JQjU)"'mWt[P?8#p$M^Ul`]co3_[uLi<*j5eI7*f9S`9QqrW/@"IM'!8p26';o=c,o0B']kH6>d9?iGq4&AhD#jt*mF*I-:")VI,n?rf6/MAja9sK0PY*d3[o[l^DF;_mr*HU;#l4q3\f27nR"+&m[_19)%fX/I6<7T@dV4q]@]iK0fe)##9jb;m"@]21o"V`LE\nl3fqd%i:UrO,@40t4s"X@TZV]C1pJ*e7HrU.XF!GsM`@8W/8FW.@+g*Ye"#"oL%NJgtX[4;Gj3tF=Y$7[QS>o%5Dr+aRB263<N4lHIH8Ng/#OTTJ0oLd\%Ka2<o?q'(*D4&a2SQH=Y;S$lPZ?ReqH#jJuWiNuug.XZKmDTF?O`I,rO$P#F3cH7Kfuub:Eh#uZ0=8VU[UB4UhD0N-lg?js9,ih?Hc>2_ogDlirjl"?2dsPaT)2L?I]qJ!Ap%M(,]c3')BYYG0W_6Cg7ZZ"S=3Z5hoS/M92T/gdTtjL.?W9t"PZ8&g;AX!4Mmg;jB.qo6k6(9$qu"_el*fkk^)OP@$,nHXS4.)<e+O;4L7'!$r:VC4bA8Y90['+hCN@U?OguJnjs69[cu#^h%)Ej^!7TF0=GuTW%p,CaJg!*P8+a);9Slib\Bh\'ani3>#orQq)r>9l0dO<)Km=%j'pIl6YgG8p"SpR>AC5<<_3'VgWu3-%spc*<cE01+_CDjB1G9j@'MB4mEJ/VmB7^Q[/rN%*oBS-:5U&_gM+*=`p@uM6fH#1)TI%8Gg/fP^IfM^\<.M3%P?uFW+mr3G,]8fGd@2Wk1)6&C@[s=aL0X+3Z^"%B6S+/2"Sl]X'_M6F.J7FO$g:cHN^>+QAa]^Ca-kFQCt8PW:1MQ-Inf3[4VJdo5Ia&gEJb\O+V5<9UM?S&BD3Q)eM/uLXlALp(^+B^aG4uWt+RRJd#jfgAI_[,($Thl%\c[Xt2fNY5B^_U[S!5,<%faPIW=L^gX439ZH`JBTQbP[SJVK]*Q5rc*35n\5(cYEPX?9D-7l3^bl!B^^ApXm8V@g-8b#R#($u-B.lM=`J3Y:@H/a2EPQ([itDnZ=Ab&fgog/GOdoI,Dql.%[Zg_;0X9S/$@C_e.(6G:%oBO7^p,GgQ%4dB!<aXI@K~>endstream
 endobj
 992 0 obj
 <<
-/Filter [ /ASCII85Decode /FlateDecode ] /Length 2017
+/Filter [ /ASCII85Decode /FlateDecode ] /Length 1507
 >>
 stream
-Gau0Cmr-r=&H/38iW^*1)PjAZbI7=W(q)>*1MfdI(t]#qn7[ZefMFe%;,5o]Id]h]EIkR6!#8(Y=I+2mn(tZ<`\bP.m&kV&oZMjC>fII*Zrg7s7O]p<Vi/Mc1n(=^S5GO/GFjf6F#'5K)K3mKPbr[hc,`FZT:OnWr8:eg<^Lfmef*RK^D?7X+maGGZRNVlkk+$+bNmp%H_NGe8Ml@R=1%`nM_cH'*04`BMUI#aJre%7.*12_(e*,EA&KT.j5R8]`J;(+lOS33/cMTKKlrTD(J_9>/3M2T_Dar$Kp?bd]53EXWK=6`$X)XbG1:`AT[f'?0(7X=a3DWq,b@nuA]]1Kc-8cK*+[k(H4iq!oE]UP+\eo0ais^Yl0]f8qlM)!;*#XjZL!*"VMr@:UZiT"i["ge5\-I9m8Y<$e-4[N[5>ZLrs.lIN]5Ys*.$i`9SB7G_"#l=b>(M3`,D.!b1_$Z.t=,`Di/Hg3NP96+0Xjn_g2W05%=&mllRCA7h`@JI.6&K#74+u;dOWEappFbpUYg=CXI9(2U+VPd]0M`;[`Pl+="HUKrTj[d:6YnP#'_IVjb19(18n@!-;#D"j!!mg4#ku:6i1t;ZPgWfuf,T"k'EWJ=Gl=J7WbpFb_nLdr.ipXHhrIo_qiI/ARB,mp.BMVA@B!Z@-OooTdM6Tl"K=>I+BB\2oSKhDe$SZK^cTW<ISAYGc4@75i7cLWmh+)4=^iL(G7O7GDRD6C:km5S'%U.$XCl1ig5[<7bli]0BRC*k?bX/A,]Zi.2mn4,YdF\KNZKXfUcl`'lY%Zkc8X_rbj"H;hB@!/9f7c'!jL&MS,1H&h*rg^'shY_Ll9$gPH08OJJ'K?L4DIHQ,j$gk1^'(8O:2Bo?/:*NCcINmj,So[9$C8Ft=oT$%:i4Q$=HlST_GeC3tjLYC.JBheaUTZU%FP"=+>mY8!"ZO<ld+cmbNX1`Skj,l$'O!PiH--1[d+0RY)Mb=*&(5+U,?u(K.(2s;=D<%/'/+eOQE>8k?201s!P']tOkX;S9Y?XVKj6tIpSYEt=LufLkObG4il@Cd?>1+FQRF[l2%mcK?nW5gh.m23.AZS)aYa.-<k7.B#3H)=%PnZsY$;$jZ$je!)KS<l/]I*HETlg1mejOa)2$@k/\T<=?#@Oo[&-5-KTA_LXgb'5"-bQjBH&c^&o0<Y$;h#a8i$'DZ&mW:Bb#9,3If5g\S![oP.aJ)e$c4R<:rdNX1@8.qMM2(F$,9HMY=GYVR$@,%$U"?N>b2_Ga07fDOXn4HHlED2c.N)B,JkT%>tE]pNqHs\;u'9+u>g;gFT$s&"Csi:*+UBqUZ5EdTG_,:ep-]r(%OiBicRlI^9'YXJ17hc@Y@31^XKS$F>jpl^\]^WnZB34q&gj2#q!3=BsY<&B9fhHS,*5CQ16-RdMYP+EV"QdpTMW60"K$d[7r)nY]78cgPYo't\?WKf4]&GQV?X:h!?^TJ2-p>IKpPEomm.'[dDK3Xq*9ZkcU)dP>J!Jr\u;;KGK#bmns>PmPrk:TdO]]e6E#W#K)<hc_M78Nf2Tj5;Nmm+\A!JqJ;:>Tj%`<l+&.22X)E3ClheWHdX[mHrslOS?7fKma@<1CfFs@8V>1^p7[F0+LmiFX'`Hl57&><Ie`NUNMr:=V6oU)r??c(BO?jl!\#\0^W:)Y=g3cl'rJ,Kdb<epb#$;7`<TqH\8)fKiG<U]-l7QJ6V#6INPU:=g4>>K_p9MN9>;+[cdHW]6UAtn_/%3T4Hf*j['f4b;AX"VI:WCK<K=C,1BknQTPVbb[Ogtr&HoDQYR9cmjXPfGcTKKr(mCu`]+i!-_+-#k2'e9#fBZl)p+(gNC&:s.o14,2-aK1nUu!o.)3cPSPgZC_D&0i0Kf=`W*,#f'trS(_E,>Pe=%u4`^j@ZDV.[CrEpOU'L(o+V"h$KIZFi5GQ1)'c9lnY"".UWq%8UT7iYAG(W_3Zr`hC$#"#.g4J0#YL:(q3;L0,l%c,,Q5%hK9^Glp=0-XKdg]2U.N_]QUSf`h4~>endstream
+GauHKa`?E"&A@B[qNsrJ&6F_4/[=DoX(H17X]1H.6p`(Q,f'JRAGpop!%$+S-'J\!P/X`:oR#Dt2hhn%-a^pg!Vg@<o;`G>#hE2c'9^0-'<Kau'')V$Aj@R<bHi>:61-'O5.+&s=Q'-L#*Qgr_ZZUO%plZP+p^PO/&k)M/Nb*bYjhd\$bY?3GB^f/h;5>b#+,K\A4_sQ@JpG45</9pN0c8\A71PZcR9fbj;&s_g$9J`?nk]sX]IFlf=*[L(?XWMApo+!bNeX9e8('S-rFG]U?i>V7HRu17F=&qePpV;_El6rgKGT:+Bb4)i;uQ97<+36j[#8D*:?$d8=IBr",l<)#T?7#p7E6E-7!b@UF7Bj#&0BoWJ-EOAiX#,8dlfI+[03=W@R<3a.AV+BNr>:gG6n)K)L=P^Q02$!.C>30G9$&laC>bT$4(JRIPuE2(GNDQJW2L]6Ta?B<-=WD&F*V7af-4/(K4t[RaZ2!'kbXQ"XZp26^`\*f)i%8l7!T?u^,e,9ugO%<(F:d!SVHo7e"BcQ+fjFh@h5.S]4IRnJOY>LUh6d40ds6s)X(6+2J(&j7=E_fI1E_a^j9>W`[/l9I+)_2bosU1Yc=@u`9$"^Nk8Mh5jCR`ZlA9^PO4IeDa_k7r)\a.VS^(VC@GaXb%]EsZ@_'V`FZ,:t3f=Vs]+H+WsiQNCm4r&V6eg'qnG>*J@[ZWZ1N(mu9A](l9<UTp"I-#c_diX:L2C)cmp3OZS4$6#q&b$HNCM9SI"nPK2d&\b3K(P*tCao<In8KM+&Kulil0!2&Be48Kco#dGoaWc/j:VWJI0"ogN=/M@#MOHQ@m^P,qBm+Z`FQJh(>2Xfe"r',?p7*.>2dj"_qP=rh_)nY2Q8",$GJ2#5es4!X#P$[ueUT_?^iM*iK@;.c?N#k=Y-K<lgTf>,(abR)#)],N9YYSBnC633O"$\H3h8.acS)h_lND(^Cm]<-'u*78XK_TO;=qqm[Q@N!NZca",P"fY$,u5WT9;D?k1I4apna<<*Oep':-j&X-V[21K#Om)1'6'3lhG2\QD8^fKppCP"0UUuEP3mUkq4qp..<J2>ZK!,[kJ]bRG$8p\/%%C<?ZXc62%73aWa.m4D<<>35$*[]m51hr(,bg6r6*pg+,H?;+j^mTr66fDlZL;FDDJV]5=M0or'R#Wr0Gj7W.28Xu7$M\c'V:mUdpE6oWTDSqJ'!doednaqN]^gIR!9(:I*Y.pXada<#$)=!,Q`lo?[uGZHWR16)*f?!h#$gYq!Qjb__Cr:]e3E^JHh\OL&I192,_h%EY,,PK?"?%fbh=a\a<bq4k_D$;sMm9&nDMW)o5hb;#hEN4\+G]!dS(SJ/K<q6a@aLb,^7c6IG(O`oN1Zas/lt5+4mG=^/q<X)h_f-^6jsdiDYg;?,$b)B>qW-BFN/Vk==S1kdXgu8>pt78$ke0VdV"#rj'F2B]aIG`.pYL`/P7JD/lfg*"SVthj\a,iq<X[$n9X43a1goO'*DHG65AmL=~>endstream
+endobj
+993 0 obj
+<<
+/Filter [ /ASCII85Decode /FlateDecode ] /Length 1927
+>>
+stream
+Gau0D>Ar7S(k'`6p`?mg;095-^3,:]#0W/PG(C).0[LGD0r@?iV!R6?^O71WG2+u-3fJ[n`tsTqn9gSod0[bd8F1EJ!W9BZo;`"W'UB1RH'H5;#3O*m.%]Nl;F6W-hlMdC)9DJBO*==i*%#oY?@o!"]K*g?nU]TO[8KO.]2jZq]!_&!`5?1#Qqm/J%Xttglg!nHq#TCn+H<6qr[TOl@/7g9B1Y#++Ncj*!oKlo&]i1*`)6=k7M8paq4Gk+mGe!1G%"f3mV\BC[iae"?U2<5;3-n&"stq:"#DAHbb_8XNqSoT-@4;N\S8S+*J9U0/57H&Q"?C!\?B&*bYX(MpErg8^^c(;jmj*H.&Q\ALW)iL\Qr]AU3mjqAU0r75\ZV1U<0ISn0T[Uo9GEK[<mBfZC1jZCNuK]Q*daY^C^=`Gjuh/o[5`LiKq:HC\fL,Z:0.KHm*fqO]0:NIp_mkk$:h(<__TKGX8q_/sp+pA!:Xcr's_!;.8'N%eY#s64/p(@b9EkWCOgVp@q8P-Kf29=g'[@*()eq^i.<ZmE]?g#,OhM?`R3YnHn&cOG@I.lX5Xd&=M^f>#Zsg83F:&0.T7N/h4sINA'-gRVdnYd@cY!JAl?aGGSNF=PVTFL4bB3WlW:3BFKf5\ZZT:<GUVq[C"Z'ReB_?%Vo_pVs4ss,NCZFQGWU^eZ$6fVSqe.4qC;&P$2<b8JNe)MC^t-g4]14,<b1.A2<Fd*,=9W)>g;@rsNG-r=IG8*Z-Y(^CM1j,^.3'OpXM(+>9:%BGj'COEA\0%[4*!;)9rl@FT8dp@3,F\p\tU!aiKRU7lHi$_+=/l`iTQU;Pg=dEgP52q,fKbR2rCju(Vh?X"Y`G8a:ePSI2,[7Fr6(qW9>cF+FVKaVt`%-0MX9-ABelHBC*+Vg!.'J_@M"P]0+J;fk3no-lkr+m-qr2M&qVG]DUC)dH'W$@t'jqJ$*VEdA.DSS1?'#O9W6(;L#/4D'6?=8(Xf2d?u'\g&sYbBCcKLA^9)cRtr.O/%>9A<.>7-us(/ri!$=gK-oqG#VdaU6Y])_!h+e.M)$n3Y!Xn<'^V(0%&F"&d"Un&o@*X>b(F+@`NO'$FR=Z4V-)1/\YmWYIU7"hnW'%E;;/,;oLl:!kPXc_(J?Kl&qTl>k_5>YfP\'7,P@XS>odX51/us.p+(Uh`q$ft&.@g7fR(>mPSo`k[`0B*ukgQ,')^PHdVd,l0AjqD9[='(Gm8n\J7WTrhLUj2Csq!U2."1^MZ@Y.O8S7/@=!$*eJB%8s8RkrKOMe?n?=LC@mP$;5PLi*kmG@Agr9_sB]uf&lnh\jusFdirVgBSf'bnJk;P9/55?5^R#]QBe(a3-GU(_?U=f0PQm_6kWI7BOSq8aI#pi=WsV6i9A@LcG3"I[#iUBWVHj-Bf]XCpkW'XEKeS*[:<8<@\p$Y3]"'HW2uBW"bEGClQ:[&RCT]6?+opuQ)oYD5YST!*eogaRkMG\mP29[]:[kd5;QJtAX0dth\!TMXVBg,I1':>G,ci$P6a=M_a0l%e%u`B_EaSQe?AM)Ybdc38me%-p4G,#hD\eRQ^ULAKt.>^1#?:F14j9N(#d]aEPr5(bbT=aTZ+\rIr`I^fTr7`K4eWi2lFlKlrHYL1u9jM]jliS$<$4i@+?U,!%tA)pp6#;k^D)E*.?aRrpK?<\^sJPC\1-j)Oa[2T7_Nd:bRHg'HH.IQ*`);nW9X7WKhn*Q&WGE+p1cep("mkb%1=95uV,"MQ="c3EDffk$*^V)91F#`lpo')(,5I0[.i9XrQ\%qM!imV'URED:e\Lhqiah^!AZ%XDk>s"D0T65Lh;YZ`%`/C-33AOEFM94I?akQi"W:Sf@92)BS)dB:R"?#%]]8LC]%)TGJ^42`H4nhH_[+.1D2V/=*^kbUM"1P&(HbAApOWcd$Eh=M`*DK[@^k~>endstream
+endobj
+994 0 obj
+<<
+/Filter [ /ASCII85Decode /FlateDecode ] /Length 1429
+>>
+stream
+Gatm:gMYb*&:O:S%$68#/K@2\>Je*6gGn#^gS@A>T_h8Q[*:u_"]C6<^Ye!HQJG8=[".'WOA0K8R@,jt!.=\IoY7=*rlX3Z3e/?+HjrC.`K:*%bC&=F=W@PnGTm&tW?5]E2\V$dc/TXQGX"qhF'-2Hi7n%C;mI-)&<O""?ZigHpRm;$Ah]k9Gn%N<rqH9W55uS[![.-t?Mk&hO-%+tkYVo9,Oj]a7=nmaj9-_Q%,X_8`X$t/=FSM][gtEA[grW5rpD\Z\c&hHq?H4:7sgIS[P2.d*LL!p@'3JVeQfPa'hZ><l)/[#G,HHsP_Hp^]JL(m"T?L@+N$1oJ!bIP!]pfARYsP3+dpeH"V28"EaE6R]QiilBf]&u+LTEKDtYM4I#12&^K.r%P4'JR;0$'MKR:GqR`g<_6GS)0k8s]E2B?9QHIFgYj=_aG:&KS4HR2n?S2n"TrNQ;uG=aPl%K,/6+PB,7+XZ$S;PWlV:sHY+lioiUSH^6j=Zdq@S`-eNR*eeG<bkA:DI=jGXm0)g'J"mm5f:"GZO.$cf4*3Cd\R3EQG^_b?sIT3.fr`h"dLdDJJNf96Nep$X@A4cX_QcIX_,RW)\872B^Is)aJ_iMGQhf!\K7)A&/2Nrb9X@HE6/]IQgh'`[d#?>pKh-OE4KksL'$g\C^BS!W'le",pGiY:`:gla1P-OO01N@Q,N1`eMU@+Y^4?[.3ulj-T\$[%d>%$?Q'QlSJJ@#?W^@"KP$9I14iC=k+ZInA!P[4iV]3:SNE"p1.a61P4u3mZDb?t4&Ik=4n8Z>/da4.3i"6PTR!;kBGJNe/(KYR.?=8mk0eq*AZt/ME5K6plm]Nngtm=r@^O\[ZQnY`,lSmP?qsrZ9.KTQ[B'O4=f[@snccXn`A>;uL<EK-N#IR5bms6ORN3/$'o$#OZ65tP7tuoe,NfNa@kFcN`IB[OOF+t*m*$%g<t<,_b?Yoo"p99q")TukpiB\Yk/XoVL1GUDlrKKA_l:TnWlDBsa#0nIbcg83LRYHalGF#5;@?es,oEeW8](n/%X,kbA`cB10^^paQ/jQ,7)*.Y;j<0U)'Lq0M2orjY#Qkn;4oT>5#59jL/0P9XDTM*VIZ?2.ssfp_^D=R9!slHGgg';Ya)Bbj*Hm`IFB6(ke[3hM`aJ][R0hi:c3Eo&j9EtB=I"CgZD()'`GP^C6_TW&0&R8S3<9[gI<0o;K\HF[]i)V`^pNtfJC(2JS_thSCgZrPd4It=C8<D0;btP`(K("=A6cs(:YZ<EEEftBu/#Z%8XX:m":e\$OYFY<@t6eV#QWM<i?Kq3c=G]//cICToSn@6TK=*_clO:^T9E#Z'rI*Up6p^pgV76h9k$N]UtUG[K@S)2f'Gnneint!N.<%R+a;t$&KtmFt-\9W0c5GIsH>4C$@*m=;_Y@hY-&L1'j*D!)sWS!<~>endstream
 endobj
 xref
-0 993
+0 995
 0000000000 65535 f 
 0000000061 00000 n 
 0000000135 00000 n 
@@ -6500,219 +6525,221 @@ xref
 0000114928 00000 n 
 0000115058 00000 n 
 0000115188 00000 n 
-0000115318 00000 n 
-0000115448 00000 n 
-0000115578 00000 n 
-0000115708 00000 n 
-0000115991 00000 n 
-0000116120 00000 n 
-0000116249 00000 n 
-0000116377 00000 n 
-0000116612 00000 n 
-0000116741 00000 n 
-0000116870 00000 n 
-0000116998 00000 n 
-0000117233 00000 n 
-0000117362 00000 n 
-0000117491 00000 n 
-0000117619 00000 n 
-0000117854 00000 n 
-0000117983 00000 n 
-0000118112 00000 n 
-0000118240 00000 n 
-0000118475 00000 n 
-0000118604 00000 n 
-0000118733 00000 n 
-0000118861 00000 n 
-0000119096 00000 n 
-0000119225 00000 n 
-0000119354 00000 n 
-0000119482 00000 n 
-0000119717 00000 n 
-0000119807 00000 n 
-0000120140 00000 n 
-0000120218 00000 n 
-0000120320 00000 n 
-0000120433 00000 n 
-0000120540 00000 n 
-0000120696 00000 n 
-0000120807 00000 n 
-0000120930 00000 n 
-0000121043 00000 n 
-0000121184 00000 n 
-0000121305 00000 n 
-0000121427 00000 n 
-0000121550 00000 n 
-0000121666 00000 n 
-0000121824 00000 n 
-0000121937 00000 n 
-0000122065 00000 n 
-0000122184 00000 n 
-0000122318 00000 n 
-0000122456 00000 n 
-0000122586 00000 n 
-0000122708 00000 n 
-0000122838 00000 n 
-0000122956 00000 n 
-0000123079 00000 n 
-0000123190 00000 n 
-0000123353 00000 n 
-0000123468 00000 n 
-0000123597 00000 n 
-0000123714 00000 n 
-0000123860 00000 n 
-0000123962 00000 n 
-0000124080 00000 n 
-0000124203 00000 n 
-0000124329 00000 n 
-0000124458 00000 n 
-0000124578 00000 n 
-0000124698 00000 n 
-0000124825 00000 n 
-0000124951 00000 n 
-0000125088 00000 n 
-0000125215 00000 n 
-0000125325 00000 n 
-0000125481 00000 n 
-0000125583 00000 n 
-0000125702 00000 n 
-0000125824 00000 n 
-0000125945 00000 n 
-0000126068 00000 n 
-0000126191 00000 n 
-0000126303 00000 n 
-0000126423 00000 n 
-0000126539 00000 n 
-0000126661 00000 n 
-0000126777 00000 n 
-0000126892 00000 n 
-0000127031 00000 n 
-0000127152 00000 n 
-0000127287 00000 n 
-0000127414 00000 n 
-0000127547 00000 n 
-0000127679 00000 n 
-0000127804 00000 n 
-0000127924 00000 n 
-0000128047 00000 n 
-0000128199 00000 n 
-0000128283 00000 n 
-0000128420 00000 n 
-0000128516 00000 n 
-0000128634 00000 n 
-0000128751 00000 n 
-0000128880 00000 n 
-0000129006 00000 n 
-0000129133 00000 n 
-0000129998 00000 n 
-0000130794 00000 n 
-0000132297 00000 n 
-0000134656 00000 n 
-0000136013 00000 n 
-0000137977 00000 n 
-0000139861 00000 n 
-0000141844 00000 n 
-0000143679 00000 n 
-0000145769 00000 n 
-0000147737 00000 n 
-0000149847 00000 n 
-0000151521 00000 n 
-0000153120 00000 n 
-0000155128 00000 n 
-0000157083 00000 n 
-0000158910 00000 n 
-0000160730 00000 n 
-0000162663 00000 n 
-0000164606 00000 n 
-0000166140 00000 n 
-0000168147 00000 n 
-0000170240 00000 n 
-0000172449 00000 n 
-0000174161 00000 n 
-0000175345 00000 n 
-0000177365 00000 n 
-0000179224 00000 n 
-0000181007 00000 n 
-0000182559 00000 n 
-0000184557 00000 n 
-0000186441 00000 n 
-0000188363 00000 n 
-0000190496 00000 n 
-0000192496 00000 n 
-0000194529 00000 n 
-0000196569 00000 n 
-0000198559 00000 n 
-0000200571 00000 n 
-0000202661 00000 n 
-0000204686 00000 n 
-0000206405 00000 n 
-0000208675 00000 n 
-0000212892 00000 n 
-0000217492 00000 n 
-0000219809 00000 n 
-0000221612 00000 n 
-0000224912 00000 n 
-0000228652 00000 n 
-0000231785 00000 n 
-0000235385 00000 n 
-0000237675 00000 n 
-0000240397 00000 n 
-0000242926 00000 n 
-0000245081 00000 n 
-0000247599 00000 n 
-0000249589 00000 n 
-0000251694 00000 n 
-0000253872 00000 n 
-0000255786 00000 n 
-0000258065 00000 n 
-0000259752 00000 n 
-0000262950 00000 n 
-0000265255 00000 n 
-0000268010 00000 n 
-0000271177 00000 n 
-0000274989 00000 n 
-0000279041 00000 n 
-0000282348 00000 n 
-0000284680 00000 n 
-0000286927 00000 n 
-0000288912 00000 n 
-0000290936 00000 n 
-0000294348 00000 n 
-0000296735 00000 n 
-0000299213 00000 n 
-0000301337 00000 n 
-0000304295 00000 n 
-0000307200 00000 n 
-0000309513 00000 n 
-0000311191 00000 n 
-0000313251 00000 n 
-0000315670 00000 n 
-0000318252 00000 n 
-0000321335 00000 n 
-0000323853 00000 n 
-0000325966 00000 n 
-0000327264 00000 n 
-0000329794 00000 n 
-0000332423 00000 n 
-0000334361 00000 n 
-0000335368 00000 n 
-0000336775 00000 n 
-0000337669 00000 n 
-0000338167 00000 n 
-0000339855 00000 n 
-0000341264 00000 n 
-0000342674 00000 n 
-0000344192 00000 n 
+0000115439 00000 n 
+0000115568 00000 n 
+0000115697 00000 n 
+0000115825 00000 n 
+0000116060 00000 n 
+0000116189 00000 n 
+0000116318 00000 n 
+0000116446 00000 n 
+0000116681 00000 n 
+0000116810 00000 n 
+0000116939 00000 n 
+0000117067 00000 n 
+0000117302 00000 n 
+0000117431 00000 n 
+0000117560 00000 n 
+0000117688 00000 n 
+0000117923 00000 n 
+0000118052 00000 n 
+0000118181 00000 n 
+0000118309 00000 n 
+0000118544 00000 n 
+0000118673 00000 n 
+0000118802 00000 n 
+0000118930 00000 n 
+0000119165 00000 n 
+0000119294 00000 n 
+0000119423 00000 n 
+0000119551 00000 n 
+0000119786 00000 n 
+0000119915 00000 n 
+0000120044 00000 n 
+0000120172 00000 n 
+0000120407 00000 n 
+0000120497 00000 n 
+0000120830 00000 n 
+0000120908 00000 n 
+0000121010 00000 n 
+0000121123 00000 n 
+0000121230 00000 n 
+0000121386 00000 n 
+0000121497 00000 n 
+0000121620 00000 n 
+0000121733 00000 n 
+0000121874 00000 n 
+0000121995 00000 n 
+0000122117 00000 n 
+0000122240 00000 n 
+0000122356 00000 n 
+0000122514 00000 n 
+0000122627 00000 n 
+0000122755 00000 n 
+0000122874 00000 n 
+0000123008 00000 n 
+0000123146 00000 n 
+0000123276 00000 n 
+0000123398 00000 n 
+0000123528 00000 n 
+0000123646 00000 n 
+0000123769 00000 n 
+0000123880 00000 n 
+0000124043 00000 n 
+0000124158 00000 n 
+0000124287 00000 n 
+0000124404 00000 n 
+0000124550 00000 n 
+0000124652 00000 n 
+0000124770 00000 n 
+0000124893 00000 n 
+0000125019 00000 n 
+0000125148 00000 n 
+0000125268 00000 n 
+0000125388 00000 n 
+0000125515 00000 n 
+0000125641 00000 n 
+0000125778 00000 n 
+0000125905 00000 n 
+0000126015 00000 n 
+0000126171 00000 n 
+0000126273 00000 n 
+0000126392 00000 n 
+0000126514 00000 n 
+0000126635 00000 n 
+0000126758 00000 n 
+0000126881 00000 n 
+0000126993 00000 n 
+0000127113 00000 n 
+0000127229 00000 n 
+0000127351 00000 n 
+0000127467 00000 n 
+0000127582 00000 n 
+0000127721 00000 n 
+0000127842 00000 n 
+0000127977 00000 n 
+0000128104 00000 n 
+0000128237 00000 n 
+0000128369 00000 n 
+0000128494 00000 n 
+0000128614 00000 n 
+0000128737 00000 n 
+0000128889 00000 n 
+0000128973 00000 n 
+0000129110 00000 n 
+0000129213 00000 n 
+0000129321 00000 n 
+0000130206 00000 n 
+0000131002 00000 n 
+0000132505 00000 n 
+0000134864 00000 n 
+0000136221 00000 n 
+0000138185 00000 n 
+0000140069 00000 n 
+0000142052 00000 n 
+0000143887 00000 n 
+0000145977 00000 n 
+0000147945 00000 n 
+0000150055 00000 n 
+0000151729 00000 n 
+0000153328 00000 n 
+0000155336 00000 n 
+0000157291 00000 n 
+0000159118 00000 n 
+0000160938 00000 n 
+0000162871 00000 n 
+0000164814 00000 n 
+0000166348 00000 n 
+0000168355 00000 n 
+0000170448 00000 n 
+0000172657 00000 n 
+0000174369 00000 n 
+0000175553 00000 n 
+0000177573 00000 n 
+0000179432 00000 n 
+0000181215 00000 n 
+0000182767 00000 n 
+0000184765 00000 n 
+0000186649 00000 n 
+0000188571 00000 n 
+0000190704 00000 n 
+0000192704 00000 n 
+0000194737 00000 n 
+0000196777 00000 n 
+0000198767 00000 n 
+0000200779 00000 n 
+0000202869 00000 n 
+0000204894 00000 n 
+0000206613 00000 n 
+0000208883 00000 n 
+0000213100 00000 n 
+0000217700 00000 n 
+0000220017 00000 n 
+0000221820 00000 n 
+0000225120 00000 n 
+0000228860 00000 n 
+0000231993 00000 n 
+0000235593 00000 n 
+0000237883 00000 n 
+0000240605 00000 n 
+0000243134 00000 n 
+0000245289 00000 n 
+0000247807 00000 n 
+0000249797 00000 n 
+0000251902 00000 n 
+0000254080 00000 n 
+0000255994 00000 n 
+0000258273 00000 n 
+0000259960 00000 n 
+0000263158 00000 n 
+0000265463 00000 n 
+0000268218 00000 n 
+0000271385 00000 n 
+0000275197 00000 n 
+0000279249 00000 n 
+0000282556 00000 n 
+0000284888 00000 n 
+0000287135 00000 n 
+0000289120 00000 n 
+0000291144 00000 n 
+0000294556 00000 n 
+0000296943 00000 n 
+0000299421 00000 n 
+0000301545 00000 n 
+0000304503 00000 n 
+0000307408 00000 n 
+0000309721 00000 n 
+0000311399 00000 n 
+0000313459 00000 n 
+0000315878 00000 n 
+0000318460 00000 n 
+0000321543 00000 n 
+0000324061 00000 n 
+0000326174 00000 n 
+0000327472 00000 n 
+0000330002 00000 n 
+0000332631 00000 n 
+0000334569 00000 n 
+0000335576 00000 n 
+0000336983 00000 n 
+0000337706 00000 n 
+0000339444 00000 n 
+0000341658 00000 n 
+0000343933 00000 n 
+0000345415 00000 n 
+0000347122 00000 n 
+0000348722 00000 n 
+0000350742 00000 n 
 trailer
 <<
 /ID 
 [<375b4109fc6f72faef35e0f8886a7959><375b4109fc6f72faef35e0f8886a7959>]
 % ReportLab generated PDF document -- digest (opensource)
 
-/Info 819 0 R
-/Root 818 0 R
-/Size 993
+/Info 823 0 R
+/Root 822 0 R
+/Size 995
 >>
 startxref
-346302
+352264
 %%EOF

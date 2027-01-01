@@ -1,6 +1,8 @@
 # Extending PyForth
 
-## Named Python words
+## Extending PyForth
+
+### Named Python words
 
 Feed each line of a trusted block through `vm.feed_line` or use `load_file`.
 
@@ -34,7 +36,7 @@ embedding API for compiler callbacks. Named blocks cannot be IMMEDIATE.
 Use a Forth instance for embedded code. Subclass Forth when an extension
 needs its own startup sequence or interactive behavior.
 
-## Registering words
+### Registering words
 
 ```python
 from pyforth import Forth
@@ -65,7 +67,7 @@ Use `define_immediate(name, action)` for a compiler callback. During compilation
 `compile_call(name)` binds a call to the current definition. A parsing word
 requiring operands cannot be emitted with `compile_call`.
 
-## Execution and terminal access
+### Execution and terminal access
 
 - Enter `with vm.private_stacks():` from idle interpreter mode. Run tokens on
   temporary data, return, loop and local stacks. On exit the interpreter
@@ -83,7 +85,7 @@ requiring operands cannot be emitted with `compile_call`.
   errors with an Error prefix and exit quietly on broken pipes. PFSH command
   mode uses its own prefix and reports broken pipes as command errors.
 
-## Terminal host requirements
+### Terminal host requirements
 
 `Terminal` is a mixin. A host supplies the following methods and state
 before entering the REPL. Subclasses of `Forth` inherit them.
@@ -104,7 +106,7 @@ The completer creates its own `_matches` cache on the first request.
 Dictionary lookup stays in the host. Terminal expands placeholders and uses
 the continuation prompt when a template omits the mode field.
 
-## Private PyForth dependencies used by PFSH
+### Private PyForth dependencies used by PFSH
 
 These are subclass hooks and internal dependencies. Ordinary word extensions
 can use the public methods above. The list includes calls through `super()`.
