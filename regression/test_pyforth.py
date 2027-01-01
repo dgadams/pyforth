@@ -167,7 +167,7 @@ class TestSaving(unittest.TestCase):
             path = self.path.with_name(name + '.fs')
             for command in ('save-word ' + name, 'save-words'):
                 vm = Forth()
-                vm.feed_line(f'"{path}" to save-file')
+                vm.feed_line(f'"{path.as_posix()}" to save-file')
                 if path.exists():
                     vm.load_file(path)
                 else:
@@ -203,7 +203,9 @@ class TestSaving(unittest.TestCase):
                                ('synonym make constant 99 make other', 99)]:
             path = self.path.with_name(str(number))
             path.write_text(prefix + '\n')
-            self.vm.feed_line(f'"{path}" to save-file {number} constant probe save-word probe')
+            self.vm.feed_line(
+                f'"{path.as_posix()}" to save-file {number} constant probe '
+                'save-word probe')
             fresh = Forth()
             fresh.load_file(path)
             fresh.feed_line('probe')
