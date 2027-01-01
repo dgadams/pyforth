@@ -1,4 +1,4 @@
-# PyForth 2.7.2
+# PyForth 2.7.3
 
 PyForth is a Forth-inspired interpreter written in Python. It runs interactively
 or executes `.fs` scripts. It uses Python objects on the data stack and does
@@ -62,7 +62,7 @@ python3 pyforth.py -e '7 dup * . cr' --no-repl
 python3 pyforth.py
 ~~~
 
-The version commands should print `pyforth 2.7.2` and `pfsh 2.7.2`.
+The version commands should print `pyforth 2.7.3` and `pfsh 2.7.3`.
 The calculation prints `49`. At the `=>` prompt, type `bye` to exit.
 Use `python3 pfsh.py` for the shell. On Windows use `py` instead of
 `python3`. For full POSIX shell features use WSL.
@@ -324,9 +324,13 @@ printf '2 3 + . cr\n' | python3 pyforth.py -
 Start the optional shell with `python3 pfsh.py` or `./pfsh.py`. Type `bye` at
 the shell prompt (default `pfsh>`) to exit. Use Linux, macOS or WSL for full shell support.
 
-With libedit, colored prompt details appear above a plain input cue so
+For a single-line colored prompt on macOS, install the optional GNU
+readline package with `python3 -m pip install gnureadline` using the same
+Python that runs PFSH, then restart PFSH. PyForth selects it automatically
+when the standard editor is libedit. No system-wide override is needed.
+With libedit alone, colored details appear above a plain input cue so
 Tab completion can redraw wrapped commands correctly. Set `NO_COLOR=1`
-to keep the uncolored single-line prompt.
+for an uncolored single-line prompt.
 
 Windows has limited `cmd.exe` support.
 
@@ -859,7 +863,10 @@ before starting PFSH or use `$ export PFSH_HISTSIZE=500` in your personal
 shell.fs on POSIX. The default is 1,000 entries.
 
 Interactive sessions share `$XDG_STATE_HOME/pyforth/history` (default
-`~/.local/state/pyforth/history`). The last session to exit writes the file.
+`~/.local/state/pyforth/history`). On macOS, the optional GNU backend
+imports existing libedit history on first use and saves to `history.gnu`
+in the same directory. The original stays intact. The last session to
+exit writes the selected file.
 `history-clear` clears the session list immediately. Exit normally to save
 the cleared list. History is plain text. Avoid typing secrets. Key bindings
 depend on the readline backend. Without readline, completion and search are

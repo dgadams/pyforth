@@ -1067,11 +1067,11 @@ pipe> . dup 0 get . strip len . $? . cr
     def test_history_round_trip(self):
         # Isolate the process-global readline buffer and exit callbacks.
         code = """
-import pfsh, readline
+import pfsh
 f = pfsh.Shell()
 f._setup_readline()
 f.feed_line('history .')
-readline.add_history('42 2 /')
+pfsh.readline.add_history('42 2 /')
 """
         self.env['XDG_STATE_HOME'] = str(self.home)
         for expected in ('[]', "['42 2 /']"):
@@ -1079,10 +1079,35 @@ readline.add_history('42 2 /')
                                  env=self.env, capture_output=True,
                                  text=True, timeout=10)
             self.assertEqual(run.stdout.strip(), expected, run.stderr)
-        path = self.home / 'pyforth' / 'history'
+        folder = self.home / 'pyforth'
+        files = list(folder.glob('history*'))
+        self.assertEqual(len(files), 1)
+        path = files[0]
+        self.assertIn(path.name, ('history', 'history.gnu'))
         self.assertTrue(path.is_file())
         if os.name == 'posix':
             self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+
+    def test_gnu_history_import(self):
+        """Seed GNU history once from decoded libedit entries."""
+        mock = unittest.mock
+        old, new = mock.Mock(), mock.Mock()
+        old.get_current_history_length.side_effect = [1, 2]
+        old.get_history_item.return_value = '42 2 /'
+        history = str(self.home / 'history')
+        Path(history).write_bytes(b'_HiStOrY_V2_\n')
+        with mock.patch.object(pyforth, '_libedit_history', old), \
+                mock.patch.object(pyforth, 'readline', new), \
+                mock.patch.object(pyforth, '_history_paths',
+                                  return_value=(history, 'legacy')):
+            target = pyforth._load_history()
+            self.assertEqual(target, history + '.gnu')
+            old.get_history_item.assert_called_once_with(2)
+            Path(target).touch()
+            self.assertEqual(pyforth._load_history(), target)
+            old.read_history_file.assert_called_once_with(history)
+            new.add_history.assert_called_once_with('42 2 /')
+            new.read_history_file.assert_called_once_with(target)
 
     def test_opt_in_and_startup_order(self):
         config = self.home / '.config'

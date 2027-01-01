@@ -1,5 +1,35 @@
 # Changelog
 
+## 2.7.3
+
+PyForth 2.7.3 is a maintenance release focused on internal organization,
+reliability and regression coverage.
+
+### Improvements
+
+- Restore single-line colored prompts on macOS when the optional
+  `gnureadline` package is installed. Import libedit history once and
+  keep the two history files separate.
+- Simplified interpreter, compiler and shell command processing.
+- Centralized PFSH builtin registration and dispatch.
+- Reorganized pipeline execution, tab completion and library validation.
+- Documented the extension interface between PyForth and PFSH.
+- Preserved recursion depth and saved-library compatibility.
+
+### Testing
+
+- Expanded the regression suite from 329 to 340 tests.
+- Added coverage for job control, redirects, completion, command execution
+  and recursion.
+- Corrected Windows path handling in regression tests.
+- Verified colored prompts, Tab completion and line wrapping on macOS
+  with the status bar enabled and disabled.
+
+### Compatibility
+
+Existing libraries and startup configurations require no migration.
+Without GNU readline, libedit retains the two-line colored prompt.
+
 ## 2.7.2
 
 - Prevent Tab completion from overwriting colored prompts under libedit.

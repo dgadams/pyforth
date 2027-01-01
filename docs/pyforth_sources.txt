@@ -53,6 +53,20 @@ try:
     import readline
 except ImportError:
     readline = None
+
+# Apple libedit emits marked colors before the visible prompt. Load GNU
+# readline last so input() and the completer use the same editor.
+_libedit_history = None
+if (sys.platform == 'darwin' and readline is not None
+        and 'libedit' in (readline.__doc__ or '')):
+    try:
+        import gnureadline
+    except ImportError:
+        pass
+    else:
+        _libedit_history = readline
+        readline = gnureadline
+
 try:
     import termios
     import tty
@@ -60,7 +74,7 @@ except ImportError:
     termios = tty = None
     import msvcrt
 
-VERSION = "2.7.2"
+VERSION = "2.7.3"
 
 _COLORS = "black red green yellow blue magenta cyan white".split()
 _STYLES = dict(reset=0, bold=1, dim=2, underline=4, reverse=7)
@@ -1230,6 +1244,33 @@ def _history_paths():
             os.path.expanduser('~/.pyforth_history'))
 
 
+def _load_history():
+    """Read the selected editor's history and return its save destination.
+
+    On the first GNU session after libedit, let libedit decode its own
+    escaped entries. Copy only newly read entries into GNU history and
+    never replace the original file with a different format.
+    """
+    history, legacy = _history_paths()
+    path = history if os.path.exists(history) else legacy
+    if _libedit_history is None:
+        with contextlib.suppress(OSError):
+            readline.read_history_file(path)
+        return history
+
+    destination = history + '.gnu'
+    with contextlib.suppress(OSError):
+        if os.path.exists(destination):
+            readline.read_history_file(destination)
+        else:
+            first = _libedit_history.get_current_history_length() + 1
+            _libedit_history.read_history_file(path)
+            last = _libedit_history.get_current_history_length()
+            for index in range(first, last + 1):
+                readline.add_history(_libedit_history.get_history_item(index))
+    return destination
+
+
 def _enable_ansi():
     """Let the older Windows console interpret escape codes; no-op elsewhere."""
     if os.name != 'nt':
@@ -1391,11 +1432,8 @@ class Terminal:
         libedit = 'libedit' in (readline.__doc__ or '')
         readline.parse_and_bind(
             "bind ^I rl_complete" if libedit else "tab: complete")
-        hist_file, legacy = _history_paths()
         readline.set_history_length(1000)
-        with contextlib.suppress(OSError):
-            path = hist_file if os.path.exists(hist_file) else legacy
-            readline.read_history_file(path)
+        hist_file = _load_history()
         atexit.register(self._save_history, hist_file)
 
     @staticmethod
