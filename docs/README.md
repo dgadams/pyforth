@@ -1,7 +1,6 @@
 # PyForth documentation
 
 - [Language reference (PDF)](pyforth-reference.pdf)
-- [Migration notes](migration.md)
 - [Release notes](../CHANGELOG.md)
 
 Run the commands below from the repository root. Only the manual build

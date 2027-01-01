@@ -119,7 +119,7 @@ checks.
   `' dup typeof` prints `Word` instead of `_Word`.
 - Python code that reads the built-in table must migrate from `WORD_INFO`
   to `CORE_VOCABULARY` and its immutable `WordSpec` entries. See the
-  [migration notes](docs/migration.md). The saved library format is unchanged.
+  [README](README.md). The saved library format is unchanged.
 - The terminal regression test now waits for command output before accepting
   a redrawn prompt during libedit completion and history recall.
 - Plain PyForth help now lists only its own startup files. PFSH help
@@ -175,7 +175,7 @@ checks.
 - Rename the bundled `pyforth.conf` to `pyforth.fs` beside `pyforth.py`.
   Both programs load it first. Move personal settings from
   `~/.config/pyforth.conf` to `~/.config/pyforth/pyforth.fs`. See the
-  [migration guide](docs/migration.md).
+  [README](README.md).
 - Add `{shortcwd}` to PyForth and PFSH prompts. It abbreviates the home
   directory as `~` and leaves paths outside it unchanged. Use `{cwd}`
   for the full path.
@@ -191,7 +191,7 @@ checks.
 - Add `type`, `which`, `source`, `umask`, `exec` and `exit` as session commands.
   **Breaking behavior** applies to `$ exec` and `$ exit`. Use `$$` to isolate them.
 - Add `--strict`, `--trace` and spelling suggestions. See the
-  [migration guide](docs/migration.md).
+  [README](README.md).
 
 ## 2.0.0
 
@@ -245,7 +245,7 @@ checks.
 - Launch simple PFSH commands directly on Linux and macOS, including
   background jobs. Expand unquoted filenames and keep quoted arguments intact.
 - Keep simple `$ cd`, `$ export` and `$ unset` changes in PFSH. Add session
-  commands for directory display and job control. See the [migration notes](docs/migration.md)
+  commands for directory display and job control. See the [README](README.md)
   for the change in how `$ kill` interprets numbers.
 - Delegate complex lines to the system shell. Use `$$ ` to force a child.
 - Include the configured `cls` synonym for `page` in both programs.
@@ -257,7 +257,7 @@ checks.
   live in `pfsh.py`, and `shell.fs` contains only Forth.
 - Keep all 257 configured PyForth names and all 24 PFSH additions.
   List them with `words-in shell` in PFSH. See the
-  [migration notes](docs/migration.md) for manually loaded shell libraries.
+  [README](README.md) for manually loaded shell libraries.
 - Document both programs in the [availability guide](docs/vocabulary.md),
   reference pages and alphabetical index. Split the regression suite into
   interpreter and shell tests and run both from either executable.
@@ -311,7 +311,7 @@ checks.
 - Restore `pick`, `roll` and `2over`. Add inclusive `between?`, substring
   test `contains?`, stable `sort-by`, `partition`, `file-size` and `cwd`.
 - Make `keys` dictionary-specific. Replace `push` with `append` and `??` with
-  `.s`. Keep `q`, `quit` and `sh`. See [migration notes](docs/migration.md).
+  `.s`. Keep `q`, `quit` and `sh`. See [README](README.md).
 - Improve execution token display and constant descriptions in `help` and
   `see`. Reject unterminated printed comments and unnamed `: ;` definitions.
   Accept `-h` for help. Simplify compilation and block validation.
@@ -323,7 +323,7 @@ checks.
 - Include `sh` and `sh?` alongside `append-line` and `getenv-or` in the standard
   library. Remove the Unix shortcuts `ls` and `pwd`.
 - Implement eight stack and arithmetic words in Forth. Move 18 helpers to
-  [extras.fs](docs/migration.md#optional-vocabulary).
+  [extras.fs](extras.fs).
 - Recognize inline aliases for `then`, reject duplicate locals and recover
   from compilation errors caught during `evaluate`.
 

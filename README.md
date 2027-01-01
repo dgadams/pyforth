@@ -9,7 +9,7 @@ not aim for full ANS Forth or Gforth compatibility.
 [Word reference](docs/pyforth-reference.pdf#page=42) ·
 [Alphabetical index](docs/pyforth-reference.pdf#page=87) · [Examples](examples/examples.fs) ·
 [Extending PyForth](docs/extensions.md) ·
-[Migration notes](docs/migration.md) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
+[Changelog](CHANGELOG.md) · [MIT license](LICENSE)
 
 ## Choose PyForth or PFSH
 
@@ -24,7 +24,7 @@ PyForth can already run a shell command from a string and capture output.
 
 [Complete vocabulary by program and source file](docs/vocabulary.md) ·
 [PyForth startup](#pyforth-startup-order) · [PFSH startup](#pfsh-startup-order) ·
-[Upgrade instructions](docs/migration.md)
+[Upgrade instructions](CHANGELOG.md)
 
 ## Quick start
 
@@ -296,12 +296,11 @@ For text and files, try `contains?`, `cwd` and `file-size`.
 ~~~
 
 Use `append` for the old `push` alias and `.s` for `??`. Use `keys` on
-dictionaries and `list` to convert other iterables. See the
-[migration notes](docs/migration.md) for compatibility options.
+dictionaries and `list` to convert other iterables. See [Complete vocabulary](docs/vocabulary.md) for the current names.
 
 The default library includes `phi`, `time` and `date`. For specialized math
 and collection helpers such as `hypot` and `zip`, see the
-[optional vocabulary](docs/migration.md#optional-vocabulary).
+[optional vocabulary](docs/vocabulary.md).
 
 ## Command-line options
 
@@ -553,7 +552,7 @@ Use `$` explicitly for command names that collide with Forth words.
 
 **Upgrade caution.** Previously `$ exec` and `$ exit` ran in a child.
 Use `$$ exec program` and `$$ exit 7` for child-only effects. See the
-[migration guide](docs/migration.md) before running existing scripts.
+[changelog](CHANGELOG.md) before running existing scripts.
 
 Place `--strict` and `--trace` before other PFSH options. For example,
 
