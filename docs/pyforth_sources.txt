@@ -1192,6 +1192,21 @@ PARSE_SKIP = {
 }
 
 
+def _operand_count(tok, binding):
+    """Count following names in a token stream after resolving the binding.
+
+    Syntax supplies its own count. A live Word and a library WordSpec carry
+    the same parsing metadata. Compiled literals and shadowed core names
+    supply none. Definers get a name from the caller in compiled bodies,
+    and the handwritten scanner handles declarations separately.
+    """
+    if isinstance(binding, (Word, WordSpec)):
+        if binding.defines:
+            return 0
+        return PARSE_SKIP.get(tok, binding.names)
+    return PARSE_SKIP.get(tok, 0)
+
+
 # The token after one of these is a plain name, even if it looks like a
 # comment or string opener.
 NAME_WORDS = {*PARSE_SKIP, 'help', 'see', 'words-like', 'save-word'}
@@ -1882,7 +1897,7 @@ def tokenize(line):
 
 
 # ----------------------------------------------------------------------
-# Saved source libraries
+# Python dependency checks for saved source libraries
 # ----------------------------------------------------------------------
 
 class _SeparateScopes(ast.NodeTransformer):
@@ -2135,6 +2150,10 @@ def _check_python(word, env):
                     known.add(sym.get_name())
 
 
+# ----------------------------------------------------------------------
+# Compile-time dependencies and portable literals
+# ----------------------------------------------------------------------
+
 class SaveTracker:
     """Collect reload requirements for one definition, including [ ... ]."""
 
@@ -2230,6 +2249,10 @@ def _portable_literal(raw):
     return value
 
 
+# ----------------------------------------------------------------------
+# Managed records and handwritten destination bindings
+# ----------------------------------------------------------------------
+
 def _record_name(rows, saved=(), manual=()):
     """Verify a managed record and return its normalized binding name.
 
@@ -2266,12 +2289,9 @@ def _record_name(rows, saved=(), manual=()):
                     continue
                 if token in (':', ':noname', 'py:', ';py'):
                     raise ValueError
-                count = PARSE_SKIP.get(token, 0)
-                spec = CORE_VOCABULARY.get(token)
-                if (spec and not spec.defines and token not in local
-                        and token not in saved and token not in manual):
-                    count = max(count, spec.names)
-                i += 1 + count
+                shadowed = token in local or token in saved or token in manual
+                spec = None if shadowed else CORE_VOCABULARY.get(token)
+                i += 1 + _operand_count(token, spec)
             if tokens[i + 1:] not in ([], ['immediate']):
                 raise ValueError
         elif len(rows) == 1 and len(tokens) == 3 and tokens[1] == 'constant':
@@ -2339,13 +2359,17 @@ def _index_manual(tokens, manual, aliases, saved):
             current = None
         else:
             spec = CORE_VOCABULARY.get(action)
-            for _ in range(PARSE_SKIP.get(action, spec.names if spec else 0)):
+            for _ in range(_operand_count(action, spec)):
                 if next(stream, None) is None:
                     raise ValueError(uncertain)
     if current is not None or interpreting:
         raise ValueError(uncertain)
     tokens.clear()
 
+
+# ----------------------------------------------------------------------
+# Library indexing and atomic publication
+# ----------------------------------------------------------------------
 
 class Library:
     """Read and append source records, remembering each destination per VM."""
@@ -2751,15 +2775,6 @@ class Forth(Terminal):
         name = raw.lower()
         return self.syntax_aliases.get(name, name)
 
-    @staticmethod
-    def _operand_count(tok, word):
-        """Names parsed from a body, excluding names supplied by callers."""
-        if isinstance(word, Word):
-            if word.defines:
-                return 0
-            return PARSE_SKIP.get(tok, word.names)
-        return PARSE_SKIP.get(tok, 0)
-
     def _structure(self, tokens, start=0):
         """Skip parsed names so HELP IF cannot open a conditional."""
         i = start
@@ -2767,7 +2782,7 @@ class Forth(Terminal):
             tok = self._token_name(tokens[i])
             word = getattr(tokens[i], 'word', None) or self.words.get(tok)
             yield i, tok, word
-            i += 1 + self._operand_count(tok, word)
+            i += 1 + _operand_count(tok, word)
 
     def _open_block_depth(self, tokens):
         """Return nesting depth of unclosed IF/DO/BEGIN/CASE blocks."""
@@ -3056,7 +3071,7 @@ class Forth(Terminal):
                     self._compiler_input = outer
             self.current_def.append(_Ref(raw, word))
             # Arguments such as HELP CHAR are names, not instructions.
-            count = self._operand_count(tok, word)
+            count = _operand_count(tok, word)
             if word.name == "'" and word.kind == "builtin" and i < len(tokens):
                 name = tokens[i].lower()
                 self._tracker.uses(name, self.words.get(name))
