@@ -19,6 +19,7 @@ pyforth-example.tmp
 *.md
 !README.md
 !docs/extensions.md
+!docs/pyforth-reference.md
 # Local exports and portable builds
 /pyforth_sources.txt
 /dist/

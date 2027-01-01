@@ -16,7 +16,7 @@ sys.path.insert(0, str(ROOT))
 from pyforth import VERSION
 
 FILES = ('pyforth.py', 'pfsh.py', 'pyforth.fs', 'stdlib.fs', 'shell.fs',
-         'docs/pyforth-reference.pdf', 'LICENSE')
+         'docs/pyforth-reference.pdf', 'docs/pyforth-reference.md', 'LICENSE')
 
 
 def matches(folder, stage):

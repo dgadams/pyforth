@@ -16,6 +16,38 @@ ROOT = Path(pyforth.__file__).parent
 
 
 class CompilerExtensions(unittest.TestCase):
+    def test_reference_examples(self):
+        source = (ROOT / 'docs' / 'extensions.md').read_text(encoding='utf-8')
+        blocks = []
+        language, body = None, []
+        for line in source.splitlines():
+            if line.startswith('```'):
+                if language is None:
+                    language, body = line[3:].strip(), []
+                else:
+                    blocks.append((language, '\n'.join(body)))
+                    language, body = None, []
+            elif language is not None:
+                body.append(line)
+
+        python_blocks = [code for language, code in blocks if language == 'python']
+        for index, code in enumerate(python_blocks):
+            with self.subTest(language='python', example=index), \
+                    contextlib.redirect_stdout(io.StringIO()):
+                exec(compile(code, f'extensions-example-{index}', 'exec'),
+                     {'vm': Forth()})
+
+        forth_blocks = [code for language, code in blocks if language == 'forth']
+        expected = ['5.0', '0', pyforth.VERSION]
+        self.assertEqual(len(forth_blocks), len(expected))
+        for index, (code, result) in enumerate(zip(forth_blocks, expected)):
+            with self.subTest(language='forth', example=index), \
+                    contextlib.redirect_stdout(io.StringIO()) as output:
+                vm = Forth()
+                for line in code.splitlines():
+                    vm.feed_line(line)
+                self.assertEqual(output.getvalue().strip(), result)
+
     def test_example_both_launchers(self):
         for cls in (Forth, Shell):
             with self.subTest(cls=cls), contextlib.redirect_stdout(io.StringIO()) as out:

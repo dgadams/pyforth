@@ -2,6 +2,7 @@
 
 ## Documentation workflow
 
+- [Language reference (Markdown)](pyforth-reference.md)
 - [Language reference (PDF)](pyforth-reference.pdf)
 - [Release notes](../CHANGELOG.md)
 
@@ -12,21 +13,25 @@ requires ReportLab. The interpreter and test suite use the standard library.
 
 Run `python3 tools/make_portable.py` from the repository root after
 refreshing the manual. On Windows use `py tools/make_portable.py`.
-This uses the checked-in PDF and the standard library. It produces a
-versioned directory and a ZIP under `dist/`. The ZIP contains one folder
-with the same seven files. Only the files listed in the packaging script
-are included.
+This uses the checked-in PDF and Markdown reference and the standard library.
+It produces a versioned directory and a ZIP under `dist/`. The ZIP contains
+one folder with the same eight files. Only the files listed in the packaging
+script are included.
 
 If the folder has changed since your last build, choose a new destination
 with `--output /path/to/new/builds`. Keep your own Forth libraries outside
 the distribution folder.
 
-### Building the reference PDF
+### Building the reference files
 
-The reference is generated from the sources in `docs/content/`, the word
+The reference files are generated from the sources in `docs/content/`, the word
 metadata in `pyforth.py` and `pfsh.py`, `docs/extensions.md`, and the root
-`LICENSE`. Build it after changing any of those sources. The process refreshes
-generated vocabulary files and page links before rendering the PDF.
+`LICENSE`. Build them after changing any of those sources. The Markdown edition
+provides searchable text, tables, and direct links to topics and word entries.
+The PDF provides paginated reading, stack diagrams, and page links. Both are
+shipped in the portable ZIP and as separate release assets, so readers can
+choose either format. They keep the same chapter and topic order. The process
+refreshes generated vocabulary files and PDF page links before rendering both.
 
 #### Manual rebuild on macOS or Linux
 
@@ -66,22 +71,24 @@ generated vocabulary files and page links before rendering the PDF.
    python3 docs/manual.py --check-index
    ~~~
 
-6. Render the reference PDF:
+6. Render both reference formats:
 
    ~~~sh
    python3 docs/manual.py
+   python3 docs/manual.py --format markdown
    ~~~
 
-   This replaces `docs/pyforth-reference.pdf`. To render a preview instead,
+   These replace `docs/pyforth-reference.pdf` and
+   `docs/pyforth-reference.md`. To render a PDF preview instead,
    pass an output path:
 
    ~~~sh
    python3 docs/manual.py --output /path/to/preview.pdf
    ~~~
 
-7. Open the PDF and check the contents links, word-reference links, page
-   numbers, and any section you changed. The Extensions section is generated
-   from `docs/extensions.md`.
+7. Check the Markdown contents and word links, then open the PDF and check its
+   contents links, word-reference links, page numbers and any changed section.
+   The Extensions section in both formats is generated from `docs/extensions.md`.
 8. If you activated `.venv-docs`, leave it with `deactivate` when finished.
 
 The repository script runs the same steps automatically. From the repository
@@ -93,7 +100,7 @@ root, use
 
 It checks Python and ReportLab, installing ReportLab in `.venv-docs` if
 needed. That installation requires internet access. It then runs the update,
-check, and build commands above.
+check, and builds both formats.
 
 For a preview at another path
 
@@ -115,13 +122,14 @@ py -m venv .venv-docs
 python -m pip install reportlab
 ~~~
 
-Refresh and check generated files, build the PDF, and deactivate the
+Refresh and check generated files, build both references, and deactivate the
 environment:
 
 ~~~powershell
 python docs/manual.py --update-index
 python docs/manual.py --check-index
 python docs/manual.py
+python docs/manual.py --format markdown
 deactivate
 ~~~
 
@@ -151,12 +159,21 @@ Documentation sources live in `docs/content/`.
 - `library-words.json` contains bundled library descriptions and stack effects.
 - `word-examples.txt` contains per-word examples. Use `~NL~` for line breaks.
 
+`docs/pyforth-reference.pdf` and `docs/pyforth-reference.md` are generated
+outputs. Edit the sources above, then rebuild both with
+`./docs/build-reference.sh`; do not make content edits directly in either
+output because the next build replaces them. `python3 docs/manual.py` builds
+the PDF, while `python3 docs/manual.py --format markdown` builds the Markdown.
+Use `--output /path/to/preview.pdf` for a PDF preview. Markdown anchors are
+generated from the same chapter, topic and word data as the PDF bookmarks and
+index links.
+
 Shared built-in word metadata comes from `pyforth.py`. PFSH descriptions
 come from `SHELL_DOCS` in `pfsh.py`. The manual and availability guide
 use both dictionaries without loading personal configuration. The guide
 also lists the optional names from `extras.fs`. Edit these sources rather
 than the generated `vocabulary.md`. After changing the
-vocabulary or layout, rebuild the PDF and index. To check the index without
+vocabulary or layout, rebuild both references and the index. To check the index without
 writing it, run `python3 docs/manual.py --check-index`.
 
 The PDF includes the [project license](../LICENSE) from the repository root.
@@ -164,7 +181,7 @@ Rebuild it after changing the license or interpreter version.
 
 ### Adding material to the Extensions section
 
-Edit `docs/extensions.md` for the reader-facing Extensions section. Each `##` heading becomes a topic in the PDF section directory. Use `###` and `####` headings inside a topic; the builder keeps each `###` subsection together when it fits on a page. Long subsections continue onto another page. `docs/README.md` contains contributor instructions and is not included in the PDF. Keep examples and tables in the Markdown supported by the builder. Run `./docs/build-reference.sh` from the project root, then check the section links and page breaks.
+Edit `docs/extensions.md` for the reader-facing Extensions section. Each `##` heading becomes a topic in the PDF section directory and a linked topic in Markdown. Use `###` and `####` headings inside a topic; the builder keeps each `###` subsection together when it fits on a page. Long subsections continue onto another page. `docs/README.md` contains contributor instructions and is not included in either reference. Keep examples and tables in the Markdown supported by the builder. Run `./docs/build-reference.sh` from the project root, then check Markdown links and tables and PDF section links and page breaks.
 
 Guide descriptions in `content/guides.json` can use `@builtin@`, `@library@`,
 `@configured@`, `@shared@`, `@shell@`, `@extras@` and `@total@` for vocabulary counts.

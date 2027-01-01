@@ -666,6 +666,87 @@ def render_reference_row(row, y):
     return y - height
 
 
+def markdown_escape(value):
+    return value.replace('\\', '\\\\').replace('|', r'\|')
+
+
+def markdown_id(prefix, value):
+    encoded = ''.join(c.lower() if c.isalnum() else f'-{ord(c):x}-' for c in value)
+    return f'{prefix}-{encoded.strip("-")}'
+
+
+def build_markdown(output):
+    """Write a Markdown edition from the same content as the PDF."""
+    lines = [f'# PyForth {VERSION}: Guide and Reference', '',
+             'PyForth and PFSH, the optional Forth shell.', '',
+             f'{len(common)} shared names and {len(shell)} PFSH additions.', '',
+             f'License: {LICENSE[1]} / {LICENSE[0]}', '', '<a id="contents"></a>',
+             '## Contents', '', f'1. [Introduction](#{markdown_id("chapter", "Introduction")})']
+    for chapter in dict.fromkeys(lesson['chapter'] for lesson in lessons):
+        lines.append(f'- [{chapter}](#{markdown_id("chapter", chapter)})')
+        for lesson in (item for item in lessons if item['chapter'] == chapter):
+            lines.append(f'  - [{lesson["title"]}](#{markdown_id("lesson", lesson["title"])})')
+    lines += [f'- [Extensions](#{markdown_id("chapter", "Extensions")})']
+    for title, _ in EXTENSION_SECTIONS:
+        lines.append(f'  - [{title}](#{markdown_id("extension", title)})')
+    lines += [f'- [Word reference](#{markdown_id("chapter", "Word reference")})']
+    for title, *_ in sections2:
+        lines.append(f'  - [{title}](#{markdown_id("topic", title)})')
+    lines += [f'- [Alphabetical word index](#{markdown_id("chapter", "Alphabetical word index")})',
+              f'- [License](#{markdown_id("chapter", "License")})', '',
+             f'<a id="{markdown_id("chapter", "Introduction")}"></a>',
+             f'## {PREFACE["title"]}', '']
+    lines.extend(p for p in PREFACE['paragraphs'])
+    for chapter in dict.fromkeys(lesson['chapter'] for lesson in lessons):
+        lines += ['', f'<a id="{markdown_id("chapter", chapter)}"></a>', f'## {chapter}']
+        for lesson in (item for item in lessons if item['chapter'] == chapter):
+            lines += ['', f'<a id="{markdown_id("lesson", lesson["title"])}"></a>',
+                      f'### {lesson["title"]}', '', lesson['lead'], '']
+            for block in lesson['sections']:
+                lines += [f'#### {block["heading"]}', '', block['description'], '']
+                if 'steps' in block:
+                    lines += block['steps'] + ['']
+                else:
+                    lines += ['```forth', *block['code'], '```', '']
+                if 'expected' in block:
+                    expected = html.escape(block['expected'].rstrip('\n'), quote=False)
+                    expected = re.sub(r' +(?=\n|$)',
+                                      lambda match: '&#32;' * len(match[0]), expected)
+                    lines += ['Output:', '', '<pre>', expected, '</pre>', '']
+            if lesson.get('close'):
+                lines += [lesson['close'], '']
+    lines += ['', f'<a id="{markdown_id("chapter", "Extensions")}"></a>', '## Extensions', '']
+    for title, body in EXTENSION_SECTIONS:
+        lines += [f'<a id="{markdown_id("extension", title)}"></a>', f'### {title}', '']
+        lines.extend(body)
+    lines += ['', f'<a id="{markdown_id("chapter", "Word reference")}"></a>', '## Word reference', '',
+              'Stack effects show the input and output stacks as `( before -- after )`. '
+              'The rightmost item is the top of the stack.', '']
+    for title, desc, example, words in sections2:
+        lines += [f'<a id="{markdown_id("topic", title)}"></a>', f'### {title}', '', desc, '', '```forth', example, '```', '',
+                  '| Word | Stack effect | Description | Example |',
+                  '|---|---|---|---|']
+        for word in words:
+            description, effect = data[word]
+            _, _, source_names = split_effect(effect)
+            if source_names:
+                description += ' (reads ' + ', '.join(source_names) + ' from source)'
+            example_text = examples[word].replace('~NL~', '<br>')
+            lines.append(f'| <a id="{markdown_id("word", word)}"></a>`{markdown_escape(word)}` | `{markdown_escape(effect)}` '
+                         f'| {markdown_escape(description)} | `{markdown_escape(example_text)}` |')
+        for note in section_notes[title]:
+            lines += ['', f'#### {note["heading"]}', '']
+            lines.extend(note['paragraphs'])
+    lines += ['', f'<a id="{markdown_id("chapter", "Alphabetical word index")}"></a>',
+              '## Alphabetical word index', '']
+    lines += [f'[`{w}`](#{markdown_id("word", w)})' for w in
+              sorted(data, key=lambda x: (x.lower(), x))]
+    lines += ['', f'<a id="{markdown_id("chapter", "License")}"></a>',
+              '## License', '', LICENSE[1], '']
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text('\n'.join(lines), encoding='utf-8')
+
+
 def build(output):
     """Render the task-based reference to a PDF."""
     global c
@@ -729,7 +810,7 @@ def build(output):
                 y -= 42
             else:
                 y -= 4
-            txt(36, y, 'WORD / STACK EFFECT / EXAMPLE', 'Helvetica-Bold', 8, teal)
+            txt(36, y, 'WORD / STACK EFFECT / DESCRIPTION / EXAMPLE', 'Helvetica-Bold', 8, teal)
             y -= 12
             line(36, y, 576, y)
             y -= 5
@@ -933,6 +1014,8 @@ def source_bundle():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path, default=ROOT / 'docs' / 'pyforth-reference.pdf')
+    parser.add_argument('--format', choices=('pdf', 'markdown'), default='pdf',
+                        help='Output format (default: pdf)')
     index_options = parser.add_mutually_exclusive_group()
     index_options.add_argument('--update-index', action='store_true', help='Update generated text files')
     index_options.add_argument('--check-index', action='store_true', help='Check generated text files')
@@ -951,6 +1034,12 @@ def main():
             elif not path.exists() or path.read_text(encoding='utf-8') != text:
                 parser.exit(1, f'{path.name} is stale. Run docs/manual.py --update-index.\n')
     else:
-        build(args.output)
+        output = args.output
+        if args.format == 'markdown' and output == ROOT / 'docs' / 'pyforth-reference.pdf':
+            output = ROOT / 'docs' / 'pyforth-reference.md'
+        if args.format == 'markdown':
+            build_markdown(output)
+        else:
+            build(output)
 if __name__ == '__main__':
     main()

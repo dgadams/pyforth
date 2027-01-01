@@ -40,6 +40,8 @@ echo "Updating and checking the index and source bundle..."
 "$python_command" docs/manual.py --update-index
 "$python_command" docs/manual.py --check-index
 
-echo "Building the reference PDF..."
+echo "Building the PDF reference..."
 "$python_command" docs/manual.py "$@"
+echo "Building the Markdown reference..."
+"$python_command" docs/manual.py --format markdown
 echo "Reference build complete."

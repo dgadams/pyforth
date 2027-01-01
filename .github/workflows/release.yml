@@ -1,0 +1,154 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+
+jobs:
+  tests:
+    uses: ./.github/workflows/tests.yml
+    permissions:
+      contents: read
+
+  draft-release:
+    needs: tests
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Check out the tagged release
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+
+      - name: Validate the tag and extract release notes
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          python3 - <<'PY'
+          import os
+          import re
+          import subprocess
+          from pathlib import Path
+
+          tag = os.environ['RELEASE_TAG']
+          if not re.fullmatch(r'v\d+\.\d+\.\d+', tag):
+              raise SystemExit(f'Unexpected release tag: {tag}')
+          version = tag[1:]
+
+          source = Path('pyforth.py').read_text(encoding='utf-8')
+          match = re.search(r'^VERSION = "([^"]+)"$', source, re.MULTILINE)
+          if not match or match.group(1) != version:
+              raise SystemExit(f'{tag} does not match pyforth.py VERSION')
+          if Path('README.md').read_text(encoding='utf-8').splitlines()[0] != (
+                  f'# PyForth {version}'):
+              raise SystemExit(f'README.md does not identify PyForth {version}')
+
+          changelog = Path('CHANGELOG.md').read_text(encoding='utf-8').splitlines()
+          heading = f'## {version}'
+          try:
+              start = changelog.index(heading)
+          except ValueError:
+              raise SystemExit(f'CHANGELOG.md has no {heading} section') from None
+          end = next((i for i in range(start + 1, len(changelog))
+                      if changelog[i].startswith('## ')), len(changelog))
+          notes = '\n'.join(changelog[start + 1:end]).strip()
+          if not notes:
+              raise SystemExit(f'{heading} has no release notes')
+          Path('release-notes.md').write_text(notes + '\n', encoding='utf-8')
+
+          tagged = subprocess.check_output(
+              ['git', 'describe', '--tags', '--exact-match', 'HEAD'], text=True
+          ).strip()
+          if tagged != tag:
+              raise SystemExit(f'Checked out {tagged}, expected {tag}')
+          PY
+
+      - name: Build both reference formats
+        run: ./docs/build-reference.sh
+
+      - name: Verify generated files are current
+        run: git diff --exit-code -- README.md docs/word-index.json docs/vocabulary.md docs/pyforth_sources.txt docs/pyforth-reference.pdf docs/pyforth-reference.md
+
+      - name: Build the portable package
+        run: python3 tools/make_portable.py --output dist
+
+      - name: Verify versions and package contents
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          python3 - <<'PY'
+          import os
+          import subprocess
+          from pathlib import Path
+          from zipfile import ZipFile
+
+          version = os.environ['RELEASE_TAG'][1:]
+          for program in ('pyforth.py', 'pfsh.py'):
+              output = subprocess.check_output(
+                  ['python3', program, '--version'], text=True).strip()
+              if output != f'{program[:-3]} {version}':
+                  raise SystemExit(f'Unexpected version output: {output}')
+
+          archive = next(Path('dist').glob('pyforth-*.zip'))
+          stem = archive.stem
+          if stem != f'pyforth-{version}':
+              raise SystemExit(f'Unexpected package name: {stem}')
+          with ZipFile(archive) as package:
+              name = f'{stem}/pyforth.py'
+              source = package.read(name)
+              mode = package.getinfo(name).external_attr >> 16
+              if not mode & 0o111:
+                  raise SystemExit('pyforth.py is not executable in the ZIP')
+              if f'VERSION = "{version}"'.encode() not in source:
+                  raise SystemExit('The ZIP contains the wrong interpreter version')
+              if len(package.namelist()) != 8:
+                  raise SystemExit('Unexpected portable package contents')
+          if not (Path('dist') / stem / 'pyforth.py').stat().st_mode & 0o111:
+              raise SystemExit('pyforth.py is not executable in the package folder')
+          PY
+
+      - name: Create SHA-256 checksum
+        run: |
+          python3 - <<'PY'
+          from hashlib import sha256
+          from pathlib import Path
+
+          archive = next(Path('dist').glob('pyforth-*.zip'))
+          digest = sha256(archive.read_bytes()).hexdigest()
+          archive.with_suffix(archive.suffix + '.sha256').write_text(
+              f'{digest}  {archive.name}\n', encoding='utf-8')
+          PY
+
+      - name: Create or refresh the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          version="${RELEASE_TAG#v}"
+          archive="dist/pyforth-${version}.zip"
+          checksum="${archive}.sha256"
+          reference_pdf="docs/pyforth-reference.pdf"
+          reference_md="docs/pyforth-reference.md"
+          title="PyForth ${version}"
+
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            is_draft="$(gh release view "$RELEASE_TAG" --json isDraft --jq .isDraft)"
+            if [[ "$is_draft" != "true" ]]; then
+              echo "Release $RELEASE_TAG is already published; refusing to replace it." >&2
+              exit 1
+            fi
+            gh release upload "$RELEASE_TAG" "$archive" "$checksum" \
+              "$reference_pdf" "$reference_md" --clobber
+            echo "Refreshed draft assets; preserved its title and notes."
+          else
+            gh release create "$RELEASE_TAG" "$archive" "$checksum" \
+              "$reference_pdf" "$reference_md" \
+              --draft --title "$title" --notes-file release-notes.md
+          fi

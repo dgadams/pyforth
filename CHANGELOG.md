@@ -1,5 +1,27 @@
 # Changelog
 
+## 2.7.6
+
+PyForth 2.7.6 updates the Python extension guide and ships the language
+reference in Markdown and PDF formats.
+
+### Improvements
+
+- Rewrite the Extensions guide with clearer Python block, embedding and
+  compiler callback instructions, plus examples of interpreter internals.
+- Add matching contents, topic and word navigation to the Markdown reference.
+- Include both reference formats in portable packages and release assets.
+- Run documented Python and Forth extension examples in the regression suite.
+
+### Compatibility
+
+No intended language or command behavior changed.
+
+### Verification
+
+All 343 regression tests pass. Both reference formats build, and the portable
+package includes the PDF and Markdown references.
+
 ## 2.7.5
 
 PyForth 2.7.5 is a maintenance release focused on clearer internals and a more navigable reference.

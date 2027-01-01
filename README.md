@@ -1,14 +1,15 @@
-# PyForth 2.7.5
+# PyForth 2.7.6
 
 PyForth is a Forth-inspired interpreter written in Python. It runs interactively
 or executes `.fs` scripts. It uses Python objects on the data stack and does
 not aim for full ANS Forth or Gforth compatibility.
 
-[Guide and reference](docs/pyforth-reference.pdf) ·
+[Guide and reference (PDF)](docs/pyforth-reference.pdf) ·
+[Guide and reference (Markdown)](docs/pyforth-reference.md) ·
 [PFSH guide](docs/pyforth-reference.pdf#page=29) ·
 [Extensions](docs/pyforth-reference.pdf#page=42) ·
-[Word reference](docs/pyforth-reference.pdf#page=52) ·
-[Alphabetical index](docs/pyforth-reference.pdf#page=97) · [Examples](examples/examples.fs) ·
+[Word reference](docs/pyforth-reference.pdf#page=54) ·
+[Alphabetical index](docs/pyforth-reference.pdf#page=99) · [Examples](examples/examples.fs) ·
 [Extending PyForth](docs/extensions.md) ·
 [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
 
@@ -44,7 +45,7 @@ quotes around the expression in Command Prompt.
 - macOS, Linux or Windows
 
 The interpreter uses only the Python standard library. ReportLab is needed
-only to build the reference PDF.
+only to build the reference PDF; the Markdown reference uses no extra package.
 
 Install by unpacking the portable folder and keeping its files together.
 Both launchers read shared startup definitions; PFSH then loads its shell
@@ -58,8 +59,9 @@ control is available only on POSIX systems.
 Copy the portable folder to the destination computer, or extract the
 ZIP and open the folder inside it. You need Python 3.9 or newer and no
 third-party packages. The folder includes the two launchers, `pyforth.fs`,
-`stdlib.fs`, `shell.fs`, the reference PDF and the MIT license. Keep them
-together. The PDF opens offline.
+`stdlib.fs`, `shell.fs`, both reference formats and the MIT license. Keep them
+together. Open the PDF for a paginated copy or Markdown for a searchable,
+plain-text copy.
 
 On Linux or macOS, open a terminal in that folder and run
 
@@ -70,7 +72,7 @@ python3 pyforth.py -e '7 dup * . cr' --no-repl
 python3 pyforth.py
 ~~~
 
-The version commands should print `pyforth 2.7.5` and `pfsh 2.7.5`.
+The version commands should print `pyforth 2.7.6` and `pfsh 2.7.6`.
 The calculation prints `49`. At the `=>` prompt, type `bye` to exit.
 Use `python3 pfsh.py` for the shell. On Windows use `py` instead of
 `python3`. For full POSIX shell features use WSL.
@@ -826,7 +828,7 @@ Mark a named definition `immediate` to execute it during compilation.
 words through the live interpreter `vm`. Only load trusted extensions.
 
 See [the reference](docs/pyforth-reference.pdf#page=26) for the Forth
-and Python tutorials and [the compiler words](docs/pyforth-reference.pdf#page=56)
+and Python tutorials and [the compiler words](docs/pyforth-reference.pdf#page=58)
 for stack effects. Run [the example](examples/compiler.fs) with either launcher.
 
 ~~~sh

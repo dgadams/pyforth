@@ -31,13 +31,14 @@ class TestPortable(unittest.TestCase):
             subprocess.run(command, check=True, **options)
             folder = output / name
             expected = {'pyforth.py', 'pfsh.py', 'pyforth.fs', 'stdlib.fs',
-                        'shell.fs', 'pyforth-reference.pdf', 'LICENSE'}
+                        'shell.fs', 'pyforth-reference.pdf',
+                        'pyforth-reference.md', 'LICENSE'}
             self.assertEqual({p.name for p in folder.iterdir()}, expected)
             with ZipFile(output / (name + '.zip')) as archive:
                 self.assertCountEqual(archive.namelist(),
                                       [f'{name}/{file}' for file in expected])
                 for file in expected:
-                    original = ROOT / ('docs' if file.endswith('.pdf') else '') / file
+                    original = ROOT / ('docs' if file.endswith(('.pdf', '.md')) else '') / file
                     self.assertEqual((folder / file).read_bytes(), original.read_bytes())
                     self.assertEqual(archive.read(f'{name}/{file}'), original.read_bytes())
                 archive.extractall(home / 'unpacked')
