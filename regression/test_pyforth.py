@@ -1034,6 +1034,13 @@ class TestForth(unittest.TestCase):
             self.eval_line('help endif')
         self.assertIn('then: ( -- ) End of IF', out.getvalue())
 
+    def test_recursive_countdown(self):
+        """Nested calls must fit the original interpreter's recursion budget."""
+        # Older CPython versions count an extra level for callable objects.
+        depth = 112 if sys.version_info < (3, 12) else 130
+        self.f.feed_line(f': down dup 0 > if 1 - recurse then ; {depth} down')
+        self.assertEqual(self.f.stack, [0])
+
     def test_conditionals_case_and_loops(self):
         src = ': fact dup 1 > if dup 1 - recurse * then ; 5 fact'
         self.assertEqual(self.eval_line(src), [120])

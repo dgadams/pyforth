@@ -3259,8 +3259,18 @@ class Forth(Terminal):
             elif tok in self.control:
                 i = self.control[tok](tokens, i, source)
             else:
-                i = self._interpret_call_or_literal(raw, tok, tokens, i,
-                                                    source, direct)
+                # Compiled calls keep their original binding. Invoke here
+                # so recursive words do not retain an extra Python frame.
+                word = getattr(raw, 'word', None) or self.words.get(tok)
+                if word is None:
+                    value = self.parse_literal(raw)
+                    self.push(value)
+                    if direct and self._direct_constant(tokens, i, value):
+                        i += 2
+                else:
+                    if source and self._paused:
+                        self._tracker.uses(tok, word)
+                    i = self._invoke(word, tok, tokens, i)
 
     def _interpret_string(self, raw, tok):
         """Print, push or conditionally throw the decoded string."""
@@ -3281,23 +3291,6 @@ class Forth(Terminal):
             self._tick(self._next_token(tokens, i, tok).lower())
         else:
             self.push(self._defined_token(tok, tokens, i))
-
-    def _interpret_call_or_literal(self, raw, tok, tokens, i, source, direct):
-        """Run a bound call or parse a literal and return the next position.
-
-        Compiled references keep their bindings across redefinitions. Only
-        direct input can supply the source for a literal constant declaration.
-        """
-        word = getattr(raw, 'word', None) or self.words.get(tok)
-        if word is None:
-            value = self.parse_literal(raw)
-            self.push(value)
-            if direct and self._direct_constant(tokens, i, value):
-                return i + 2
-            return i
-        if source and self._paused:
-            self._tracker.uses(tok, word)
-        return self._invoke(word, tok, tokens, i)
 
     def _invoke(self, word, tok, tokens, i):
         """Call a word and return the next unread token position."""
