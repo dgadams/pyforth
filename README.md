@@ -1,8 +1,27 @@
 # PyForth 2.7.6
 
-PyForth is a Forth-inspired interpreter written in Python. It runs interactively
-or executes `.fs` scripts. It uses Python objects on the data stack and does
-not aim for full ANS Forth or Gforth compatibility.
+PyForth is a small Forth interpreter written in Python. Define and run Forth
+words interactively, use Python code inside Forth words, or choose PFSH for a
+Forth-oriented shell with pipelines and job control on POSIX systems. It uses
+Python objects on the data stack and does not aim for full ANS Forth or Gforth
+compatibility.
+
+## Try it
+
+Download the [portable ZIP from the latest release](https://github.com/dgadams/pyforth/releases/latest),
+extract it, and run this from the extracted folder:
+
+~~~sh
+python3 pyforth.py -e ': square dup * ; 7 square . cr' --no-repl
+~~~
+
+It prints `49`. On Windows, use `py` in place of `python3` and double quotes
+around the expression in Command Prompt. To start an interactive Forth prompt,
+run `python3 pyforth.py`; to start the Forth-oriented shell, run
+`python3 pfsh.py`.
+
+PyForth requires Python 3.9 or newer and uses only the standard library. No
+third-party packages are needed to run it.
 
 [Guide and reference (PDF)](docs/pyforth-reference.pdf) ·
 [Guide and reference (Markdown)](docs/pyforth-reference.md) ·
@@ -28,31 +47,14 @@ PyForth can already run a shell command from a string and capture output.
 [PyForth startup](#pyforth-startup-order) · [PFSH startup](#pfsh-startup-order) ·
 [Upgrade instructions](CHANGELOG.md)
 
-## Quick start
-
-From the project directory, run
-
-~~~sh
-python3 pyforth.py -e ': square dup * ; 7 square . cr' --no-repl
-~~~
-
-This prints `49`. On Windows, use `py` in place of `python3` and double
-quotes around the expression in Command Prompt.
-
 ## Requirements
 
-- Python 3.9 or newer
-- macOS, Linux or Windows
+PyForth runs on macOS, Linux and Windows. ReportLab is needed only to build
+the reference PDF; the Markdown reference uses no extra package.
 
-The interpreter uses only the Python standard library. ReportLab is needed
-only to build the reference PDF; the Markdown reference uses no extra package.
-
-Install by unpacking the portable folder and keeping its files together.
-Both launchers read shared startup definitions; PFSH then loads its shell
-configuration. PyForth routes input as Forth, while PFSH also accepts shell
-commands and sends unsupported POSIX syntax to `/bin/sh` unless `--strict` is
-enabled. Native Windows uses `cmd.exe` for explicit shell commands, and job
-control is available only on POSIX systems.
+PFSH also accepts shell commands and sends unsupported POSIX syntax to `/bin/sh`
+unless `--strict` is enabled. Native Windows uses `cmd.exe` for explicit shell
+commands; job control is available only on POSIX systems.
 
 ## Installation
 

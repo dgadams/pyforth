@@ -18,6 +18,7 @@ pyforth-example.tmp
 # Keep Markdown files local except README files
 *.md
 !README.md
+!RELEASE_CHECKLIST.md
 !docs/extensions.md
 !docs/pyforth-reference.md
 # Local exports and portable builds

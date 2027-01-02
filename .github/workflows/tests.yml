@@ -25,6 +25,11 @@ jobs:
             python: '3.12'
           - os: windows-latest
             python: '3.13'
+        exclude:
+          # Keep Python 3.11 coverage on Ubuntu; this macOS job is often
+          # delayed by hosted arm64 runner capacity.
+          - os: macos-latest
+            python: '3.11'
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
