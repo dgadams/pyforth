@@ -56,6 +56,11 @@ python3 -m unittest discover -s regression -v
 python3 tools/make_portable.py --output dist
 ```
 
+This updates the local `dist/pyforth-X.Y.Z/` folder and ZIP. The release
+workflow separately builds and uploads its ZIP on GitHub; it does not update
+the local `dist/` directory. Keep `dist/` ignored and don't commit those local
+builds.
+
 On Windows, use `py` in place of `python3` where appropriate. Check both
 launchers and the portable archive:
 
