@@ -270,7 +270,7 @@ def reference_row(word):
     _, _, source_names = split_effect(effect)
     if source_names:
         description += ' (reads ' + ', '.join(source_names) + ' from source)'
-    descriptions = wrap(description, 'Helvetica', 10, 520)
+    descriptions = wrap(description, 'Helvetica', 11, 520)
     diagram = diagram_parts(effect, 'D')
     return_effect = return_effects[word]
     return_diagram = diagram_parts(return_effect, 'R') if return_effect else []
@@ -278,7 +278,7 @@ def reference_row(word):
     if diagram_width(diagram) > 540 or diagram_width(return_diagram) > 540:
         raise ValueError(f'Stack diagram exceeds page width for {word!r}')
     code = code_lines(examples[word])
-    height = (56 + 13 * (len(descriptions) - 1) + 12 * (len(code) - 1)
+    height = (56 + 14 * (len(descriptions) - 1) + 14 * (len(code) - 1)
               + (0 if inline else 21) + (21 if return_diagram else 0))
     return (word, descriptions, diagram, return_diagram, inline, code, height)
 
@@ -656,12 +656,12 @@ def render_reference_row(row, y):
         draw_diagram(return_diagram, x, baseline)
     yy = baseline - 18
     for description in descriptions:
-        txt(36, yy, description, 'Helvetica', 10, ink)
-        yy -= 13
-    txt(36, yy - 2, 'Ex', 'Helvetica-Bold', 8, muted)
+        txt(36, yy, description, 'Helvetica', 11, ink)
+        yy -= 14
+    txt(36, yy - 2, 'Ex', 'Helvetica-Bold', 9, muted)
     for code_line in code:
-        txt(58, yy - 2, code_line, 'Courier', 9, navy)
-        yy -= 12
+        txt(58, yy - 2, code_line, 'Courier', 10, navy)
+        yy -= 14
     line(36, y - height + 3, 576, y - height + 3)
     return y - height
 
