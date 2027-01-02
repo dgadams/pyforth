@@ -1573,7 +1573,9 @@ class TestForth(unittest.TestCase):
             result = subprocess.run(
                 [sys.executable, link, '-e', '.s'], input='',
                 capture_output=True, text=True, timeout=5,
-                env={**os.environ, 'HOME': home, 'USERPROFILE': home})
+                env={**os.environ, 'HOME': home, 'USERPROFILE': home,
+                     'PYTHONPATH': os.pathsep.join(filter(None, (
+                         app, os.environ.get('PYTHONPATH', ''))))})
         self.assertEqual(result.stdout, '<2> 1 2 \n', result.stderr)
 
     def test_personal_symlink_keeps_bundled_require_directory(self):
