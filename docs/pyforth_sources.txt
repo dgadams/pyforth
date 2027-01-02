@@ -2510,7 +2510,7 @@ for offset, color in enumerate(_COLORS):
     _STYLES['bright-' + color] = 90 + offset
 
 
-VERSION = "3.0.0"
+VERSION = "3.0.1"
 
 
 def _style(name):
@@ -5739,8 +5739,12 @@ import contextlib
 import os
 import signal
 import sys
-import termios
 import time
+
+try:
+    import termios
+except ImportError:  # Windows has no POSIX terminal modes.
+    termios = None
 
 
 class _Job:

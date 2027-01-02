@@ -1,4 +1,4 @@
-# PyForth 3.0.0
+# PyForth 3.0.1
 
 PyForth is a small Forth interpreter written in Python. Define and run Forth
 words interactively, use Python code inside Forth words, or choose PFSH for a
@@ -119,7 +119,7 @@ python3 pyforth.py -e '7 dup * . cr' --no-repl
 python3 pyforth.py
 ~~~
 
-The version commands should print `pyforth 3.0.0` and `pfsh 3.0.0`.
+The version commands should print `pyforth 3.0.1` and `pfsh 3.0.1`.
 The calculation prints `49`. At the `=>` prompt, type `bye` to exit.
 Use `python3 pfsh.py` for the shell. On Windows use `py` instead of
 `python3`. For full POSIX shell features use WSL.

@@ -1,6 +1,6 @@
 # Modular Code Organization
 
-This directory contains the active PyForth 3.0.0 implementation. The
+This directory contains the active PyForth 3.0.1 implementation. The
 launchers and portable Forth libraries stay at this level. Runtime
 implementation is grouped in the `forth/` and `shell/` packages, each with a
 small public facade. Installed commands are defined in the root

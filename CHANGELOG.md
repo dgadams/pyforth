@@ -1,5 +1,26 @@
 # Changelog
 
+## 3.0.1
+
+PyForth 3.0.1 fixes Windows startup and regression coverage for the modular
+package layout.
+
+### Fixes
+
+- Make POSIX terminal-mode support optional so PFSH starts on Windows.
+- Expose the copied Forth package to the Windows subprocess configuration test.
+
+### Compatibility
+
+No Forth vocabulary or PFSH command interface changes. POSIX job control still
+uses terminal modes where available.
+
+### Verification
+
+All 343 regression tests pass. GitHub's eight-job test matrix passes, including
+Windows. The portable folder and ZIP were rebuilt and PFSH `-c` mode was
+verified.
+
 ## 3.0.0
 
 PyForth 3.0.0 reorganizes the interpreter and PFSH into focused Python

@@ -65,7 +65,7 @@ for offset, color in enumerate(_COLORS):
     _STYLES['bright-' + color] = 90 + offset
 
 
-VERSION = "3.0.0"
+VERSION = "3.0.1"
 
 
 def _style(name):

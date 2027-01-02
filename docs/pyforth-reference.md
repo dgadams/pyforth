@@ -1,4 +1,4 @@
-# PyForth 3.0.0: Guide and Reference
+# PyForth 3.0.1: Guide and Reference
 
 PyForth and PFSH, the optional Forth shell.
 
