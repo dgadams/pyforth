@@ -21,6 +21,8 @@ pyforth-example.tmp
 !RELEASE_CHECKLIST.md
 !docs/extensions.md
 !docs/pyforth-reference.md
+!docs/pyforth-vs-gforth.md
+!examples/README.md
 # Local exports and portable builds
 /pyforth_sources.txt
 /dist/

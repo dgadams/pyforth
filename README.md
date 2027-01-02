@@ -25,10 +25,13 @@ third-party packages are needed to run it.
 
 [Guide and reference (PDF)](docs/pyforth-reference.pdf) ·
 [Guide and reference (Markdown)](docs/pyforth-reference.md) ·
+[PyForth vs. Gforth and Standard Forth](docs/pyforth-vs-gforth.md) ·
 [PFSH guide](docs/pyforth-reference.pdf#page=29) ·
 [Extensions](docs/pyforth-reference.pdf#page=42) ·
 [Word reference](docs/pyforth-reference.pdf#page=54) ·
 [Alphabetical index](docs/pyforth-reference.pdf#page=99) · [Examples](examples/examples.fs) ·
+[Examples guide](examples/README.md) · [Python helpers](examples/py-tools.fs) ·
+[Helper demo](examples/py-tools-demo.fs) ·
 [Extending PyForth](docs/extensions.md) ·
 [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
 
