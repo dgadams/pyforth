@@ -1,8 +1,8 @@
-# PyForth and PFSH 2.7.7 vocabulary
+# PyForth and PFSH 3.0.0 vocabulary
 
 With the bundled configuration, **PyForth has 270 names**. **PFSH has 294**, including every PyForth name. Personal configuration can add or replace words.
 
-Run `python3 pfsh.py` for PFSH. Use `words-in shell` there to list its additions. Use `[defined] cd .` in either interpreter to check the current session.
+Run `pfsh` for PFSH. Use `words-in shell` there to list its additions. Use `[defined] cd .` in either interpreter to check the current session.
 
 The [PDF reference](pyforth-reference.pdf) gives stack effects and examples. The page numbers below refer to that manual.
 

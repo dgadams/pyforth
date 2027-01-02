@@ -1323,7 +1323,7 @@ class TestForth(unittest.TestCase):
 
 
     def test_core_helpers(self):
-        self.f.load_file(ROOT / 'pyforth.fs')
+        self.f.load_file(MODULAR / 'pyforth.fs')
         self.assertEqual(self.eval_line('5 1+ 1- 2 * 2 // 3 min 9 max'), [9])
 
     def test_python_block(self):
@@ -1397,8 +1397,8 @@ class TestForth(unittest.TestCase):
         self.assertEqual(self.eval_line('5 1 range'), [[1, 2, 3, 4]])
 
     def test_collection_library_helpers(self):
-        self.f.load_file(ROOT / 'stdlib.fs')
-        self.f.load_file(ROOT / 'extras.fs')
+        self.f.load_file(MODULAR / 'stdlib.fs')
+        self.f.load_file(MODULAR / 'extras.fs')
         self.assertEqual(self.eval_line('5 0 range first 5 0 range last'), [0, 4])
         self.f.stack.clear()
         self.assertEqual(self.eval_line('5 0 range 1 skip 5 0 range 2 take 5 0 range 2 skip'),
@@ -1417,8 +1417,8 @@ class TestForth(unittest.TestCase):
         self.assertEqual(self.eval_line('[] [] 1 append append [] 1 append append unique'), [[[1]]])
 
     def test_collection_predicates_and_merge(self):
-        self.f.load_file(ROOT / 'stdlib.fs')
-        self.f.load_file(ROOT / 'extras.fs')
+        self.f.load_file(MODULAR / 'stdlib.fs')
+        self.f.load_file(MODULAR / 'extras.fs')
         self.assertEqual(self.eval_line(
             "3 0 range :noname 0 > ; any? 3 0 range :noname 0 > ; all? "
             "3 0 range :noname 0 > ; find [] :noname 0 > ; find [] :noname 0 > ; all?"),
@@ -1429,8 +1429,8 @@ class TestForth(unittest.TestCase):
             [{'a': 1}, {'a': 2, 'b': 3}])
 
     def test_library_array(self):
-        self.f.load_file(ROOT / 'stdlib.fs')
-        self.f.load_file(ROOT / 'extras.fs')
+        self.f.load_file(MODULAR / 'stdlib.fs')
+        self.f.load_file(MODULAR / 'extras.fs')
         self.eval_line('3 array v v 42 1 set drop v')
         self.assertEqual(self.f.stack, [[0, 42, 0]])
 
@@ -1470,7 +1470,7 @@ class TestForth(unittest.TestCase):
         self.assertEqual(self.f.stack, [3])
 
     def test_early_binding(self):
-        self.f.load_file(ROOT / 'pyforth.fs')
+        self.f.load_file(MODULAR / 'pyforth.fs')
         self.eval_line(': a 1 ; : b a ; : a 2 ; b a')
         self.assertEqual(self.f.stack, [1, 2])
         self.f.stack.clear()
@@ -1514,7 +1514,7 @@ class TestForth(unittest.TestCase):
         self.assertEqual(result.returncode, 3)
 
     def test_locals(self):
-        self.f.load_file(ROOT / 'pyforth.fs')
+        self.f.load_file(MODULAR / 'pyforth.fs')
         self.eval_line(': f {: a b | c -- n :} a b - to c c c * ;')
         self.eval_line(': g {: a :} a 1 > if a 1- recurse a * else 1 then ;')
         self.eval_line('10 3 f 5 g')
@@ -1558,6 +1558,8 @@ class TestForth(unittest.TestCase):
             os.makedirs(app)
             os.makedirs(os.path.join(home, '.config', 'pyforth'))
             script = shutil.copy(pyforth.__file__, app)
+            for directory in ('forth', 'shell'):
+                shutil.copytree(MODULAR / directory, Path(app) / directory)
             link = os.path.join(root, 'link')
             try:
                 os.symlink(script, link)
@@ -1580,16 +1582,16 @@ class TestForth(unittest.TestCase):
             personal = home / '.config' / 'pyforth' / 'pyforth.fs'
             personal.parent.mkdir(parents=True)
             try:
-                personal.symlink_to(ROOT / 'pyforth.fs')
+                personal.symlink_to(MODULAR / 'pyforth.fs')
             except (OSError, NotImplementedError) as error:
                 self.skipTest(f"Cannot create symlinks: {error}")
             with unittest.mock.patch.object(Path, 'home', return_value=home):
-                self.assertEqual(pyforth.config_files(), [str(ROOT / 'pyforth.fs')])
+                self.assertEqual(pyforth.config_files(), [str(MODULAR / 'pyforth.fs')])
             env = dict(os.environ, HOME=folder, USERPROFILE=folder)
             for launcher in ('pyforth.py', 'pfsh.py'):
                 with self.subTest(launcher=launcher):
                     result = subprocess.run(
-                        [sys.executable, ROOT / launcher, '--no-repl',
+                        [sys.executable, MODULAR / launcher, '--no-repl',
                          '-e', '41 1+ .'], cwd=folder, env=env,
                         input='', text=True, capture_output=True, timeout=5)
                     self.assertEqual(result.returncode, 0, result.stderr)
@@ -1793,8 +1795,8 @@ class TestLibraryAndRuntime(unittest.TestCase):
 
     def test_additional_math_words(self):
         forth = Forth()
-        forth.load_file(ROOT / 'stdlib.fs')
-        forth.load_file(ROOT / 'extras.fs')
+        forth.load_file(MODULAR / 'stdlib.fs')
+        forth.load_file(MODULAR / 'extras.fs')
         forth.feed_line('3 4 hypot 81 isqrt 0 1 atan2')
         self.assertEqual(forth.stack, [5.0, 9, 0.0])
         forth.stack.clear()
@@ -1824,7 +1826,7 @@ class TestLibraryAndRuntime(unittest.TestCase):
 
     def test_append_line(self):
         forth = Forth()
-        forth.load_file(ROOT / 'stdlib.fs')
+        forth.load_file(MODULAR / 'stdlib.fs')
         with tempfile.TemporaryDirectory() as directory:
             path = os.path.join(directory, 'job.log')
             forth.push('first')
@@ -2079,8 +2081,8 @@ PRINTED_EXAMPLES = [
 class TestCheatSheet(unittest.TestCase):
     def run_example(self, source):
         forth = Forth()
-        forth.load_file(ROOT / 'pyforth.fs')
-        forth.load_file(ROOT / 'extras.fs')
+        forth.load_file(MODULAR / 'pyforth.fs')
+        forth.load_file(MODULAR / 'extras.fs')
         with contextlib.redirect_stdout(io.StringIO()) as out:
             forth.load_stream(io.StringIO(source), 'example')
         return forth.stack, out.getvalue()
@@ -2148,15 +2150,15 @@ class TestRegressions(unittest.TestCase):
             self.f.feed_line('123 >string')
 
     def test_shell_shortcuts(self):
-        self.f.load_file(ROOT / 'stdlib.fs')
+        self.f.load_file(MODULAR / 'stdlib.fs')
         self.assertTrue({'ls', 'pwd'}.isdisjoint(self.f.words))
         self.f.feed_line('42 "exit 3" sh $? "exit 0" sh? "exit 1" sh?')
         self.assertEqual(self.f.stack, [42, 3, True, False])
-        self.f.load_file(ROOT / 'extras.fs')
+        self.f.load_file(MODULAR / 'extras.fs')
         self.assertTrue({'ls', 'pwd'}.isdisjoint(self.f.words))
 
     def test_getenv_or(self):
-        self.f.load_file(ROOT / 'stdlib.fs')
+        self.f.load_file(MODULAR / 'stdlib.fs')
         with unittest.mock.patch.dict(os.environ, {'EMPTY': '', 'SET': 'ok'}, clear=True):
             for name in ('MISSING', 'EMPTY', 'SET'):
                 self.f.feed_line(f'"{name}" "default" getenv-or')
@@ -2168,7 +2170,7 @@ class TestRegressions(unittest.TestCase):
                        'array enum enumerate flatten unique any? all? find '
                        'prod'.split())
         self.assertTrue(simple.isdisjoint(self.f.words))
-        self.f.load_file(ROOT / 'pyforth.fs')
+        self.f.load_file(MODULAR / 'pyforth.fs')
         self.assertTrue(simple.issubset(self.f.words))
         self.assertTrue(optional.isdisjoint(self.f.words))
         for name in simple:
@@ -2177,11 +2179,11 @@ class TestRegressions(unittest.TestCase):
             with self.assertRaises(IndexError):
                 self.f.feed_line(name)
             self.assertEqual(self.f.stack, initial)
-        self.f.load_file(ROOT / 'extras.fs')
+        self.f.load_file(MODULAR / 'extras.fs')
         self.assertTrue(optional.issubset(self.f.words))
 
     def test_zero_comparisons(self):
-        self.f.load_file(ROOT / 'stdlib.fs')
+        self.f.load_file(MODULAR / 'stdlib.fs')
         self.run_source(': check dup 0== swap 0!= ; 0 check -1 check')
         self.assertEqual(self.f.stack, [True, False, False, True])
         self.f.load_file(os.path.join(os.path.dirname(pyforth.__file__), 'pyforth.fs'))
@@ -2189,7 +2191,7 @@ class TestRegressions(unittest.TestCase):
         self.assertEqual(self.f.stack, [True, False, False, True])
 
     def test_indexed_stack_words(self):
-        self.f.load_file(ROOT / 'stdlib.fs')
+        self.f.load_file(MODULAR / 'stdlib.fs')
         self.run_source('1 2 3 4 2over 0 pick 0 roll')
         self.assertEqual(self.f.stack, [1, 2, 3, 4, 1, 2, 2])
         self.run_source('clear 1 2 3 2 roll 1 pick')
@@ -2211,7 +2213,7 @@ class TestRegressions(unittest.TestCase):
                 self.f.run_tokens(self.f.tokenize(source))
 
     def test_sort_and_partition(self):
-        self.f.load_file(ROOT / 'stdlib.fs')
+        self.f.load_file(MODULAR / 'stdlib.fs')
         self.run_source("""[] -2 append 1 append 2 append dup ' abs sort-by
             : positive 0 > ;
             dup ' positive partition""")
@@ -2231,7 +2233,7 @@ class TestRegressions(unittest.TestCase):
             self.assertEqual(self.f.stack, [2, os.getcwd()])
 
     def test_configured_exit_alias(self):
-        self.f.load_file(ROOT / 'pyforth.fs')
+        self.f.load_file(MODULAR / 'pyforth.fs')
         self.assertFalse(self.f._word_defined('quit'))
         self.assertIs(self.f.words['q'], self.f.words['bye'])
         with self.assertRaises(SystemExit) as err:
@@ -2239,14 +2241,14 @@ class TestRegressions(unittest.TestCase):
         self.assertEqual(err.exception.code, 0)
 
     def test_configured_cls(self):
-        self.f.load_file(ROOT / 'pyforth.fs')
+        self.f.load_file(MODULAR / 'pyforth.fs')
         self.run_source('1 2 page')
         self.assertEqual(self.f.stack, [1, 2])
         self.run_source('cls')
         self.assertEqual(self.f.stack, [])
 
     def test_list_append_and_pop(self):
-        self.f.load_file(ROOT / 'pyforth.fs')
+        self.f.load_file(MODULAR / 'pyforth.fs')
         for name in ('push', '??'):
             self.assertFalse(self.f._word_defined(name))
         self.run_source('[] 10 append 20 append dup -1 pop')
@@ -2262,7 +2264,7 @@ class TestRegressions(unittest.TestCase):
         self.assertEqual(self.f.stack, [0, 1, True, 88])
         self.run_source('clear 1 2 3 -rot 4 2swap')
         self.assertEqual(self.f.stack, [2, 4, 3, 1])
-        self.f.load_file(ROOT / 'extras.fs')
+        self.f.load_file(MODULAR / 'extras.fs')
         self.run_source('clear [] "" append dup :noname ; any? swap :noname ; all?')
         self.assertEqual(self.f.stack, [False, False])
 
@@ -2296,7 +2298,7 @@ class TestRegressions(unittest.TestCase):
         self.assertEqual(self.f.stack, [1, False, True, True])
 
     def test_compiled_nested_branches_need_no_rescan(self):
-        self.f.load_file(ROOT / 'pyforth.fs')
+        self.f.load_file(MODULAR / 'pyforth.fs')
         self.run_source(': branches 3 0 do i case '
                         '0 of 2 0 range for j + endfor endof '
                         '1 of true if 10 else 20 then endof '
@@ -2459,7 +2461,7 @@ class TestDictionaryAndStorage(unittest.TestCase):
         self.f = Forth()
 
     def test_old_variable_address_survives_redefinition(self):
-        self.f.load_file(ROOT / 'pyforth.fs')
+        self.f.load_file(MODULAR / 'pyforth.fs')
         self.f.feed_line('variable v 7 v ! v variable v 9 v ! v')
         old, current = self.f.stack
         self.assertNotEqual(old, current)
@@ -2481,7 +2483,7 @@ class TestDictionaryAndStorage(unittest.TestCase):
         self.assertEqual(out.getvalue().split(), ['Word', 'Word'])
 
     def test_alias_help_tracks_the_bound_definition(self):
-        self.f.load_file(ROOT / 'pyforth.fs')
+        self.f.load_file(MODULAR / 'pyforth.fs')
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
             self.f.feed_line('synonym add-item append : append 99 ; help add-item see add-item')
@@ -2552,13 +2554,13 @@ class TestDictionaryAndStorage(unittest.TestCase):
                     self.assertEqual(path.read_bytes(), b'preserve me')
 
     def test_library_bindings_and_optional_helpers(self):
-        self.f.load_file(ROOT / 'pyforth.fs')
+        self.f.load_file(MODULAR / 'pyforth.fs')
         optional = 'clamp within gcd lcm average merged'.split()
         for word in optional + '2* 2/ 0< 0> tuple? unloop shift-args unlines'.split():
             self.assertFalse(self.f._word_defined(word), word)
         self.f.feed_line('"abc" first "abc" last {} 1 "x" set keys')
         self.assertEqual(self.f.stack, ['a', 'c', ['x']])
-        self.f.load_file(ROOT / 'extras.fs')
+        self.f.load_file(MODULAR / 'extras.fs')
         for word in optional:
             self.assertTrue(self.f._word_defined(word), word)
         self.f.feed_line('clear 7 1 5 clamp 2 1 3 within')
@@ -2567,15 +2569,18 @@ class TestDictionaryAndStorage(unittest.TestCase):
         self.assertEqual(self.f.stack, [5, 6])
 
 
-ROOT = Path(pyforth.__file__).resolve().parent
+MODULAR = Path(pyforth.__file__).resolve().parent
+ROOT = MODULAR.parent
 CONTENT = ROOT / 'docs' / 'content'
 
 
 class TestReference(unittest.TestCase):
     def test_source_width_and_registration(self):
-        source = (ROOT / 'pyforth.py').read_text(encoding='utf-8')
+        source_path = MODULAR / 'forth' / 'words' / 'core.py'
+        source = source_path.read_text(encoding='utf-8')
         for i, line in enumerate(source.splitlines(), 1):
-            self.assertLessEqual(len(line.expandtabs()), 80, f'pyforth.py:{i}')
+            self.assertLessEqual(len(line.expandtabs()), 80,
+                                 f'forth/words/core.py:{i}')
         # Check the source dictionary before Python overwrites repeated keys.
         registry = next(n.value for n in ast.parse(source).body
                         if isinstance(n, ast.Assign)
@@ -2600,7 +2605,7 @@ class TestReference(unittest.TestCase):
 
     def test_reference_coverage(self):
         f = Forth()
-        f.load_file(ROOT / 'pyforth.fs')
+        f.load_file(MODULAR / 'pyforth.fs')
         names = set(f._all_word_names())
         index = json.loads((CONTENT.parent / 'word-index.json').read_text())
         from pfsh import SHELL_DOCS
@@ -2626,16 +2631,16 @@ class TestReference(unittest.TestCase):
             f = Shell()
         else:
             f = Forth()
-        f.load_file(ROOT / 'pyforth.fs')
+        f.load_file(MODULAR / 'pyforth.fs')
         f.args = ['tool.fs', 'notes.txt']
         shell_result = subprocess.CompletedProcess([], 0, 'hello\n')
         output = io.StringIO()
         with tempfile.TemporaryDirectory() as folder, contextlib.ExitStack() as ctx:
             ctx.callback(os.chdir, os.getcwd())
             os.chdir(folder)
-            shutil.copyfile(ROOT / 'stdlib.fs', 'stdlib.fs')
-            shutil.copyfile(ROOT / 'extras.fs', 'extras.fs')
-            shutil.copyfile(ROOT / 'colors.fs', 'colors.fs')
+            shutil.copyfile(MODULAR / 'stdlib.fs', 'stdlib.fs')
+            shutil.copyfile(MODULAR / 'extras.fs', 'extras.fs')
+            shutil.copyfile(MODULAR / 'colors.fs', 'colors.fs')
             Path('notes.txt').write_text('one\ntwo\n')
             ctx.enter_context(contextlib.redirect_stdout(output))
             ctx.enter_context(contextlib.redirect_stderr(io.StringIO()))
@@ -2681,7 +2686,7 @@ class TestReference(unittest.TestCase):
                 if word in ('again', 'begin', 'until'):
                     self.assertEqual(stack, [3])
         f = Forth()
-        f.load_file(ROOT / 'pyforth.fs')
+        f.load_file(MODULAR / 'pyforth.fs')
         self.assertEqual(seen, set(f._all_word_names()) | set(SHELL_DOCS))
 
     def test_chapter_examples_and_printed_results(self):

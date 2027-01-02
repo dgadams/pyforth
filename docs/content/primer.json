@@ -24,13 +24,13 @@
         "description": "Even a new session already knows quite a few words. Before it reads your expression or displays a prompt, PyForth builds its dictionary in this order.",
         "steps": [
           "1. Install the built-in Forth words.",
-          "2. Load pyforth.fs beside pyforth.py if present.",
+          "2. Load the bundled pyforth.fs and stdlib.fs package resources.",
           "3. Load ~/.config/pyforth/pyforth.fs if present."
         ]
       }
     ],
-    "lead": "Open a terminal in the folder that contains pyforth.py. For your first session you need only the first line below. When you see =>, enter 2 3 + . cr and press Return. You should see 5 on its own line. Type bye to return to the terminal.",
-    "close": "The bundled pyforth.fs loads stdlib.fs. Keep those two files together. Put your own definitions in the last file in the list so you can replace the distribution without losing your work. You can leave that file out while learning the language. If you are using Windows, the next page covers its launcher and keyboard conventions. Otherwise, continue with The data stack.",
+    "lead": "Install PyForth to use the pyforth command from any directory, or open a terminal in the portable folder and run its launcher. For your first session you need only the first line below. When you see =>, enter 2 3 + . cr and press Return. You should see 5 on its own line. Type bye to return to the terminal.",
+    "close": "The bundled configuration loads pyforth.fs and stdlib.fs as package resources. Put your own definitions in ~/.config/pyforth/pyforth.fs so you can replace the distribution without losing your work. You can leave that file out while learning the language. If you are using Windows, the next page covers its launcher and keyboard conventions. Otherwise, continue with The data stack.",
     "chapter": "Learning PyForth"
   },
   {
@@ -61,7 +61,7 @@
       }
     ],
     "lead": "On Windows, start in PowerShell or Command Prompt. The important distinction is which program is reading your line. A path and a Python command belong at the Windows prompt. Once you see =>, PyForth expects words and numbers.",
-    "close": "The bundled configuration still lives beside pyforth.py. Windows looks for personal definitions in %USERPROFILE%\\.config\\pyforth\\pyforth.fs. Keep that file quiet if you plan to redirect script output. For the POSIX job control examples later in this book, use a Linux environment such as WSL. If a script prints unexpected lines before its own output, check your personal startup file for examples you meant to run only once. Leave the definitions there and move the calls into a separate file.",
+    "close": "The bundled configuration is installed as package data. Windows looks for personal definitions in %USERPROFILE%\\.config\\pyforth\\pyforth.fs. Keep that file quiet if you plan to redirect script output. For the POSIX job control examples later in this book, use a Linux environment such as WSL. If a script prints unexpected lines before its own output, check your personal startup file for examples you meant to run only once. Leave the definitions there and move the calls into a separate file.",
     "chapter": "Learning PyForth"
   },
   {

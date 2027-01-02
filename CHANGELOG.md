@@ -1,5 +1,34 @@
 # Changelog
 
+## 3.0.0
+
+PyForth 3.0.0 reorganizes the interpreter and PFSH into focused Python
+modules while preserving the Forth language and shell interfaces.
+
+### Improvements
+
+- Split the interpreter into parsing, compiler, execution, storage, terminal,
+  and vocabulary modules, and split PFSH into session, routing, process,
+  parser, job, and built-in modules.
+- Add `pyproject.toml` console commands so installed users can run `pyforth`
+  and `pfsh` directly.
+- Include the complete module tree and bundled Forth libraries in the
+  portable folder and ZIP.
+- Preserve the 2.7.7 source files and libraries under `original/2.7.7/`.
+- Document package installation, portable use, aliases, startup order, and
+  the release package in the README and reference manual.
+
+### Compatibility
+
+The Forth vocabulary and PFSH command interfaces remain compatible. Python
+imports for the split internals now live in the `forth` and `shell` packages.
+
+### Verification
+
+All 343 regression tests pass against the modular implementation. The Markdown
+and PDF references, wheel, and portable folder and ZIP were rebuilt. Installed
+`pyforth` and `pfsh` commands and PFSH `-c` mode were verified.
+
 ## 2.7.7
 
 PyForth 2.7.7 adds practical Python-backed examples and makes PFSH's command

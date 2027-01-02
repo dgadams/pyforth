@@ -42,10 +42,11 @@ jobs:
               raise SystemExit(f'Unexpected release tag: {tag}')
           version = tag[1:]
 
-          source = Path('pyforth.py').read_text(encoding='utf-8')
+          version_file = Path('VERSION').read_text(encoding='utf-8').strip()
+          source = Path('modular/forth/terminal.py').read_text(encoding='utf-8')
           match = re.search(r'^VERSION = "([^"]+)"$', source, re.MULTILINE)
-          if not match or match.group(1) != version:
-              raise SystemExit(f'{tag} does not match pyforth.py VERSION')
+          if version_file != version or not match or match.group(1) != version:
+              raise SystemExit(f'{tag} does not match the project version')
           if Path('README.md').read_text(encoding='utf-8').splitlines()[0] != (
                   f'# PyForth {version}'):
               raise SystemExit(f'README.md does not identify PyForth {version}')
@@ -79,6 +80,14 @@ jobs:
       - name: Build the portable package
         run: python3 tools/make_portable.py --output dist
 
+      - name: Verify installed console commands
+        run: |
+          python3 -m venv "$RUNNER_TEMP/pyforth-venv"
+          "$RUNNER_TEMP/pyforth-venv/bin/python" -m pip install --no-deps .
+          "$RUNNER_TEMP/pyforth-venv/bin/pyforth" --version
+          "$RUNNER_TEMP/pyforth-venv/bin/pfsh" --version
+          "$RUNNER_TEMP/pyforth-venv/bin/pfsh" -c 'printf release-smoke'
+
       - name: Verify versions and package contents
         env:
           RELEASE_TAG: ${{ github.ref_name }}
@@ -90,28 +99,50 @@ jobs:
           from zipfile import ZipFile
 
           version = os.environ['RELEASE_TAG'][1:]
+          portable = Path('dist') / f'pyforth-{version}'
           for program in ('pyforth.py', 'pfsh.py'):
               output = subprocess.check_output(
-                  ['python3', program, '--version'], text=True).strip()
+                  ['python3', program, '--version'], cwd=portable,
+                  text=True).strip()
               if output != f'{program[:-3]} {version}':
                   raise SystemExit(f'Unexpected version output: {output}')
+
+          output = subprocess.check_output(
+              ['python3', 'pfsh.py', '-c', 'printf portable-smoke'],
+              cwd=portable, text=True)
+          if output != 'portable-smoke':
+              raise SystemExit(f'Unexpected PFSH command output: {output!r}')
 
           archive = next(Path('dist').glob('pyforth-*.zip'))
           stem = archive.stem
           if stem != f'pyforth-{version}':
               raise SystemExit(f'Unexpected package name: {stem}')
+          expected = {
+              f'{stem}/pyforth.py', f'{stem}/pfsh.py',
+              f'{stem}/pyforth.fs', f'{stem}/stdlib.fs', f'{stem}/shell.fs',
+              f'{stem}/pyforth-reference.pdf', f'{stem}/pyforth-reference.md',
+              f'{stem}/LICENSE',
+          }
+          for directory in ('forth', 'shell'):
+              expected.update(
+                  f'{stem}/{path.relative_to("modular").as_posix()}'
+                  for path in Path('modular', directory).rglob('*')
+                  if path.is_file())
           with ZipFile(archive) as package:
-              name = f'{stem}/pyforth.py'
-              source = package.read(name)
-              mode = package.getinfo(name).external_attr >> 16
-              if not mode & 0o111:
-                  raise SystemExit('pyforth.py is not executable in the ZIP')
-              if f'VERSION = "{version}"'.encode() not in source:
-                  raise SystemExit('The ZIP contains the wrong interpreter version')
-              if len(package.namelist()) != 8:
+              if set(package.namelist()) != expected:
                   raise SystemExit('Unexpected portable package contents')
-          if not (Path('dist') / stem / 'pyforth.py').stat().st_mode & 0o111:
-              raise SystemExit('pyforth.py is not executable in the package folder')
+              for program in ('pyforth.py', 'pfsh.py'):
+                  info = package.getinfo(f'{stem}/{program}')
+                  if not (info.external_attr >> 16) & 0o111:
+                      raise SystemExit(f'{program} is not executable in the ZIP')
+              for path in expected:
+                  if path.endswith(('.py',)) and not path.endswith(
+                          ('/pyforth.py', '/pfsh.py')):
+                      if (package.getinfo(path).external_attr >> 16) & 0o111:
+                          raise SystemExit(f'{path} should not be executable')
+          for program in ('pyforth.py', 'pfsh.py'):
+              if not (Path('dist') / stem / program).stat().st_mode & 0o111:
+                  raise SystemExit(f'{program} is not executable in the package folder')
           PY
 
       - name: Create SHA-256 checksum

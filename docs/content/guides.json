@@ -75,7 +75,7 @@
     "sections": [
       {
         "heading": "Where am I right now?",
-        "description": "Create a scratch folder called demo and open a terminal there. Start PyForth or PFSH from that folder. For instance, you could run python3 /Users/doug/work/pyforth/pyforth.py. Now try the line below. Suppose it prints /Users/doug/demo. Use your own result in place of that path.",
+        "description": "Create a scratch folder called demo and open a terminal there. Start PyForth or PFSH from that folder with the installed pyforth command or python3 pyforth.py. Now try the line below. Suppose it prints /Users/doug/demo. Use your own result in place of that path.",
         "code": [
           "cwd type cr"
         ],
@@ -606,19 +606,19 @@
     "sections": [
       {
         "heading": "Shared configuration",
-        "description": "Start PFSH with python3 pfsh.py. The first part of startup is the same as in PyForth. The bundled configuration loads stdlib.fs and defines aliases. A word such as SQUARE can live in your personal pyforth.fs because both launchers already understand its entire body.",
+        "description": "Start PFSH with the pfsh command or python3 pfsh.py. The first part of startup is the same as in PyForth. The bundled configuration loads stdlib.fs and defines aliases. A word such as SQUARE can live in your personal pyforth.fs because both programs already understand its entire body.",
         "steps": [
           "1. Install the built-in Forth words.",
-          "2. Load pyforth.fs beside pyforth.py if present.",
+          "2. Load the bundled pyforth.fs and stdlib.fs package resources.",
           "3. Load ~/.config/pyforth/pyforth.fs if present."
         ]
       },
       {
         "heading": "Shell configuration",
-        "description": "After those files have run, PFSH adds its operating system commands and the Forth words that build on them. Keep the bundled shell.fs beside pfsh.py. PFSH uses that location even if you start it from another directory.",
+        "description": "After those files have run, PFSH adds its operating system commands and the Forth words that build on them. The bundled shell.fs is loaded from the installed package resources, even if you start it from another directory.",
         "steps": [
           "4. Install native shell words such as cd and glob.",
-          "5. Load shell.fs beside pfsh.py.",
+          "5. Load the bundled shell.fs package resource.",
           "6. Load ~/.config/pyforth/shell.fs if present."
         ]
       },

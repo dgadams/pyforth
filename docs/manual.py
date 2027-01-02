@@ -13,8 +13,10 @@ from reportlab.lib.colors import HexColor
 from reportlab.pdfbase.pdfmetrics import stringWidth
 from reportlab.pdfgen import canvas
 ROOT = Path(__file__).resolve().parent.parent
+MODULAR = ROOT / 'modular'
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(MODULAR))
 
 def load_content(name):
     return json.loads((ROOT / 'docs' / 'content' / name).read_text(encoding='utf-8'))
@@ -27,23 +29,25 @@ chapters = load_content('chapters.json')
 PREFACE = load_content('preface.json')
 LICENSE = (ROOT / 'LICENSE').read_text(encoding='utf-8').strip().split('\n\n')
 EXTENSION_SOURCE = (ROOT / 'docs' / 'extensions.md').read_text(encoding='utf-8')
-from pyforth import VERSION, DOCS, Forth
-from pfsh import SHELL_DOCS, Shell
+from pyforth import VERSION, Forth
+from forth.words.core import DOCS
+from pfsh import Shell
+from shell.words import SHELL_DOCS
 
 def vocabulary_layers():
     """Measure clean sessions without loading personal startup files."""
     core = Forth()
     builtin = set(core._all_word_names())
-    core.load_file(ROOT / 'stdlib.fs')
+    core.load_file(MODULAR / 'stdlib.fs')
     library = set(core._all_word_names()) - builtin
     core = Forth()
-    core.load_file(ROOT / 'pyforth.fs')
+    core.load_file(MODULAR / 'pyforth.fs')
     common = set(core._all_word_names())
     configured = common - builtin - library
-    core.load_file(ROOT / 'extras.fs')
+    core.load_file(MODULAR / 'extras.fs')
     extras = set(core._all_word_names()) - common
     extended = Shell()
-    extended.load_file(ROOT / 'pyforth.fs')
+    extended.load_file(MODULAR / 'pyforth.fs')
     names = set(extended._all_word_names())
     shell = names - common
     if not common <= names or shell != set(SHELL_DOCS):
@@ -64,7 +68,7 @@ for guide in lessons:
 def entries():
     forth = Shell()
     docs = {**DOCS, **SHELL_DOCS}
-    forth.load_file(str(ROOT / 'pyforth.fs'))
+    forth.load_file(str(MODULAR / 'pyforth.fs'))
     words = sorted(forth._all_word_names(), key=lambda word: (word.lower(), word))
     result = []
     for word in words:
@@ -947,7 +951,7 @@ def vocabulary_guide():
         f'With the bundled configuration, **PyForth has {len(common)} names**. '
         f'**PFSH has {len(common | shell)}**, including every PyForth name. '
         'Personal configuration can add or replace words.', '',
-        'Run `python3 pfsh.py` for PFSH. '
+        'Run `pfsh` for PFSH. '
         'Use `words-in shell` there to list its additions. '
         'Use `[defined] cd .` in either interpreter to check the current session.', '',
         'The [PDF reference](pyforth-reference.pdf) gives stack effects and examples. '
@@ -1005,10 +1009,11 @@ def readme_reference(path):
 
 def source_bundle():
     """Match tail -n +1 with the same file headers on all platforms."""
-    names = ('pyforth.py', 'pfsh.py', 'pyforth.fs', 'stdlib.fs', 'shell.fs',
-             'extras.fs', 'colors.fs')
-    return '\n'.join(f'==> {name} <==\n' + (ROOT / name).read_text(encoding='utf-8')
-                     for name in names)
+    paths = sorted(path for path in MODULAR.rglob('*')
+                   if path.is_file() and path.suffix in ('.py', '.fs'))
+    return '\n'.join(
+        f'==> {path.relative_to(ROOT).as_posix()} <==\n'
+        + path.read_text(encoding='utf-8') for path in paths)
 
 
 def main():

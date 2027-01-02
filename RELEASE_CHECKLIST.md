@@ -2,7 +2,7 @@
 
 Use this checklist for a manual release. Replace `X.Y.Z` with the release
 version and `vX.Y.Z` with its tag. Run repository commands from the project
-root (the directory containing `pyforth.py`). Keep `docs/roadmap.md` local;
+root (the directory containing `pyproject.toml` and `pyforth.py`). Keep `docs/roadmap.md` local;
 refresh its next-release candidates after publishing, but do not include it in
 the release unless requested.
 
@@ -10,7 +10,8 @@ the release unless requested.
 
 - [ ] Review the planned changes and compatibility impact. Check the current
   release requirements in `AGENTS.md` and `docs/roadmap.md`.
-- [ ] Update `pyforth.py`'s `VERSION` to `X.Y.Z`.
+- [ ] Update `VERSION`, `pyproject.toml`, and `modular/forth/terminal.py` to
+  `X.Y.Z`.
 - [ ] Update the first line of `README.md` to `# PyForth X.Y.Z` and review any
   version-specific install, example, and reference links.
 - [ ] Add a `## X.Y.Z` section at the top of `CHANGELOG.md`. Write the release
@@ -18,7 +19,8 @@ the release unless requested.
 - [ ] Make the requested code, regression, and documentation changes. Do not
   edit generated reference outputs directly.
 - [ ] Edit the relevant sources under `docs/content/`, `docs/extensions.md`,
-  word metadata in `pyforth.py` or `pfsh.py`, and/or `LICENSE` as needed.
+  word metadata in `modular/forth/words/core.py` or `modular/shell/words.py`,
+  and/or `LICENSE` as needed.
 - [ ] If source changes require it, update `README.md`, `docs/README.md`,
   examples, or release workflow files in the same release preparation.
 
@@ -140,7 +142,7 @@ automatically and refuses to replace a release that is already published.
   versions and operating systems. `workflow_call` lets the release workflow
   reuse the same matrix.
 - `.github/workflows/release.yml` runs for tags matching `v*.*.*`, validates
-  the tag against `pyforth.py`, the README, and changelog, builds and checks
+  the tag against `VERSION`, the README, and changelog, builds and checks
   both reference files and the portable package, then creates or refreshes a
   GitHub draft release.
 - [Documentation editing and build guide](docs/README.md)

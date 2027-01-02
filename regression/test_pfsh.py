@@ -21,8 +21,12 @@ import pfsh
 import pyforth
 from pfsh import Shell
 from pyforth import Forth
+from forth import terminal as terminal_module
+from shell import jobs as jobs_module
+from shell import session as session_module
 
-ROOT = Path(pyforth.__file__).resolve().parent
+MODULAR = Path(pyforth.__file__).resolve().parent
+ROOT = MODULAR.parent
 CONTENT = ROOT / 'docs' / 'content'
 
 
@@ -161,7 +165,7 @@ class TestJobs(unittest.TestCase):
 
         jobs = pfsh._Jobs(print, lend_display)
         number = jobs.remember(unittest.mock.Mock(children={42: object()}))
-        with unittest.mock.patch.object(pfsh, '_terminal_fd', return_value=0), \
+        with unittest.mock.patch.object(jobs_module, '_terminal_fd', return_value=0), \
                 unittest.mock.patch.object(jobs, 'foreground', side_effect=OSError):
             with self.assertRaises(OSError):
                 jobs.wait(number, foreground=True)
@@ -577,7 +581,7 @@ class TestShellMode(unittest.TestCase):
         jobs = pfsh._Jobs(print, contextlib.nullcontext)
         job = unittest.mock.Mock()
         job.stopped = {}
-        with unittest.mock.patch.object(pfsh, '_foreground',
+        with unittest.mock.patch.object(jobs_module, '_foreground',
                                         return_value=contextlib.nullcontext()):
             jobs.foreground(job, 0)
             job.send.assert_not_called()
@@ -635,7 +639,7 @@ class TestShellMode(unittest.TestCase):
         core = Forth()
         shell = Shell()
         for vm in (core, shell):
-            vm.load_file(ROOT / 'pyforth.fs')
+            vm.load_file(MODULAR / 'pyforth.fs')
         plain = set(core._all_word_names())
         extended = set(shell._all_word_names())
         self.assertIn(f"PFSH adds {len(extended - plain)} words", Shell.cli_notes)
@@ -683,7 +687,7 @@ class TestShellMode(unittest.TestCase):
         vm.status_enabled = True
         vm._bar_row = 24
         with unittest.mock.patch.object(sys, 'stdout') as output, \
-                unittest.mock.patch.object(pyforth, 'term_rows_cols',
+                unittest.mock.patch.object(terminal_module, 'term_rows_cols',
                                            side_effect=[(24, 80), (32, 80)]):
             output.isatty.return_value = True
             with vm.lend_display(False):
@@ -771,7 +775,9 @@ class TestShellMode(unittest.TestCase):
 
     def test_adjacent_shell_library_protection(self):
         for name in ('pyforth.py', 'pfsh.py', 'pyforth.fs', 'stdlib.fs', 'shell.fs'):
-            shutil.copyfile(ROOT / name, self.home / name)
+            shutil.copyfile(MODULAR / name, self.home / name)
+        for directory in ('forth', 'shell'):
+            shutil.copytree(MODULAR / directory, self.home / directory)
         library = self.home / 'shell.fs'
         original = library.read_bytes()
         # Run the protected case first so both start with the original file.
@@ -792,6 +798,9 @@ class TestShellMode(unittest.TestCase):
     def test_standalone_interpreter(self):
         path = self.home / 'pyforth.py'
         shutil.copyfile(pyforth.__file__, path)
+        shutil.copytree(MODULAR / 'forth', self.home / 'forth')
+        shutil.copyfile(MODULAR / 'pyforth.fs', self.home / 'pyforth.fs')
+        shutil.copyfile(MODULAR / 'stdlib.fs', self.home / 'stdlib.fs')
         result = self.cli('-e', '2 3 + . [defined] cd .', program=path)
         self.assertEqual(result.stdout, '5 False \n', result.stderr)
         result = self.cli('--shell', program=path)
@@ -800,11 +809,11 @@ class TestShellMode(unittest.TestCase):
         self.assertNotIn('Traceback', result.stderr)
 
     def test_shell_library_is_forth(self):
-        source = (ROOT / 'shell.fs').read_text()
+        source = (MODULAR / 'shell.fs').read_text()
         for token in ('py:', ';py', 'py-call', 'py-eval'):
             self.assertNotIn(token, source.lower())
-        with self.assertRaisesRegex(pyforth.ForthThrow, 'pfsh.py'):
-            Forth().load_file(ROOT / 'shell.fs')
+        with self.assertRaisesRegex(pyforth.ForthThrow, 'pfsh'):
+            Forth().load_file(MODULAR / 'shell.fs')
         with unittest.mock.patch.object(Forth, '_eval',
                                         side_effect=AssertionError):
             shell = Shell()
@@ -967,7 +976,7 @@ pipe> . dup 0 get . strip len . $? . cr
     def test_braced_completion_at_cursor(self):
         """Keep an argument prefix and ignore operators after the cursor."""
         shell = Shell()
-        with unittest.mock.patch.object(pfsh, 'readline') as reader, \
+        with unittest.mock.patch.object(session_module, 'readline') as reader, \
                 unittest.mock.patch.dict(os.environ, clear=True,
                                          PFSH_STEP_ZERO='sample'):
             before = '$ echo '
@@ -982,7 +991,7 @@ pipe> . dup 0 get . strip len . $? . cr
         """Sort jobs numerically and preserve the typed percent sign."""
         shell = Shell()
         shell.jobs.table.update(dict.fromkeys([12, 2, 1]))
-        with unittest.mock.patch.object(pfsh, 'readline') as reader:
+        with unittest.mock.patch.object(session_module, 'readline') as reader:
             before = '$ true && kill -TERM '
             reader.get_begidx.return_value = len(before)
             for text, expected in [('', ['1 ', '2 ', '12 ']),
@@ -997,7 +1006,7 @@ pipe> . dup 0 get . strip len . $? . cr
         mock = unittest.mock
         with contextlib.ExitStack() as stack:
             patch = stack.enter_context
-            editor = patch(mock.patch.object(pyforth, 'readline'))
+            editor = patch(mock.patch.object(terminal_module, 'readline'))
             patch(mock.patch.object(sys.stdin, 'isatty', return_value=True))
             patch(mock.patch.object(sys.stdout, 'isatty', return_value=True))
             render = patch(mock.patch.object(shell, '_prompt_str'))
@@ -1047,7 +1056,7 @@ pipe> . dup 0 get . strip len . $? . cr
             os.chdir(self.home)
             ctx.enter_context(unittest.mock.patch.dict(os.environ, PATH='.'))
             reader = ctx.enter_context(unittest.mock.patch.object(
-                pfsh, 'readline'))
+                session_module, 'readline'))
 
             def complete(before, text):
                 reader.get_line_buffer.return_value = before + text
@@ -1096,15 +1105,15 @@ pfsh.readline.add_history('42 2 /')
         old.get_history_item.return_value = '42 2 /'
         history = str(self.home / 'history')
         Path(history).write_bytes(b'_HiStOrY_V2_\n')
-        with mock.patch.object(pyforth, '_libedit_history', old), \
-                mock.patch.object(pyforth, 'readline', new), \
-                mock.patch.object(pyforth, '_history_paths',
+        with mock.patch.object(terminal_module, '_libedit_history', old), \
+                mock.patch.object(terminal_module, 'readline', new), \
+                mock.patch.object(terminal_module, '_history_paths',
                                   return_value=(history, 'legacy')):
-            target = pyforth._load_history()
+            target = terminal_module._load_history()
             self.assertEqual(target, history + '.gnu')
             old.get_history_item.assert_called_once_with(2)
             Path(target).touch()
-            self.assertEqual(pyforth._load_history(), target)
+            self.assertEqual(terminal_module._load_history(), target)
             old.read_history_file.assert_called_once_with(history)
             new.add_history.assert_called_once_with('42 2 /')
             new.read_history_file.assert_called_once_with(target)
@@ -1371,7 +1380,7 @@ $ cat <input
         tool.touch(mode=0o700)
         f.feed_line("$ alias say='echo hello'")
         f.jobs.table[12] = None
-        with unittest.mock.patch.object(pfsh, 'readline') as reader, \
+        with unittest.mock.patch.object(session_module, 'readline') as reader, \
                 unittest.mock.patch.dict(os.environ, PATH=str(self.home),
                                          DEMO_ENV='ok'):
             def options(before, text):

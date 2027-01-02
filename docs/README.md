@@ -25,7 +25,7 @@ the distribution folder.
 ### Building the reference files
 
 The reference files are generated from the sources in `docs/content/`, the word
-metadata in `pyforth.py` and `pfsh.py`, `docs/extensions.md`, and the root
+metadata in `modular/forth/words/core.py` and `modular/shell/words.py`, `docs/extensions.md`, and the root
 `LICENSE`. Build them after changing any of those sources. The Markdown edition
 provides searchable text, tables, and direct links to topics and word entries.
 The PDF provides paginated reading, stack diagrams, and page links. Both are
@@ -168,8 +168,8 @@ Use `--output /path/to/preview.pdf` for a PDF preview. Markdown anchors are
 generated from the same chapter, topic and word data as the PDF bookmarks and
 index links.
 
-Shared built-in word metadata comes from `pyforth.py`. PFSH descriptions
-come from `SHELL_DOCS` in `pfsh.py`. The manual and availability guide
+Shared built-in word metadata comes from `modular/forth/words/core.py`. PFSH descriptions
+come from `SHELL_DOCS` in `modular/shell/words.py`. The manual and availability guide
 use both dictionaries without loading personal configuration. The guide
 also lists the optional names from `extras.fs`. Edit these sources rather
 than the generated `vocabulary.md`. After changing the

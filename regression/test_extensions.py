@@ -12,7 +12,8 @@ import pyforth
 from pfsh import Shell
 from pyforth import Forth
 
-ROOT = Path(pyforth.__file__).parent
+MODULAR = Path(pyforth.__file__).resolve().parent
+ROOT = MODULAR.parent
 
 
 class CompilerExtensions(unittest.TestCase):
@@ -153,10 +154,10 @@ class TerminalStyles(unittest.TestCase):
 
     def test_colors_preserve_existing_words(self):
         vm = Shell()
-        vm.load_file(ROOT / 'pyforth.fs')
-        vm.load_file(ROOT / 'extras.fs')
+        vm.load_file(MODULAR / 'pyforth.fs')
+        vm.load_file(MODULAR / 'extras.fs')
         original = vm.words.copy()
-        vm.load_file(ROOT / 'colors.fs')
+        vm.load_file(MODULAR / 'colors.fs')
         for name, word in original.items():
             self.assertIs(vm.lookup(name), word, name)
         with contextlib.redirect_stdout(io.StringIO()):
@@ -165,7 +166,7 @@ class TerminalStyles(unittest.TestCase):
 
     def test_styles(self):
         vm = Forth()
-        vm.load_file(ROOT / 'colors.fs')
+        vm.load_file(MODULAR / 'colors.fs')
         with contextlib.redirect_stdout(io.StringIO()) as out:
             vm.feed_line('red ." plain" normal')
             self.assertEqual(out.getvalue(), 'plain')

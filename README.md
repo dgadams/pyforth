@@ -1,4 +1,4 @@
-# PyForth 2.7.7
+# PyForth 3.0.0
 
 PyForth is a small Forth interpreter written in Python. Define and run Forth
 words interactively, use Python code inside Forth words, or choose PFSH for a
@@ -18,7 +18,8 @@ python3 pyforth.py -e ': square dup * ; 7 square . cr' --no-repl
 It prints `49`. On Windows, use `py` in place of `python3` and double quotes
 around the expression in Command Prompt. To start an interactive Forth prompt,
 run `python3 pyforth.py`; to start the Forth-oriented shell, run
-`python3 pfsh.py`.
+`python3 pfsh.py`. If installed from a source checkout, run `pyforth` and
+`pfsh` from any directory.
 
 PyForth requires Python 3.9 or newer and uses only the standard library. No
 third-party packages are needed to run it.
@@ -39,8 +40,8 @@ third-party packages are needed to run it.
 
 | Command | Prompt | Default vocabulary |
 | --- | --- | --- |
-| `python3 pyforth.py` | `=>` | Shared Forth words |
-| `python3 pfsh.py` | `pfsh>` | Shared Forth words plus shell words |
+| `pyforth` (or `python3 pyforth.py` in the portable folder) | `=>` | Shared Forth words |
+| `pfsh` (or `python3 pfsh.py` in the portable folder) | `pfsh>` | Shared Forth words plus shell words |
 
 Both programs run Forth. Choose PFSH for interactive commands,
 directory changes, argument lists, native pipelines and job control. Plain
@@ -59,14 +60,55 @@ PFSH also accepts shell commands and sends unsupported POSIX syntax to `/bin/sh`
 unless `--strict` is enabled. Native Windows uses `cmd.exe` for explicit shell
 commands; job control is available only on POSIX systems.
 
+On POSIX, PFSH can also serve as a login shell. Install it into a stable Python
+environment and configure the account with the full path printed by
+`command -v pfsh`. Its `-c COMMAND` mode runs one command and returns its exit
+status.
+
 ## Installation
 
-Copy the portable folder to the destination computer, or extract the
-ZIP and open the folder inside it. You need Python 3.9 or newer and no
-third-party packages. The folder includes the two launchers, `pyforth.fs`,
-`stdlib.fs`, `shell.fs`, both reference formats and the MIT license. Keep them
-together. Open the PDF for a paginated copy or Markdown for a searchable,
-plain-text copy.
+Install from a source checkout with Python 3.9 or newer:
+
+~~~sh
+python3 -m pip install .
+~~~
+
+This installs the `pyforth` and `pfsh` commands, so no aliases are needed.
+On Windows, use `py -m pip install .`. From an uninstalled checkout, run
+`python3 pyforth.py` and `python3 pfsh.py` (or use `py` on Windows).
+
+The portable folder and ZIP are built from a checkout with
+`python3 tools/make_portable.py --output dist` (or `py` on Windows). From the
+portable folder, run `python3 pyforth.py` or `python3 pfsh.py`.
+The generated folder contains both launchers, the `forth/` and `shell/`
+packages, required Forth files, reference formats and license. `dist/`
+contains local build output and stays out of git.
+
+Each GitHub release provides the portable ZIP, its SHA-256 checksum, and the
+PDF and Markdown references. The tag workflow runs the regression suite and
+creates a draft release. Maintainers use GitHub Desktop to commit and tag a
+version as `vX.Y.Z`, then push the commit and tag. Review the draft and its
+assets before publishing it.
+
+If you use an installed package, no alias is needed. To add aliases for a
+portable folder, put these lines in
+`~/.zshrc` or `~/.bashrc`, replacing the sample paths with the full paths to
+the launcher files:
+
+~~~sh
+alias pyforth='/path/to/pyforth/pyforth.py'
+alias pfsh='/path/to/pyforth/pfsh.py'
+~~~
+
+For PowerShell, add these functions to your profile and update the paths:
+
+~~~powershell
+function pyforth { py "C:\path\to\pyforth\pyforth.py" @args }
+function pfsh { py "C:\path\to\pyforth\pfsh.py" @args }
+~~~
+
+Open the PDF for a paginated copy or Markdown for a searchable, plain-text
+copy.
 
 On Linux or macOS, open a terminal in that folder and run
 
@@ -77,13 +119,11 @@ python3 pyforth.py -e '7 dup * . cr' --no-repl
 python3 pyforth.py
 ~~~
 
-The version commands should print `pyforth 2.7.7` and `pfsh 2.7.7`.
+The version commands should print `pyforth 3.0.0` and `pfsh 3.0.0`.
 The calculation prints `49`. At the `=>` prompt, type `bye` to exit.
 Use `python3 pfsh.py` for the shell. On Windows use `py` instead of
 `python3`. For full POSIX shell features use WSL.
 
-To build the folder and ZIP from a checkout, run `python3 tools/make_portable.py`
-or `py tools/make_portable.py` on Windows. Both outputs go under `dist/`.
 The optional `extras.fs` and `colors.fs` are available separately in the
 checkout. Copy them into the portable folder if you want to run the manual’s
 optional library examples. Tests and development tools stay in the checkout.
@@ -101,24 +141,6 @@ optional library examples. Tests and development tools stay in the checkout.
 Run only trusted scripts and configuration files. PyForth can execute
 Python code and shell commands with your account’s permissions.
 
-On Linux or macOS, open a terminal in that directory and run
-
-~~~sh
-python3 --version
-python3 pyforth.py
-~~~
-
-On Windows, install Python 3.9 or newer if necessary, then open PowerShell
-in the project directory and run
-
-~~~powershell
-py --version
-py pyforth.py
-~~~
-
-If the `py` launcher is unavailable, use `python` if it points to Python 3.9
-or newer. Plain PyForth runs natively on Windows.
-
 ## Startup configuration
 
 ### PyForth startup order
@@ -127,8 +149,8 @@ When you run `python3 pyforth.py`, PyForth completes these steps before
 processing input or opening the `=>` prompt.
 
 1. Install the built-in Forth words.
-2. Load `pyforth.fs` beside `pyforth.py` if present. The bundled file loads
-   `stdlib.fs` and defines compatibility aliases.
+2. Load the bundled `pyforth.fs` and `stdlib.fs` package resources. The
+   bundled configuration defines compatibility aliases.
 3. Load `~/.config/pyforth/pyforth.fs` if present. Put definitions for both
    programs here. On Windows this is `%USERPROFILE%\.config\pyforth\pyforth.fs`.
 
@@ -324,7 +346,7 @@ and collection helpers such as `hypot` and `zip`, see the
 | `-- ARGS...` | Pass remaining arguments to the program |
 | `-v`, `--version` | Show the version |
 | `-h`, `--help` | Show command-line help |
-| `--test` | Run the built-in unit tests |
+| `--test` | Run the regression suite (full checkout only) |
 
 Files and `-e` expressions run in order and share a stack and dictionary.
 For example,
@@ -338,7 +360,7 @@ printf '2 3 + . cr\n' | python3 pyforth.py -
 
 ## PFSH
 
-Start the optional shell with `python3 pfsh.py` or `./pfsh.py`. Type `bye` at
+Start the optional shell with `python3 pfsh.py` or `pfsh`. Type `bye` at
 the shell prompt (default `pfsh>`) to exit. Use Linux, macOS or WSL for full shell support.
 
 For a single-line colored prompt on macOS, install the optional GNU
@@ -354,15 +376,15 @@ Windows has limited `cmd.exe` support.
 ### PFSH startup order
 
 1. Install the built-in Forth words.
-2. Load `pyforth.fs` beside `pyforth.py` if present, including the bundled
-   library and aliases in the default installation.
+2. Load the bundled `pyforth.fs` and `stdlib.fs` package resources, including
+   the compatibility aliases.
 3. Load `~/.config/pyforth/pyforth.fs` if present.
 4. Install the native shell words, including `cd` and `glob`.
-5. Automatically load the required `shell.fs` beside `pfsh.py`.
+5. Automatically load the required `shell.fs` package resource.
 6. Load `~/.config/pyforth/shell.fs` if present.
 
-**Leave the bundled `shell.fs` beside `pfsh.py`.** Create a separate personal
-`shell.fs` for shell-only overrides such as `: home "~" cd ;`. The shared
+Create a separate personal `shell.fs` for shell-only overrides such as
+`: home "~" cd ;`. The shared
 configuration runs too early to use shell words.
 
 ### PFSH command-line options
@@ -891,14 +913,14 @@ unavailable, `history` returns an empty list and `history-clear` does nothing.
 
 ### Using PFSH from Python
 
-`pfsh.Shell` subclasses `pyforth.Forth`. Both constructors skip startup
+`shell.Shell` subclasses `pyforth.Forth`. Both constructors skip startup
 configuration by default. `Shell()` still installs its native words and
 loads the bundled `shell.fs`. Use `startup=True` for the CLI configuration
 including personal startup files.
 
 ~~~python
 from pyforth import Forth
-from pfsh import Shell
+from shell import Shell
 
 forth = Forth()
 shell = Shell()
@@ -909,9 +931,13 @@ print(forth.stack, shell.stack)
 
 ### Testing PFSH
 
-Run `python3 pfsh.py --test` for the full suite or
-`python3 -m unittest discover -s regression -p test_pfsh.py` for shell tests.
-This Linux smoke test starts a background job and checks its exit status.
+Run shell regression tests with:
+
+~~~sh
+python3 -m unittest discover -s regression -p test_pfsh.py
+~~~
+
+This POSIX smoke test starts a background job and checks its exit status:
 
 ~~~sh
 python3 pfsh.py --no-repl -e '$ exit 0 &' -e '$! wait 0 == assert'
@@ -921,11 +947,12 @@ python3 pfsh.py --no-repl -e '$ exit 0 &' -e '$! wait 0 == assert'
 
 Use the full repository checkout for these commands.
 
-Run `python3 pyforth.py --test` for the full suite. The suite checks the word index and runs reference examples in temporary
-directories. On Linux and macOS it also runs local subprocesses, pipelines
-and a separate pseudo-terminal to test Ctrl+Z, background resume, foreground
-resume, Ctrl+C and prompt recovery. The tests need a working PTY device
-(`/dev/pts` on Linux). From the project root, run
+Run the suite from the project root. It checks the word index and
+runs reference examples in temporary directories. On Linux and macOS it also
+runs local subprocesses, pipelines and a separate pseudo-terminal to test
+Ctrl+Z, background resume, foreground resume, Ctrl+C and prompt recovery.
+The tests need a working PTY device (`/dev/pts` on Linux). From the project
+root, run
 
 ~~~sh
 python3 -m unittest discover -s regression

@@ -11,9 +11,10 @@ import tempfile
 import unittest
 from zipfile import ZipFile
 
-from pyforth import VERSION
-
 ROOT = Path(__file__).resolve().parents[1]
+MODULAR = ROOT / 'modular'
+sys.path.insert(0, str(MODULAR))
+from forth import VERSION
 
 
 class TestPortable(unittest.TestCase):
@@ -33,12 +34,25 @@ class TestPortable(unittest.TestCase):
             expected = {'pyforth.py', 'pfsh.py', 'pyforth.fs', 'stdlib.fs',
                         'shell.fs', 'pyforth-reference.pdf',
                         'pyforth-reference.md', 'LICENSE'}
-            self.assertEqual({p.name for p in folder.iterdir()}, expected)
+            for directory in ('forth', 'shell'):
+                expected.update(path.relative_to(MODULAR).as_posix()
+                                for path in (MODULAR / directory).rglob('*')
+                                if path.is_file())
+            actual = {path.relative_to(folder).as_posix()
+                      for path in folder.rglob('*') if path.is_file()}
+            self.assertEqual(actual, expected)
             with ZipFile(output / (name + '.zip')) as archive:
                 self.assertCountEqual(archive.namelist(),
                                       [f'{name}/{file}' for file in expected])
                 for file in expected:
-                    original = ROOT / ('docs' if file.endswith(('.pdf', '.md')) else '') / file
+                    if file.startswith(('forth/', 'shell/')):
+                        original = MODULAR / file
+                    elif file.endswith(('.pdf', '.md')):
+                        original = ROOT / 'docs' / file
+                    elif file == 'LICENSE':
+                        original = ROOT / file
+                    else:
+                        original = MODULAR / file
                     self.assertEqual((folder / file).read_bytes(), original.read_bytes())
                     self.assertEqual(archive.read(f'{name}/{file}'), original.read_bytes())
                 archive.extractall(home / 'unpacked')

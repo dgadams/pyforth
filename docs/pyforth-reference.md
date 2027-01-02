@@ -1,4 +1,4 @@
-# PyForth 2.7.7: Guide and Reference
+# PyForth 3.0.0: Guide and Reference
 
 PyForth and PFSH, the optional Forth shell.
 
@@ -100,7 +100,7 @@ I hope you enjoy exploring it.
 <a id="lesson-your-20-first-20-pyforth-20-session"></a>
 ### Your first PyForth session
 
-Open a terminal in the folder that contains pyforth.py. For your first session you need only the first line below. When you see =>, enter 2 3 + . cr and press Return. You should see 5 on its own line. Type bye to return to the terminal.
+Install PyForth to use the pyforth command from any directory, or open a terminal in the portable folder and run its launcher. For your first session you need only the first line below. When you see =>, enter 2 3 + . cr and press Return. You should see 5 on its own line. Type bye to return to the terminal.
 
 #### Start the interpreter
 
@@ -126,10 +126,10 @@ python3 pyforth.py --script tool.fs notes.txt
 Even a new session already knows quite a few words. Before it reads your expression or displays a prompt, PyForth builds its dictionary in this order.
 
 1. Install the built-in Forth words.
-2. Load pyforth.fs beside pyforth.py if present.
+2. Load the bundled pyforth.fs and stdlib.fs package resources.
 3. Load ~/.config/pyforth/pyforth.fs if present.
 
-The bundled pyforth.fs loads stdlib.fs. Keep those two files together. Put your own definitions in the last file in the list so you can replace the distribution without losing your work. You can leave that file out while learning the language. If you are using Windows, the next page covers its launcher and keyboard conventions. Otherwise, continue with The data stack.
+The bundled configuration loads pyforth.fs and stdlib.fs as package resources. Put your own definitions in ~/.config/pyforth/pyforth.fs so you can replace the distribution without losing your work. You can leave that file out while learning the language. If you are using Windows, the next page covers its launcher and keyboard conventions. Otherwise, continue with The data stack.
 
 
 <a id="lesson-windows-20-startup-20-and-20-exit"></a>
@@ -163,7 +163,7 @@ At an empty Windows console prompt, Ctrl+Z followed by Enter normally signals en
 py pyforth.py --help
 ```
 
-The bundled configuration still lives beside pyforth.py. Windows looks for personal definitions in %USERPROFILE%\.config\pyforth\pyforth.fs. Keep that file quiet if you plan to redirect script output. For the POSIX job control examples later in this book, use a Linux environment such as WSL. If a script prints unexpected lines before its own output, check your personal startup file for examples you meant to run only once. Leave the definitions there and move the calls into a separate file.
+The bundled configuration is installed as package data. Windows looks for personal definitions in %USERPROFILE%\.config\pyforth\pyforth.fs. Keep that file quiet if you plan to redirect script output. For the POSIX job control examples later in this book, use a Linux environment such as WSL. If a script prints unexpected lines before its own output, check your personal startup file for examples you meant to run only once. Leave the definitions there and move the calls into a separate file.
 
 
 <a id="lesson-the-20-data-20-stack"></a>
@@ -509,7 +509,7 @@ Where does "words.fs" live? At the prompt, start in your working directory. Whil
 
 #### Where am I right now?
 
-Create a scratch folder called demo and open a terminal there. Start PyForth or PFSH from that folder. For instance, you could run python3 /Users/doug/work/pyforth/pyforth.py. Now try the line below. Suppose it prints /Users/doug/demo. Use your own result in place of that path.
+Create a scratch folder called demo and open a terminal there. Start PyForth or PFSH from that folder with the installed pyforth command or python3 pyforth.py. Now try the line below. Suppose it prints /Users/doug/demo. Use your own result in place of that path.
 
 ```forth
 cwd type cr
@@ -1097,18 +1097,18 @@ If a definition works when typed at the prompt but fails during startup, look at
 
 #### Shared configuration
 
-Start PFSH with python3 pfsh.py. The first part of startup is the same as in PyForth. The bundled configuration loads stdlib.fs and defines aliases. A word such as SQUARE can live in your personal pyforth.fs because both launchers already understand its entire body.
+Start PFSH with the pfsh command or python3 pfsh.py. The first part of startup is the same as in PyForth. The bundled configuration loads stdlib.fs and defines aliases. A word such as SQUARE can live in your personal pyforth.fs because both programs already understand its entire body.
 
 1. Install the built-in Forth words.
-2. Load pyforth.fs beside pyforth.py if present.
+2. Load the bundled pyforth.fs and stdlib.fs package resources.
 3. Load ~/.config/pyforth/pyforth.fs if present.
 
 #### Shell configuration
 
-After those files have run, PFSH adds its operating system commands and the Forth words that build on them. Keep the bundled shell.fs beside pfsh.py. PFSH uses that location even if you start it from another directory.
+After those files have run, PFSH adds its operating system commands and the Forth words that build on them. The bundled shell.fs is loaded from the installed package resources, even if you start it from another directory.
 
 4. Install native shell words such as cd and glob.
-5. Load shell.fs beside pfsh.py.
+5. Load the bundled shell.fs package resource.
 6. Load ~/.config/pyforth/shell.fs if present.
 
 #### Personal shell settings

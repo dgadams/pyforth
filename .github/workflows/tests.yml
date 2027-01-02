@@ -37,4 +37,5 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - name: Run tests
-        run: python -m unittest discover -s regression -v
+        working-directory: modular
+        run: python -m unittest discover -s ../regression -v

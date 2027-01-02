@@ -2,7 +2,7 @@
 \ SPDX-License-Identifier: MIT
 
 \ PFSH supplies the OS and process words before loading this library.
-[undefined] pipe& abort" Use pfsh.py to load shell.fs"
+[undefined] pipe& abort" Use pfsh.py or pfsh to load shell.fs"
 
 : pwd ( -- ) cwd type cr ;
 

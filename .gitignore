@@ -23,6 +23,7 @@ pyforth-example.tmp
 !docs/pyforth-reference.md
 !docs/pyforth-vs-gforth.md
 !examples/README.md
+!modular/code-organization.md
 # Local exports and portable builds
 /pyforth_sources.txt
 /dist/
