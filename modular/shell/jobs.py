@@ -7,8 +7,12 @@ import contextlib
 import os
 import signal
 import sys
-import termios
 import time
+
+try:
+    import termios
+except ImportError:  # Windows has no POSIX terminal modes.
+    termios = None
 
 
 class _Job:
