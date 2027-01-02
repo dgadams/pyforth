@@ -1,4 +1,4 @@
-# PyForth 2.7.6
+# PyForth 2.7.7
 
 PyForth is a small Forth interpreter written in Python. Define and run Forth
 words interactively, use Python code inside Forth words, or choose PFSH for a
@@ -28,8 +28,8 @@ third-party packages are needed to run it.
 [PyForth vs. Gforth and Standard Forth](docs/pyforth-vs-gforth.md) ·
 [PFSH guide](docs/pyforth-reference.pdf#page=29) ·
 [Extensions](docs/pyforth-reference.pdf#page=42) ·
-[Word reference](docs/pyforth-reference.pdf#page=54) ·
-[Alphabetical index](docs/pyforth-reference.pdf#page=99) · [Examples](examples/examples.fs) ·
+[Word reference](docs/pyforth-reference.pdf#page=55) ·
+[Alphabetical index](docs/pyforth-reference.pdf#page=100) · [Core examples](examples/core.fs) ·
 [Examples guide](examples/README.md) · [Python helpers](examples/py-tools.fs) ·
 [Helper demo](examples/py-tools-demo.fs) ·
 [Extending PyForth](docs/extensions.md) ·
@@ -77,7 +77,7 @@ python3 pyforth.py -e '7 dup * . cr' --no-repl
 python3 pyforth.py
 ~~~
 
-The version commands should print `pyforth 2.7.6` and `pfsh 2.7.6`.
+The version commands should print `pyforth 2.7.7` and `pfsh 2.7.7`.
 The calculation prints `49`. At the `=>` prompt, type `bye` to exit.
 Use `python3 pfsh.py` for the shell. On Windows use `py` instead of
 `python3`. For full POSIX shell features use WSL.
@@ -174,7 +174,7 @@ Run an expression or a script from the terminal
 
 ~~~sh
 python3 pyforth.py -e '2 3 + . cr' --no-repl
-python3 pyforth.py --script examples/examples.fs
+python3 pyforth.py --script examples/core.fs
 ~~~
 
 On Windows, substitute `py` for `python3`. In Command Prompt, use double
@@ -833,7 +833,7 @@ Mark a named definition `immediate` to execute it during compilation.
 words through the live interpreter `vm`. Only load trusted extensions.
 
 See [the reference](docs/pyforth-reference.pdf#page=26) for the Forth
-and Python tutorials and [the compiler words](docs/pyforth-reference.pdf#page=58)
+and Python tutorials and [the compiler words](docs/pyforth-reference.pdf#page=59)
 for stack effects. Run [the example](examples/compiler.fs) with either launcher.
 
 ~~~sh
@@ -940,5 +940,5 @@ For manual builds and documentation changes, see the
 
 ## License
 
-Copyright (c) 2026 dgadams. PyForth and its documentation are distributed
+Copyright (c) 2026 D.G. Adams. PyForth and its documentation are distributed
 under the [MIT License](LICENSE).

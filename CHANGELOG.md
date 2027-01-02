@@ -1,5 +1,30 @@
 # Changelog
 
+## 2.7.7
+
+PyForth 2.7.7 adds practical Python-backed examples and makes PFSH's command
+plan easier to follow.
+
+### Improvements
+
+- Add `examples/py-tools.fs` with standard-library tools for JSON, collections,
+  statistics, paths and HTTP, plus optional serial-port words.
+- Add a runnable Python tools demo and document the examples, stack effects,
+  optional dependency and safe use of the HTTP server.
+- Represent PFSH parsed commands, redirects and command groups with named
+  records while keeping the existing tokenizer and shell fallback behavior.
+- Reduce repeated built-in word-binding wrappers and clarify the Forth/PFSH
+  subclass boundary.
+
+### Compatibility
+
+No intended Forth language or shell behavior changed.
+
+### Verification
+
+All 343 regression tests pass. Both reference editions and the portable package
+were rebuilt for this release.
+
 ## 2.7.6
 
 PyForth 2.7.6 updates the Python extension guide and ships the language

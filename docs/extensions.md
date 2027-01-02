@@ -9,6 +9,14 @@ releases.
 Only load Python blocks and extension modules you trust. They run with the
 privileges of the interpreter process.
 
+## Examples directory
+
+The source repository's [`examples/` directory](../examples/) contains
+runnable programs and reusable libraries. Start with the
+[examples guide](../examples/README.md), or browse the
+[Python tools library](../examples/py-tools.fs) and its
+[demo](../examples/py-tools-demo.fs).
+
 ## Python blocks in Forth source
 
 A named `py:` block is compiled when PyForth

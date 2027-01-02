@@ -1,4 +1,4 @@
-# Copyright (c) 2026 dgadams
+# Copyright (c) 2026 D.G. Adams
 # SPDX-License-Identifier: MIT
 
 """Unit tests for pyforth, including the cheat sheet examples."""

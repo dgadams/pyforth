@@ -1,10 +1,10 @@
-# PyForth 2.7.6: Guide and Reference
+# PyForth 2.7.7: Guide and Reference
 
 PyForth and PFSH, the optional Forth shell.
 
 270 shared names and 24 PFSH additions.
 
-License: Copyright (c) 2026 dgadams / MIT License
+License: Copyright (c) 2026 D.G. Adams / MIT License
 
 <a id="contents"></a>
 ## Contents
@@ -50,6 +50,7 @@ License: Copyright (c) 2026 dgadams / MIT License
   - [A small directory report](#lesson-a-20-small-20-directory-20-report)
 - [Extensions](#chapter-extensions)
   - [Extensions](#extension-extensions)
+  - [Examples directory](#extension-examples-20-directory)
   - [Python blocks in Forth source](#extension-python-20-blocks-20-in-20-forth-20-source)
   - [Names available in a Python block](#extension-names-20-available-20-in-20-a-20-python-20-block)
   - [Embedding PyForth](#extension-embedding-20-pyforth)
@@ -1583,6 +1584,16 @@ releases.
 Only load Python blocks and extension modules you trust. They run with the
 privileges of the interpreter process.
 
+<a id="extension-examples-20-directory"></a>
+### Examples directory
+
+
+The source repository's [`examples/` directory](../examples/) contains
+runnable programs and reusable libraries. Start with the
+[examples guide](../examples/README.md), or browse the
+[Python tools library](../examples/py-tools.fs) and its
+[demo](../examples/py-tools-demo.fs).
+
 <a id="extension-python-20-blocks-20-in-20-forth-20-source"></a>
 ### Python blocks in Forth source
 
@@ -2710,4 +2721,4 @@ help signal
 <a id="chapter-license"></a>
 ## License
 
-Copyright (c) 2026 dgadams
+Copyright (c) 2026 D.G. Adams

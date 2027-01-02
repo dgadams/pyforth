@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Copyright (c) 2026 dgadams
+# Copyright (c) 2026 D.G. Adams
 # SPDX-License-Identifier: MIT
 
 """Interactive Forth interpreter in Python with mixed types & shell hooks.
@@ -73,7 +73,7 @@ except ImportError:
     termios = tty = None
     import msvcrt
 
-VERSION = "2.7.6"
+VERSION = "2.7.7"
 
 _COLORS = "black red green yellow blue magenta cyan white".split()
 _STYLES = dict(reset=0, bold=1, dim=2, underline=4, reverse=7)
@@ -197,6 +197,11 @@ def _method(name):
     return operator.attrgetter(name)
 
 
+def _push_from(make):
+    """Bind a word that pushes the value returned by make(vm)."""
+    return lambda vm: lambda: vm.push(make(vm))
+
+
 def _op(arity, fn):
     """Build an action that consumes ordered operands and pushes one result."""
     return lambda vm: lambda: vm.push(fn(*vm._take(arity)))
@@ -275,11 +280,11 @@ CORE_VOCABULARY = {
 
     'r>': WordSpec(
         '( -- a ) Move top item from return stack to data stack',
-        bind=lambda vm: lambda: vm.push(vm._rtop(remove=True)), group='stack'),
+        bind=_push_from(lambda vm: vm._rtop(remove=True)), group='stack'),
 
     'r@': WordSpec(
         '( -- a ) Copy top of return stack to data stack',
-        bind=lambda vm: lambda: vm.push(vm._rtop()), group='stack'),
+        bind=_push_from(lambda vm: vm._rtop()), group='stack'),
 
     # Numbers and arithmetic
     '+': WordSpec(
@@ -980,12 +985,12 @@ CORE_VOCABULARY = {
 
     'file-exists?': WordSpec(
         '( path -- flag ) True if path is a regular file',
-        bind=lambda vm: lambda: vm.push(os.path.isfile(vm.pop())),
+        bind=_push_from(lambda vm: os.path.isfile(vm.pop())),
         group='system'),
 
     'dir-exists?': WordSpec(
         '( path -- flag ) True if path is a directory',
-        bind=lambda vm: lambda: vm.push(os.path.isdir(vm.pop())),
+        bind=_push_from(lambda vm: os.path.isdir(vm.pop())),
         group='system'),
 
     'include': WordSpec(
@@ -1020,7 +1025,7 @@ CORE_VOCABULARY = {
 
     'argc': WordSpec(
         '( -- n ) Argument count, including the program name',
-        bind=lambda vm: lambda: vm.push(len(vm.args)), group='system'),
+        bind=_push_from(lambda vm: len(vm.args)), group='system'),
 
     'next-arg': WordSpec(
         '( -- s ) Remove and return argument 1, or an empty string',
@@ -1028,7 +1033,7 @@ CORE_VOCABULARY = {
 
     'getenv': WordSpec(
         '( name -- s ) Environment variable, or an empty string',
-        bind=lambda vm: lambda: vm.push(os.environ.get(str(vm.pop()), '')),
+        bind=_push_from(lambda vm: os.environ.get(str(vm.pop()), '')),
         group='system'),
 
     'setenv': WordSpec(
@@ -1042,7 +1047,7 @@ CORE_VOCABULARY = {
 
     'system': WordSpec(
         '( cmd -- code ) Run shell command and push exit code',
-        bind=lambda vm: lambda: vm.push(vm._shell(vm.pop()).returncode),
+        bind=_push_from(lambda vm: vm._shell(vm.pop()).returncode),
         group='system'),
 
     'style': WordSpec(
@@ -1051,7 +1056,7 @@ CORE_VOCABULARY = {
 
     'state': WordSpec(
         '( -- flag ) True while compiling, false when interpreting',
-        bind=lambda vm: lambda: vm.push(vm.compiling), group='compiler'),
+        bind=_push_from(lambda vm: vm.compiling), group='compiler'),
 
     'immediate': WordSpec(
         '( -- ) Run the last named definition at compile time',
@@ -1071,7 +1076,7 @@ CORE_VOCABULARY = {
 
     'prompt': WordSpec(
         '( -- text ) Read the prompt template. Set with TO PROMPT',
-        bind=lambda vm: lambda: vm.push(vm._prompt.value)),
+        bind=_push_from(lambda vm: vm._prompt.value)),
 
     'sh>': WordSpec(
         '( command -- text ) Run a shell command and capture its output',
@@ -1079,7 +1084,7 @@ CORE_VOCABULARY = {
 
     '$?': WordSpec(
         '( -- n ) Exit status of the last shell command',
-        bind=lambda vm: lambda: vm.push(vm.status), group='system'),
+        bind=_push_from(lambda vm: vm.status), group='system'),
 
     'bye': WordSpec(
         '( -- ) Restore terminal and exit pyforth',
@@ -1297,7 +1302,7 @@ def _use_utf8():
 # ----------------------------------------------------------------------
 
 class Terminal:
-    """Terminal output, status bar and REPL, mixed into Forth."""
+    """Terminal output and interactive input inherited by Forth."""
 
     def _out(self, text):
         """Write program output, remembering whether a line is left open."""
@@ -2641,19 +2646,11 @@ class Library:
 class Forth(Terminal):
     """Stack-based Forth interpreter supporting arbitrary Python objects."""
 
-    # PFSH extension boundary (pfsh.Shell). Underscored hooks remain private.
-    # Shell overrides these methods and delegates to the base implementation:
-    #   __init__, feed_line, repl, _shell, _capture, _completion_options,
-    #   _prepare_terminal, _setup_readline, _read_line_input.
-    # Shell customizes program, cli_notes, default_prompt, protected_libraries.
-    # Dictionary and startup: _define, _finish_startup, _all_word_names,
-    #   _word_defined, load_file, words, word_groups. Shell reads Word.name
-    #   and sets Word.doc and Word.origin for the shell vocabulary.
-    # Evaluation: _mode, tokenize, run_tokens, parse_literal, private_stacks,
-    #   push, pop, _take, stack, rstack, py_lines, args, status.
-    # Terminal: _out, _err, lend_display, _reading.
-    # Imports from this module: Forth, WordSpec (WordSpec.doc, WordSpec.bind),
-    #   _method, cli_session, main (as run_cli), readline, termios.
+    # PFSH subclasses Forth and customizes these command and terminal hooks:
+    # __init__, feed_line, repl, _shell, _capture, _completion_options,
+    # _prepare_terminal, _setup_readline and _read_line_input.
+    # It also uses dictionary/startup methods, evaluator state and terminal
+    # output directly. Keep those shared hooks compatible.
 
     # ------------------------------------------------------------------
     # Setup

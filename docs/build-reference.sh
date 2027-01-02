@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Copyright (c) 2026 dgadams
+# Copyright (c) 2026 D.G. Adams
 # SPDX-License-Identifier: MIT
 
 set -euo pipefail

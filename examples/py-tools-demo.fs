@@ -1,5 +1,5 @@
 \ Run from the repository root with: python3 pyforth.py --script examples/py-tools-demo.fs
-"examples/py-tools.fs" require
+"py-tools.fs" require
 
 "7" py-json-parse . cr
 42 py-json-format type cr

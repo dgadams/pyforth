@@ -1,4 +1,4 @@
-\ Copyright (c) 2026 dgadams
+\ Copyright (c) 2026 D.G. Adams
 \ SPDX-License-Identifier: MIT
 
 \ PFSH supplies the OS and process words before loading this library.

@@ -1,7 +1,7 @@
-\ Copyright (c) 2026 dgadams
+\ Copyright (c) 2026 D.G. Adams
 \ SPDX-License-Identifier: MIT
 
-\ Run from the project directory with ./pyforth.py --script examples/examples.fs
+\ Run from the project directory with ./pyforth.py --script examples/core.fs
 \ Assertions stop execution when a condition is false.
 
 : square dup * ;

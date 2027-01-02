@@ -1,4 +1,4 @@
-# Copyright (c) 2026 dgadams
+# Copyright (c) 2026 D.G. Adams
 # SPDX-License-Identifier: MIT
 
 """PFSH integration, command-line compatibility and terminal tests."""
@@ -586,7 +586,7 @@ class TestShellMode(unittest.TestCase):
             job.send.assert_called_once_with(pyforth.signal.SIGCONT)
 
     def test_bundled_script_from_another_directory(self):
-        result = self.cli('--script', str(ROOT / 'examples' / 'examples.fs'))
+        result = self.cli('--script', str(ROOT / 'examples' / 'core.fs'))
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn('base-to', result.stdout)
 
@@ -1430,7 +1430,8 @@ $ echo "$(printf 'x; touch unsafe')"
     def test_reuse_pipeline_plan(self):
         """Expansion must preserve assignments for later runs of the plan."""
         shell = Shell()
-        _, stages = pfsh._parse_commands('A=one B=two tool | C=three next')[0]
+        stages = pfsh._parse_commands(
+            'A=one B=two tool | C=three next')[0].stages
         with unittest.mock.patch.object(shell, '_launch') as launch:
             for _ in range(2):
                 shell._execute_stages(stages, False)

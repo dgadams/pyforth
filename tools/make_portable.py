@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Copyright (c) 2026 dgadams
+# Copyright (c) 2026 D.G. Adams
 # SPDX-License-Identifier: MIT
 
 """Build a self-contained PyForth folder and ZIP for machines with Python."""

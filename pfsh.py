@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Copyright (c) 2026 dgadams
+# Copyright (c) 2026 D.G. Adams
 # SPDX-License-Identifier: MIT
 
 """PFSH adds shell vocabulary and POSIX job control to PyForth."""
@@ -21,10 +21,11 @@ import subprocess
 import sys
 import tempfile
 import time
-from typing import NamedTuple
+from dataclasses import dataclass
+from typing import NamedTuple, Optional
 
-from pyforth import (Forth, WordSpec, _method, cli_session, main as run_cli,
-                     readline, termios)
+from pyforth import (Forth, WordSpec, _method, _push_from, cli_session,
+                     main as run_cli, readline, termios)
 
 
 # Words without a binding are defined in shell.fs.
@@ -37,10 +38,10 @@ _SHELL_VOCABULARY = {
         bind=_method('_glob')),
     'which': WordSpec(
         '( name -- path ) Find an executable on PATH or return ""',
-        bind=lambda vm: lambda: vm.push(shutil.which(vm.pop()) or '')),
+        bind=_push_from(lambda vm: shutil.which(vm.pop()) or '')),
     'env': WordSpec(
         '( -- dict ) Copy the current environment',
-        bind=lambda vm: lambda: vm.push(dict(os.environ))),
+        bind=_push_from(lambda vm: dict(os.environ))),
     'pushd': WordSpec(
         '( path -- ) Change directory and save the previous directory',
         bind=_method('_pushd')),
@@ -49,7 +50,7 @@ _SHELL_VOCABULARY = {
         bind=_method('_popd')),
     'dirs': WordSpec(
         '( -- list ) Current directory, then saved paths newest first',
-        bind=lambda vm: lambda: vm.push([os.getcwd(), *reversed(vm._dirs)])),
+        bind=_push_from(lambda vm: [os.getcwd(), *reversed(vm._dirs)])),
     'history': WordSpec(
         '( -- list ) Input history, oldest first, or [] if unavailable',
         bind=_method('_history')),
@@ -58,19 +59,19 @@ _SHELL_VOCABULARY = {
         bind=lambda vm: lambda: readline and readline.clear_history()),
     'pipe': WordSpec(
         '( stages -- status ) Run argument lists as a native pipeline',
-        bind=lambda vm: lambda: vm.push(vm._pipeline(vm.pop(), False))),
+        bind=_push_from(lambda vm: vm._pipeline(vm.pop(), False))),
     'pipe>': WordSpec(
         '( stages -- text status ) Capture the final stage as UTF-8 text',
-        bind=lambda vm: lambda: vm.push(vm._pipeline(vm.pop(), True))),
+        bind=_push_from(lambda vm: vm._pipeline(vm.pop(), True))),
     'pipe&': WordSpec(
         '( stages -- id ) Start a background pipeline (POSIX)',
-        bind=lambda vm: lambda: vm.push(vm._pipeline(vm.pop(), False, True))),
+        bind=_push_from(lambda vm: vm._pipeline(vm.pop(), False, True))),
     'jobs': WordSpec(
         '( -- ) Print tracked jobs and their current states',
         bind=_method('jobs.show')),
     '$!': WordSpec(
         '( -- id ) Most recently assigned job number, initially zero',
-        bind=lambda vm: lambda: vm.push(vm.jobs.latest)),
+        bind=_push_from(lambda vm: vm.jobs.latest)),
     'wait': WordSpec(
         '( id -- status ) Wait for a job to stop or finish (POSIX)',
         bind=_method('_wait_word')),
@@ -82,7 +83,7 @@ _SHELL_VOCABULARY = {
         bind=lambda vm: lambda: vm.jobs.send(*vm._take(2))),
     'pid': WordSpec(
         '( -- n ) Process ID of this interpreter',
-        bind=lambda vm: lambda: vm.push(os.getpid())),
+        bind=_push_from(lambda vm: os.getpid())),
     'pwd': WordSpec(
         '( -- ) Print the current directory and a newline'),
     'run': WordSpec(
@@ -151,6 +152,46 @@ _REDIRECT = {'>': 'w', '>>': 'a', '2>': 'w', '2>>': 'a', '<': 'r',
 _CHAIN = ('&&', '||', ';')
 
 
+@dataclass
+class _Stage:
+    """One pipeline command with its redirects and optional environment."""
+
+    argv: list
+    redirects: list
+    environment: Optional[dict] = None
+
+
+@dataclass
+class _Redirect:
+    """A redirection operator and its optional parsed operand."""
+
+    operator: str
+    operand: Optional[list]
+
+
+@dataclass
+class _Command:
+    """A command's quoted word parts and ordered redirects."""
+
+    words: list
+    redirects: list
+
+
+@dataclass
+class _CommandGroup:
+    """Pipeline stages guarded by one command-chain condition."""
+
+    condition: str
+    stages: list
+
+
+class _UnsupportedSyntax:
+    """Marker returned when a line needs the system shell parser."""
+
+
+_UNSUPPORTED = _UnsupportedSyntax()
+
+
 def _tokens(command):
     """Words retain their quoted spans. Only unquoted operators are syntax."""
     parts = []
@@ -203,42 +244,42 @@ def _tokens(command):
 
 
 def _parse_commands(command):
-    """Validate the entire line before any side effects or expansion."""
-    plan = []
+    """Parse the supported subset, or mark it for system-shell fallback."""
+    groups = []
     stages = []
     words, redirects = [], []
     condition = ';'
     tokens = iter(_tokens(command))
     for token in tokens:
         if token is None:
-            return None
+            return _UNSUPPORTED
         if isinstance(token, list):
             if not words:
                 first = token[0]
                 if first in _SHELL_WORDS:
-                    return None
+                    return _UNSUPPORTED
             words.append(token)
         elif token in ('2>&1', '1>&2', '>&2'):
-            redirects.append((token, None))
+            redirects.append(_Redirect(token, None))
         elif token == '<<<' or token in _REDIRECT:
             path = next(tokens, None)
             if not isinstance(path, list):
-                return None
-            redirects.append((token, path))
+                return _UNSUPPORTED
+            redirects.append(_Redirect(token, path))
         else:
             if not words:
-                return None
-            stages.append((words, redirects))
+                return _UNSUPPORTED
+            stages.append(_Command(words, redirects))
             words, redirects = [], []
             if token in _CHAIN:
-                plan.append((condition, stages))
+                groups.append(_CommandGroup(condition, stages))
                 condition, stages = token, []
     if words:
-        stages.append((words, redirects))
-        plan.append((condition, stages))
+        stages.append(_Command(words, redirects))
+        groups.append(_CommandGroup(condition, stages))
     elif stages or redirects or condition != ';':
-        return None
-    return plan or None
+        return _UNSUPPORTED
+    return groups or _UNSUPPORTED
 
 
 _PARAMETER = re.compile(
@@ -362,7 +403,8 @@ def _expand_word(word, substitute, wildcard=True):
 def _redirect_files(stack, redirects, source, target, substitute):
     """Apply redirects left to right. 2>&1 copies stdout at that point."""
     error = None
-    for op, word in redirects:
+    for redirect in redirects:
+        op, word = redirect.operator, redirect.operand
         if op == '2>&1':
             error = target if target is not None else 1
             continue
@@ -1030,7 +1072,7 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
             command = command.rstrip()[:-1].rstrip()
         try:
             plan = _parse_commands(command)
-            if not plan:
+            if isinstance(plan, _UnsupportedSyntax):
                 if self.strict or '$[' in command:
                     self.status = 2
                     self._err('pfsh: unsupported syntax. Use $$ for /bin/sh\n')
@@ -1045,13 +1087,13 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
                 argv, env = self._child_command(command)
                 self._launch([argv], [], True, [env])
                 return
-            for condition, stages in plan:
-                if condition == '&&' and self.status != 0:
+            for group in plan:
+                if group.condition == '&&' and self.status != 0:
                     continue
-                if condition == '||' and self.status == 0:
+                if group.condition == '||' and self.status == 0:
                     continue
                 try:
-                    self._execute_stages(stages, background)
+                    self._execute_stages(group.stages, background)
                 except (OSError, ValueError) as err:
                     self.status = 1
                     self._err(f'pfsh: {err}\n')
@@ -1089,10 +1131,12 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
             self._route('builtin', 'pwd')
             return os.getcwd()
         plan = _parse_commands(text)
-        if not plan and (self.strict or '$[' in text):
+        if isinstance(plan, _UnsupportedSyntax) and (
+                self.strict or '$[' in text):
             raise ValueError('unsupported syntax in strict substitution')
-        if plan and len(plan) == 1 and self._can_capture(plan[0][1]):
-            return self._capture_programs(plan[0][1])
+        if (not isinstance(plan, _UnsupportedSyntax) and len(plan) == 1
+                and self._can_capture(plan[0].stages)):
+            return self._capture_programs(plan[0].stages)
         # Session changes, assignments and compound commands need isolation.
         self._route('subshell', text)
         argv, env = self._child_command(text)
@@ -1102,23 +1146,23 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
 
     def _can_capture(self, stages):
         """Check whether a pipeline can be captured without a shell worker."""
-        for words, redirects in stages:
-            first = words[0][0]
-            if (redirects or len(words[0]) != 1 or first in _BUILTINS
+        for stage in stages:
+            first = stage.words[0][0]
+            if (stage.redirects or len(stage.words[0]) != 1 or first in _BUILTINS
                     or first in self.aliases or _ASSIGNMENT.match(first)
                     or not re.fullmatch(r'[\w./+-]+', first)):
                 return False
             # Parameter assignments must not alter the parent's environment.
             if any('${' in part or '$[' in part
-                   for word in words for part in word):
+                   for word in stage.words for part in word):
                 return False
         return True
 
     def _capture_programs(self, stages):
         """Capture a pipeline and restore the caller's status."""
-        programs = [[arg for word in words
+        programs = [[arg for word in stage.words
                      for arg in _expand_word(word, self._substitute)]
-                    for words, _ in stages]
+                    for stage in stages]
         self._route('capture', ' | '.join(map(shlex.join, programs)))
         previous = self.status
         self._capturing = True
@@ -1150,23 +1194,23 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
         original stage. Resolve the complete command before launching any child
         process.
         """
-        commands, redirects, environments = self._expand_stages(stages)
-        name = commands[0][0]
-        if any(env and cmd[0] in _BUILTINS
-               for env, cmd in zip(environments, commands)):
+        stages = self._expand_stages(stages)
+        name = stages[0].argv[0]
+        if any(stage.environment and stage.argv[0] in _BUILTINS
+               for stage in stages):
             raise ValueError('temporary assignments require an external program')
-        if name in _BUILTINS and len(commands) == 1 and not background:
-            return self._run_builtin(commands[0], redirects[0])
-        self._launch_stages(commands, redirects, background, environments)
+        if name in _BUILTINS and len(stages) == 1 and not background:
+            return self._run_builtin(stages[0].argv, stages[0].redirects)
+        self._launch_stages(stages, background)
 
     def _expand_stages(self, stages):
         """Expand assignments, arguments and aliases without editing the plan.
 
-        Return parallel lists so redirects remain unexpanded until the
-        corresponding stage opens its streams.
+        Keep redirects attached to their stage until it opens its streams.
         """
-        commands, redirects, environments = [], [], []
-        for words, files in stages:
+        result = []
+        for command in stages:
+            words, files = command.words, command.redirects
             changes = {}
             first = 0
             while first < len(words) and _ASSIGNMENT.match(words[first][0]):
@@ -1182,10 +1226,9 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
                     for arg in _expand_word(word, self._substitute, wildcard)]
             if argv[0] in self.aliases:
                 argv[:1] = self.aliases[argv[0]]
-            commands.append(argv)
-            environments.append(dict(os.environ, **changes) if changes else None)
-            redirects.append(files)
-        return commands, redirects, environments
+            environment = dict(os.environ, **changes) if changes else None
+            result.append(_Stage(argv, files, environment))
+        return result
 
     def _run_builtin(self, argv, redirects):
         """Run a foreground builtin with temporary streams.
@@ -1212,18 +1255,21 @@ On POSIX, finish a command with " &" to start a job. Type JOBS to list it.
                 self.status = 1
                 self._err(f'pfsh: {name}: {exc}\n')
 
-    def _launch_stages(self, commands, redirects, background, environments):
+    def _launch_stages(self, stages, background):
         """Prepare child interpreters for builtins that can run in pipelines."""
-        self._route('pipeline' if len(commands) > 1 else 'direct',
-                    ' | '.join(map(shlex.join, commands)))
-        for index, argv in enumerate(commands):
-            builtin = _BUILTINS.get(argv[0])
+        self._route('pipeline' if len(stages) > 1 else 'direct',
+                    ' | '.join(shlex.join(stage.argv) for stage in stages))
+        for stage in stages:
+            builtin = _BUILTINS.get(stage.argv[0])
             if builtin and builtin.foreground_only:
                 raise ValueError('job and alias commands require the foreground')
-            if builtin and argv[0] != 'pwd':
-                commands[index], environments[index] = self._child_command(
-                    shlex.join(argv))
-        self._launch(commands, redirects, background, environments)
+            if builtin and stage.argv[0] != 'pwd':
+                stage.argv, stage.environment = self._child_command(
+                    shlex.join(stage.argv))
+        self._launch(
+            [stage.argv for stage in stages],
+            [stage.redirects for stage in stages], background,
+            [stage.environment for stage in stages])
 
     def _launch(self, commands, redirects, background, environments=()):
         """Start the pipeline and report any background job number."""
